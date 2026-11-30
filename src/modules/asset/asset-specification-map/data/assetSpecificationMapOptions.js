@@ -4,12 +4,13 @@ import { assetItemsApi } from '../../asset-item-information/api/assetItemApi'
 import { assetLookupTypesApi } from '../../asset-lookup-type/api/assetLookupTypeApi'
 import { assetLookupValuesApi } from '../../asset-lookup-value/api/assetLookupValueApi'
 
-export async function loadAssetSpecificationMapReferences(businessUnitId) {
+export async function loadAssetSpecificationMapReferences(businessUnitId, businessGroupId) {
+  const buIdParam = businessUnitId ? Number(businessUnitId) : undefined
   const targetCode = String(afmLookupData?.assetSpecification || 'AS001').trim().toUpperCase()
 
-  const [items, typesRes] = await Promise.all([
-    assetItemsApi.list(businessUnitId).catch(() => []),
-    assetLookupTypesApi.list(businessUnitId).catch(() => []),
+  const [rawItems, typesRes] = await Promise.all([
+    assetItemsApi.list(buIdParam).catch(() => []),
+    assetLookupTypesApi.list(buIdParam).catch(() => []),
   ])
 
   let types = Array.isArray(typesRes) ? typesRes : []
@@ -52,9 +53,46 @@ export async function loadAssetSpecificationMapReferences(businessUnitId) {
     }
   }
 
-  const assetItems = (items || [])
-    .filter((record) => String(record.status ?? 1) === '1')
-    .map((record) => ({ ID: String(record.id), ITEM_NAME: record.itemName ?? '' }))
+  const itemsList = Array.isArray(rawItems) ? rawItems : rawItems?.data || []
+
+  // All active items for lookup/display mapping
+  const allItems = itemsList.map((record) => ({
+    ID: String(record.id ?? record.ID ?? ''),
+    ITEM_NAME: record.itemName ?? record.item_name ?? '',
+  }))
+
+  // Filter for Asset Item Name dropdown:
+  // - Item Unit is Piece
+  // - Active (status = 1)
+  // - Matching logged-in user bg_id and bu_id
+  const assetItems = itemsList
+    .filter((record) => {
+      const isActive = String(record.status ?? record.STATUS ?? 1) === '1'
+      const recordBgId = String(record.bgId ?? record.bg_id ?? record.BG_ID ?? '').trim()
+      const recordBuId = String(record.buId ?? record.bu_id ?? record.BU_ID ?? '').trim()
+      const matchesBg = businessGroupId ? recordBgId === String(businessGroupId).trim() : true
+      const matchesBu = businessUnitId ? recordBuId === String(businessUnitId).trim() : true
+
+      const rawPieceOrSet = String(
+        record.itemPieceOrSet ?? record.item_piece_or_set ?? record.ITEM_PIECE_OR_SET ?? '',
+      ).trim().toLowerCase()
+      const rawSets =
+        record.itemSets ?? record.assetItemSets ?? record.ITEM_SETS ?? record.ASSET_ITEM_SETS ?? []
+      const hasChildSets =
+        Array.isArray(rawSets) &&
+        rawSets.some((s) => {
+          const childId = String(s.itemId ?? s.ITEM_ID ?? '').trim()
+          const isSetActive = String(s.status ?? s.STATUS ?? 1) === '1'
+          return isSetActive && childId && childId !== String(record.id ?? record.ID ?? '')
+        })
+      const isPiece = rawPieceOrSet !== 'set' && !hasChildSets
+
+      return isActive && matchesBg && matchesBu && isPiece
+    })
+    .map((record) => ({
+      ID: String(record.id ?? record.ID ?? ''),
+      ITEM_NAME: record.itemName ?? record.item_name ?? '',
+    }))
 
   const specificationOptions = (rawValues || [])
     .filter((v) => {
@@ -72,5 +110,5 @@ export async function loadAssetSpecificationMapReferences(businessUnitId) {
       }
     })
 
-  return { assetItems, specificationOptions }
+  return { assetItems, allItems, specificationOptions }
 }

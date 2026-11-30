@@ -39,8 +39,8 @@ function SearchableSelect({
     if (!value && !isTyping) return ''
     if (isTyping) return searchTerm
     if (selectedOption) return selectedOption.label
-    if (fallbackDisplay) return fallbackDisplay
-    return String(value ?? '')
+    if (fallbackDisplay && String(fallbackDisplay) !== String(value)) return fallbackDisplay
+    return ''
   }, [fallbackDisplay, isTyping, searchTerm, selectedOption, value])
 
   const updateCoords = useCallback(() => {

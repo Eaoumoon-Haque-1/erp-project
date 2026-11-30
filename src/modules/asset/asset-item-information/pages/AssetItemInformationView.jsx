@@ -154,6 +154,14 @@ function AssetItemInformationView() {
               <span className={'font-semibold text-gray-800'}>{record.BUSINESS_UNIT || '-'}</span>
             </div>
             <div>
+              <span className={'block text-gray-400 font-medium'}>Asset No</span>
+              <div className={'mt-0.5'}>
+                <span className={'font-bold text-teal-800 text-sm'}>
+                  {record.ASSET_NO || '-'}
+                </span>
+              </div>
+            </div>
+            <div>
               <span className={'block text-gray-400 font-medium'}>Item Name</span>
               <div className={'mt-0.5'}>
                 <span className={'font-semibold text-teal-800 text-sm'}>
@@ -230,6 +238,7 @@ function AssetItemInformationView() {
                 <thead className={'bg-[#0b7562] text-white font-semibold'}>
                   <tr>
                     <th className={'w-12 px-2 py-1.5 text-center border-r border-[#096353]'}>#</th>
+                    <th className={'w-32 px-2.5 py-1.5 text-center border-r border-[#096353]'}>Asset No</th>
                     <th className={'px-2.5 py-1.5 border-r border-[#096353]'}>Item Name</th>
                     <th className={'w-24 px-2.5 py-1.5 text-center border-r border-[#096353]'}>Sort Order</th>
                     <th className={'w-24 px-2.5 py-1.5 text-center'}>Status</th>
@@ -238,7 +247,7 @@ function AssetItemInformationView() {
                 <tbody className={'divide-y divide-gray-200 bg-white'}>
                   {!record.ITEM_SETS || record.ITEM_SETS.length === 0 ? (
                     <tr>
-                      <td colSpan={4} className={'px-3 py-6 text-center text-gray-500 bg-gray-50/50 text-xs'}>
+                      <td colSpan={5} className={'px-3 py-6 text-center text-gray-500 bg-gray-50/50 text-xs'}>
                         No set items recorded.
                       </td>
                     </tr>
@@ -252,6 +261,9 @@ function AssetItemInformationView() {
                       >
                         <td className={'px-2 py-1 text-center text-gray-500 font-mono text-xs border-r border-gray-100'}>
                           {idx + 1}
+                        </td>
+                        <td className={'px-2.5 py-1.5 text-center font-bold text-gray-700 border-r border-gray-100'}>
+                          {setRow.ASSET_NO || (record.ASSET_NO ? `${record.ASSET_NO}${String(setRow.SORT_ORDER || idx + 1).padStart(2, '0')}` : '-')}
                         </td>
                         <td className={'px-2.5 py-1.5 font-semibold text-gray-800 border-r border-gray-100'}>
                           {setRow.ITEM_NAME || '-'}

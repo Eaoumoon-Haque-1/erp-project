@@ -18,7 +18,16 @@ const listPath = '/asset/asset-book-register'
 
 function formatAuditDateTime(value) {
   if (!value) return '-'
-  const date = new Date(value)
+  let date
+  if (Array.isArray(value)) {
+    const [year, month = 1, day = 1, hour = 0, minute = 0, second = 0] = value
+    date = new Date(year, month - 1, day, hour, minute, second)
+  } else {
+    const normalized = typeof value === 'string' && value.includes(' ') && !value.includes('T')
+      ? value.replace(' ', 'T')
+      : value
+    date = new Date(normalized)
+  }
   if (Number.isNaN(date.getTime())) return String(value)
   const day = String(date.getDate()).padStart(2, '0')
   const month = String(date.getMonth() + 1).padStart(2, '0')
@@ -156,21 +165,21 @@ function AssetBookRegisterView() {
               </span>
             </div>
             <div>
-              <span className={'block text-gray-400 font-medium'}>Asset Unit</span>
-              <span className={'font-semibold text-gray-800'}>
-                {record.ASSET_UNIT || '-'}
-              </span>
-            </div>
-            <div>
-              <span className={'block text-gray-400 font-medium'}>Depreciation Major Category</span>
-              <span className={'font-semibold text-gray-800'}>
-                {record.ASSET_MAJOR_CATEGORY_NAME || '-'}
-              </span>
-            </div>
-            <div>
               <span className={'block text-gray-400 font-medium'}>Asset Owner</span>
               <span className={'font-semibold text-gray-800'}>
                 {record.ASSET_OWNER_NAME || '-'}
+              </span>
+            </div>
+            <div>
+              <span className={'block text-gray-400 font-medium'}>Is Set Item ?</span>
+              <span
+                className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold ${
+                  Number(record.IS_SET_ITEM) === 1
+                    ? 'bg-teal-50 text-teal-700 border border-teal-200'
+                    : 'bg-gray-100 text-gray-600 border border-gray-200'
+                }`}
+              >
+                {Number(record.IS_SET_ITEM) === 1 ? 'Yes' : 'No'}
               </span>
             </div>
           </div>
@@ -193,7 +202,13 @@ function AssetBookRegisterView() {
               </span>
             </div>
             <div>
-              <span className={'block text-gray-400 font-medium'}>Employee Name</span>
+              <span className={'block text-gray-400 font-medium'}>
+                {String(record.ALLOCATION_TYPE || '').toLowerCase().includes('location')
+                  ? 'Location Name'
+                  : String(record.ALLOCATION_TYPE || '').toLowerCase().includes('department')
+                    ? 'Department Name'
+                    : 'Employee Name'}
+              </span>
               <span className={'font-semibold text-gray-800'}>
                 {record.ALLOCATION_REF_NAME || '-'}
               </span>
@@ -233,6 +248,561 @@ function AssetBookRegisterView() {
                 {record.STATUS === '1' ? 'Active' : 'Inactive'}
               </span>
             </div>
+          </div>
+        </div>
+
+        {/* Section 3: Purchase Information (4 Columns) */}
+        <div className={'bg-white p-4 rounded border border-gray-200 shadow-xs space-y-3.5'}>
+          <div className={'flex items-center gap-2 pb-2 border-b border-gray-100'}>
+            <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+            <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
+              Purchase Information
+            </h3>
+          </div>
+
+          <div className={'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs'}>
+            <div data-column={'PURCHASE_THROUGH'}>
+              <span className={'block text-gray-400 font-medium'}>Purchase Through</span>
+              <span className={'font-semibold text-gray-800'}>
+                {record.PURCHASE_THROUGH || '-'}
+              </span>
+            </div>
+            <div data-column={'PURCHASE_ORDER_NO'}>
+              <span className={'block text-gray-400 font-medium'}>Purchase Order No</span>
+              <span className={'font-semibold text-gray-800'}>
+                {record.PURCHASE_ORDER_NO || '-'}
+              </span>
+            </div>
+            <div data-column={'SUPPLIER_ID'}>
+              <span className={'block text-gray-400 font-medium'}>Supplier</span>
+              <span className={'font-semibold text-gray-800'}>
+                {record.SUPPLIER_NAME || '-'}
+              </span>
+            </div>
+            <div data-column={'RECEIVED_DATE'}>
+              <span className={'block text-gray-400 font-medium'}>Asset Received Date</span>
+              <span className={'font-semibold text-gray-800'}>
+                {record.RECEIVED_DATE || '-'}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Section 4: Asset Item Specification */}
+        {Number(record.IS_SET_ITEM) === 1 && (
+          <div className={'bg-white p-4 rounded border border-gray-200 shadow-xs space-y-3.5'}>
+            <div className={'flex items-center gap-2 pb-2 border-b border-gray-100'}>
+              <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+              <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
+                Asset Item Specification
+              </h3>
+            </div>
+
+            <div className={'overflow-x-auto rounded border border-gray-200'}>
+              <table className={'w-full border-collapse text-xs'}>
+                <thead>
+                  <tr className={'bg-gray-600 text-white'}>
+                    <th className={'w-12 px-2.5 py-2 text-center font-semibold border-r border-gray-500'}>
+                      #
+                    </th>
+                    <th className={'px-3 py-2 text-left font-semibold border-r border-gray-500'}>
+                      Item Name
+                    </th>
+                    <th className={'px-3 py-2 text-left font-semibold border-r border-gray-500'}>
+                      Item Specifications
+                    </th>
+                    <th className={'px-3 py-2 text-left font-semibold border-r border-gray-500'}>
+                      Specifications Value
+                    </th>
+                    <th className={'w-28 px-3 py-2 text-left font-semibold'}>
+                      Required
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className={'divide-y divide-gray-200'}>
+                  {!Array.isArray(record.ITEM_SPECIFICATIONS) ||
+                  record.ITEM_SPECIFICATIONS.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={5}
+                        className={'px-3 py-4 text-center text-gray-500 bg-gray-50/60'}
+                      >
+                        No specifications available.
+                      </td>
+                    </tr>
+                  ) : (
+                    record.ITEM_SPECIFICATIONS.map((row, index) => (
+                      <tr
+                        key={row.key || `${row.ITEM_NAME}-${row.SPEC_NAME}-${index}`}
+                        className={'bg-white'}
+                      >
+                        <td className={'px-2.5 py-2 text-center font-medium text-gray-700 border-r border-gray-200'}>
+                          {index + 1}
+                        </td>
+                        <td className={'px-3 py-2 font-medium text-gray-800 border-r border-gray-200'}>
+                          {row.ITEM_NAME || '-'}
+                        </td>
+                        <td className={'px-3 py-2 text-gray-800 border-r border-gray-200'}>
+                          {row.SPEC_NAME || '-'}
+                        </td>
+                        <td className={'px-3 py-2 text-gray-800 border-r border-gray-200'}>
+                          {row.SPEC_VALUE || '-'}
+                        </td>
+                        <td className={'px-3 py-2 font-medium text-gray-800'}>
+                          {String(row.IS_REQUIRED ?? '1') === '1' ? 'Yes' : 'No'}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* Section 5: Warranty Information */}
+        <div className={'bg-white p-4 rounded border border-gray-200 shadow-xs space-y-3.5'}>
+          <div className={'flex items-center gap-2 pb-2 border-b border-gray-100'}>
+            <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+            <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
+              Warranty Information
+            </h3>
+          </div>
+
+          <div className={'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 text-xs'}>
+            <div>
+              <span className={'block text-gray-400 font-medium'}>Warranty Coverage</span>
+              <span
+                className={[
+                  'inline-flex rounded-[4px] px-[6px] py-[2px] text-[11px] font-bold leading-none text-white',
+                  String(record.WAR_COVERAGE || '').toLowerCase() === 'yes' ||
+                  String(record.WAR_COVERAGE) === '1'
+                    ? 'bg-[#32c497]'
+                    : 'bg-gray-400',
+                ].join(' ')}
+              >
+                {String(record.WAR_COVERAGE || '').toLowerCase() === 'yes' ||
+                String(record.WAR_COVERAGE) === '1'
+                  ? 'Yes'
+                  : 'No'}
+              </span>
+            </div>
+            <div>
+              <span className={'block text-gray-400 font-medium'}>Warranty Provider Type</span>
+              <span className={'font-semibold text-gray-800'}>
+                {record.WAR_PROVIDER_TYPE || '-'}
+              </span>
+            </div>
+            <div>
+              <span className={'block text-gray-400 font-medium'}>Warranty Provider Name</span>
+              <span className={'font-semibold text-gray-800'}>
+                {record.WAR_PROVIDER_SUPPLIER_NAME || '-'}
+              </span>
+            </div>
+            <div>
+              <span className={'block text-gray-400 font-medium'}>Warranty Reference No.</span>
+              <span className={'font-semibold text-gray-800'}>
+                {record.WAR_REF_NO || '-'}
+              </span>
+            </div>
+            <div>
+              <span className={'block text-gray-400 font-medium'}>Warranty Terms</span>
+              <span className={'font-semibold text-gray-800'}>
+                {record.WAR_TERMS || '-'}
+              </span>
+            </div>
+          </div>
+
+          <div
+            className={
+              'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 text-xs pt-2 border-t border-gray-100'
+            }
+          >
+            <div>
+              <span className={'block text-gray-400 font-medium'}>Warranty Period (Months)</span>
+              <span className={'font-semibold text-gray-800'}>
+                {record.WAR_MONTHS != null && record.WAR_MONTHS !== ''
+                  ? `${record.WAR_MONTHS} Months`
+                  : '-'}
+              </span>
+            </div>
+            <div>
+              <span className={'block text-gray-400 font-medium'}>Warranty Start Date</span>
+              <span className={'font-semibold text-gray-800'}>
+                {record.WAR_START_DATE || '-'}
+              </span>
+            </div>
+            <div>
+              <span className={'block text-gray-400 font-medium'}>Warranty End Date</span>
+              <span className={'font-semibold text-gray-800'}>
+                {record.WAR_END_DATE || '-'}
+              </span>
+            </div>
+            <div>
+              <span className={'block text-gray-400 font-medium'}>Warranty Status</span>
+              <span className={'font-semibold text-gray-800'}>
+                {record.WAR_STATUS || '-'}
+              </span>
+            </div>
+            <div className={'hidden lg:block'} />
+          </div>
+        </div>
+
+        {/* Section 6: Guarantee Information */}
+        <div className={'bg-white p-4 rounded border border-gray-200 shadow-xs space-y-3.5'}>
+          <div className={'flex items-center gap-2 pb-2 border-b border-gray-100'}>
+            <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+            <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
+              Guarantee Information
+            </h3>
+          </div>
+
+          <div className={'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 text-xs'}>
+            <div>
+              <span className={'block text-gray-400 font-medium'}>Guarantee Coverage</span>
+              <span
+                className={[
+                  'inline-flex rounded-[4px] px-[6px] py-[2px] text-[11px] font-bold leading-none text-white',
+                  String(record.GUAR_COVERAGE || '').toLowerCase() === 'yes' ||
+                  String(record.GUAR_COVERAGE) === '1'
+                    ? 'bg-[#32c497]'
+                    : 'bg-gray-400',
+                ].join(' ')}
+              >
+                {String(record.GUAR_COVERAGE || '').toLowerCase() === 'yes' ||
+                String(record.GUAR_COVERAGE) === '1'
+                  ? 'Yes'
+                  : 'No'}
+              </span>
+            </div>
+            <div>
+              <span className={'block text-gray-400 font-medium'}>Guarantee Provider Type</span>
+              <span className={'font-semibold text-gray-800'}>
+                {record.GUAR_PROVIDER_TYPE || '-'}
+              </span>
+            </div>
+            <div>
+              <span className={'block text-gray-400 font-medium'}>Guarantee Provider Name</span>
+              <span className={'font-semibold text-gray-800'}>
+                {record.GUAR_PROVIDER_SUPPLIER_NAME || '-'}
+              </span>
+            </div>
+            <div>
+              <span className={'block text-gray-400 font-medium'}>Guarantee Reference No.</span>
+              <span className={'font-semibold text-gray-800'}>
+                {record.GUAR_REF_NO || '-'}
+              </span>
+            </div>
+            <div>
+              <span className={'block text-gray-400 font-medium'}>Guarantee Terms</span>
+              <span className={'font-semibold text-gray-800'}>
+                {record.GUAR_TERMS || '-'}
+              </span>
+            </div>
+          </div>
+
+          <div
+            className={
+              'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 text-xs pt-2 border-t border-gray-100'
+            }
+          >
+            <div>
+              <span className={'block text-gray-400 font-medium'}>Guarantee Period (Months)</span>
+              <span className={'font-semibold text-gray-800'}>
+                {record.GUAR_MONTHS != null && record.GUAR_MONTHS !== ''
+                  ? `${record.GUAR_MONTHS} Months`
+                  : '-'}
+              </span>
+            </div>
+            <div>
+              <span className={'block text-gray-400 font-medium'}>Guarantee Start Date</span>
+              <span className={'font-semibold text-gray-800'}>
+                {record.GUAR_START_DATE || '-'}
+              </span>
+            </div>
+            <div>
+              <span className={'block text-gray-400 font-medium'}>Guarantee End Date</span>
+              <span className={'font-semibold text-gray-800'}>
+                {record.GUAR_END_DATE || '-'}
+              </span>
+            </div>
+            <div>
+              <span className={'block text-gray-400 font-medium'}>Guarantee Status</span>
+              <span className={'font-semibold text-gray-800'}>
+                {record.GUAR_STATUS || '-'}
+              </span>
+            </div>
+            <div className={'hidden lg:block'} />
+          </div>
+        </div>
+
+        {/* Section 7: Asset Accounting */}
+        <div className={'bg-white p-4 rounded border border-gray-200 shadow-xs space-y-3.5'}>
+          <div className={'flex items-center gap-2 pb-2 border-b border-gray-100'}>
+            <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+            <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
+              Asset Accounting
+            </h3>
+          </div>
+
+          <div className={'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 text-xs'}>
+            <div>
+              <span className={'block text-gray-400 font-medium'}>Asset Value</span>
+              <span className={'font-semibold text-gray-800'}>
+                {record.ASSET_VALUE != null && record.ASSET_VALUE !== '' ? record.ASSET_VALUE : '-'}
+              </span>
+            </div>
+            <div>
+              <span className={'block text-gray-400 font-medium'}>Salvage Value</span>
+              <span className={'font-semibold text-gray-800'}>
+                {record.SALVAGE_VALUE != null && record.SALVAGE_VALUE !== ''
+                  ? record.SALVAGE_VALUE
+                  : '0.00'}
+              </span>
+            </div>
+            <div>
+              <span className={'block text-gray-400 font-medium'}>Depriciable Value</span>
+              <span className={'font-semibold text-gray-800'}>
+                {record.DEPRICIATION_VALUE != null && record.DEPRICIATION_VALUE !== ''
+                  ? record.DEPRICIATION_VALUE
+                  : '-'}
+              </span>
+            </div>
+            <div>
+              <span className={'block text-gray-400 font-medium'}>Depriciation Method</span>
+              <span className={'font-semibold text-gray-800'}>
+                {record.DEPRICIATION_METHOD_NAME || '-'}
+              </span>
+            </div>
+            <div>
+              <span className={'block text-gray-400 font-medium'}>Depriciation Rate</span>
+              <span className={'font-semibold text-gray-800'}>
+                {record.DEPRICIATION_RATE || '-'}
+              </span>
+            </div>
+          </div>
+
+          <div
+            className={
+              'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 text-xs pt-2 border-t border-gray-100'
+            }
+          >
+            <div>
+              <span className={'block text-gray-400 font-medium'}>Depriciation Frequency</span>
+              <span className={'font-semibold text-gray-800'}>
+                {record.DEPRICIATION_FREQUENCY || '-'}
+              </span>
+            </div>
+            <div>
+              <span className={'block text-gray-400 font-medium'}>Useful Life</span>
+              <span className={'font-semibold text-gray-800'}>
+                {record.USEFUL_LIFE != null && record.USEFUL_LIFE !== ''
+                  ? `${record.USEFUL_LIFE} Months`
+                  : '-'}
+              </span>
+            </div>
+            <div>
+              <span className={'block text-gray-400 font-medium'}>Depriciation Start Date</span>
+              <span className={'font-semibold text-gray-800'}>
+                {record.DEPRICIATION_START_DATE || '-'}
+              </span>
+            </div>
+            <div>
+              <span className={'block text-gray-400 font-medium'}>Depriciation End Date</span>
+              <span className={'font-semibold text-gray-800'}>
+                {record.DEPRICIATION_END_DATE || '-'}
+              </span>
+            </div>
+            <div>
+              <span className={'block text-gray-400 font-medium'}>Depriciation Status</span>
+              <span className={'font-semibold text-gray-800'}>
+                {record.DEPRICIATION_STATUS || 'Not Started'}
+              </span>
+            </div>
+          </div>
+
+          <div
+            className={
+              'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 text-xs pt-2 border-t border-gray-100'
+            }
+          >
+            <div>
+              <span className={'block text-gray-400 font-medium'}>Accumulated Depriciation</span>
+              <span className={'font-semibold text-gray-800'}>
+                {record.ACCUMULATED_DEPRICIATION != null && record.ACCUMULATED_DEPRICIATION !== ''
+                  ? record.ACCUMULATED_DEPRICIATION
+                  : '0.00'}
+              </span>
+            </div>
+            <div>
+              <span className={'block text-gray-400 font-medium'}>Asset Book Value</span>
+              <span className={'font-semibold text-gray-800'}>
+                {record.ASSET_BOOK_VALUE != null && record.ASSET_BOOK_VALUE !== ''
+                  ? record.ASSET_BOOK_VALUE
+                  : '-'}
+              </span>
+            </div>
+            <div>
+              <span className={'block text-gray-400 font-medium'}>Asset Approval Status</span>
+              <span
+                className={[
+                  'inline-flex rounded-[4px] px-[6px] py-[2px] text-[11px] font-bold leading-none text-white',
+                  (record.ASSET_APPROVAL_STATUS || '').toLowerCase() === 'approved'
+                    ? 'bg-[#32c497]'
+                    : (record.ASSET_APPROVAL_STATUS || '').toLowerCase() === 'rejected'
+                      ? 'bg-[#fa5c70]'
+                      : 'bg-amber-500',
+                ].join(' ')}
+              >
+                {record.ASSET_APPROVAL_STATUS || 'Pending'}
+              </span>
+            </div>
+            <div className={'hidden lg:block'} />
+            <div className={'hidden lg:block'} />
+          </div>
+        </div>
+
+        {/* Section 8: Allocation History */}
+        <div className={'bg-white p-4 rounded border border-gray-200 shadow-xs space-y-3.5'}>
+          <div className={'flex items-center gap-2 pb-2 border-b border-gray-100'}>
+            <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+            <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
+              Allocation History
+            </h3>
+          </div>
+
+          <div className={'overflow-x-auto rounded border border-gray-200'}>
+            <table className={'w-full border-collapse text-xs'}>
+              <thead>
+                <tr className={'bg-gray-600 text-white'}>
+                  <th className={'px-3 py-2 text-left font-semibold border-r border-gray-500'}>
+                    Allocation Type
+                  </th>
+                  <th className={'px-3 py-2 text-left font-semibold border-r border-gray-500'}>
+                    References Name
+                  </th>
+                  <th className={'px-3 py-2 text-left font-semibold border-r border-gray-500'}>
+                    Usages Status
+                  </th>
+                  <th className={'px-3 py-2 text-left font-semibold border-r border-gray-500'}>
+                    Asset Condition
+                  </th>
+                  <th className={'px-3 py-2 text-left font-semibold border-r border-gray-500'}>
+                    From Date
+                  </th>
+                  <th className={'px-3 py-2 text-left font-semibold border-r border-gray-500'}>
+                    To Date
+                  </th>
+                  <th className={'px-3 py-2 text-left font-semibold border-r border-gray-500'}>
+                    Duration
+                  </th>
+                  <th className={'px-3 py-2 text-left font-semibold'}>
+                    Asset Status
+                  </th>
+                </tr>
+              </thead>
+              <tbody className={'divide-y divide-gray-200'}>
+                {(!record.ALLOCATION_HISTORY || record.ALLOCATION_HISTORY.length === 0) ? (
+                  <tr>
+                    <td
+                      colSpan={8}
+                      className={'px-3 py-4 text-center text-gray-500 bg-gray-50/60'}
+                    >
+                      No allocation history found.
+                    </td>
+                  </tr>
+                ) : (
+                  record.ALLOCATION_HISTORY.map((row, index) => (
+                    <tr
+                      key={row.key || row.ID || index}
+                      className={'bg-white hover:bg-gray-50/70'}
+                    >
+                      <td className={'px-3 py-2 text-gray-800 border-r border-gray-200'}>
+                        {row.ALLOCATION_TYPE || '-'}
+                      </td>
+                      <td className={'px-3 py-2 text-gray-800 border-r border-gray-200 font-medium'}>
+                        {row.REFERENCE_NAME || '-'}
+                      </td>
+                      <td className={'px-3 py-2 text-gray-800 border-r border-gray-200'}>
+                        {row.USAGES_STATUS || '-'}
+                      </td>
+                      <td className={'px-3 py-2 text-gray-800 border-r border-gray-200'}>
+                        {row.ASSET_CONDITION || '-'}
+                      </td>
+                      <td className={'px-3 py-2 text-gray-800 border-r border-gray-200'}>
+                        {row.FROM_DATE || '-'}
+                      </td>
+                      <td className={'px-3 py-2 text-gray-800 border-r border-gray-200'}>
+                        {row.TO_DATE || '-'}
+                      </td>
+                      <td className={'px-3 py-2 text-gray-800 border-r border-gray-200'}>
+                        {row.DURATION || '-'}
+                      </td>
+                      <td className={'px-3 py-2 text-gray-800'}>
+                        {row.ASSET_STATUS || '-'}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Section 9: Remarks History */}
+        <div className={'bg-white p-4 rounded border border-gray-200 shadow-xs space-y-3.5'}>
+          <div className={'flex items-center gap-2 pb-2 border-b border-gray-100'}>
+            <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+            <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
+              Remarks History
+            </h3>
+          </div>
+
+          <div className={'overflow-x-auto rounded border border-gray-200'}>
+            <table className={'w-full border-collapse text-xs'}>
+              <thead>
+                <tr className={'bg-gray-600 text-white'}>
+                  <th className={'w-40 px-3 py-2 text-left font-semibold border-r border-gray-500'}>
+                    Remarks Date
+                  </th>
+                  <th className={'px-3 py-2 text-left font-semibold border-r border-gray-500'}>
+                    Remarks
+                  </th>
+                  <th className={'w-60 px-3 py-2 text-left font-semibold'}>
+                    Remarks Sources
+                  </th>
+                </tr>
+              </thead>
+              <tbody className={'divide-y divide-gray-200'}>
+                {(!record.REMARKS_HISTORY || record.REMARKS_HISTORY.length === 0) ? (
+                  <tr>
+                    <td
+                      colSpan={3}
+                      className={'px-3 py-4 text-center text-gray-500 bg-gray-50/60'}
+                    >
+                      No remarks history found.
+                    </td>
+                  </tr>
+                ) : (
+                  record.REMARKS_HISTORY.map((row, index) => (
+                    <tr
+                      key={row.key || row.ID || index}
+                      className={'bg-white hover:bg-gray-50/70'}
+                    >
+                      <td className={'px-3 py-2 text-gray-800 border-r border-gray-200 whitespace-nowrap'}>
+                        {row.REMARKS_DATE || '-'}
+                      </td>
+                      <td className={'px-3 py-2 text-gray-800 border-r border-gray-200'}>
+                        {row.REMARKS_IN_DETAILS || '-'}
+                      </td>
+                      <td className={'px-3 py-2 text-gray-800'}>
+                        {row.REMARKS_SOURCES || '-'}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
           </div>
         </div>
 

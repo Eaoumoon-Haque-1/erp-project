@@ -1,0 +1,445 @@
+/**
+ * @file Item Master Create page.
+ */
+import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { getApiErrorMessage } from '../../../../api/errors'
+import useAuth from '../../../../auth/useAuth'
+import FormPage from '../../../../components/shared/FormPage'
+import { showError, showSuccess } from '../../../../components/shared/actionAlerts'
+import { assetUnitsOfMeasureApi } from '../../../asset/asset-unit-of-measure/api/assetUnitOfMeasureApi'
+import { itemMasterApi } from '../api/itemMasterApi'
+import ItemMasterForm from '../components/ItemMasterForm'
+import { mapItemMasterToApi } from '../data/itemMasterApiMapper'
+import {
+  loadDepreciationMethodOptions,
+  loadItemCategoryOptions,
+  loadItemSpecificationOptions,
+  loadItemStoreOptions,
+} from '../data/itemMasterOptions'
+import {
+  initialItemMasterValues,
+  validateItemMaster,
+  createDefaultSpecificationRow,
+} from '../validation/itemMasterValidation'
+
+const listPath = '/item/item-master'
+
+function ItemMasterCreate() {
+  const navigate = useNavigate()
+  const { session } = useAuth()
+  const sessionGroupId = String(session?.bgId ?? session?.businessGroupId ?? '').trim()
+  const sessionBuId = String(session?.buId ?? session?.businessUnitId ?? '').trim()
+  const sessionGroupName = session?.groupName || session?.businessGroupName || ''
+  const sessionBuName = session?.businessUnitName || session?.buName || ''
+
+  const [values, setValues] = useState(() => ({
+    ...initialItemMasterValues,
+    BG_ID: sessionGroupId || '1',
+    BU_ID: sessionBuId || '1',
+    GROUP_NAME: sessionGroupName,
+    BUSINESS_UNIT: sessionBuName,
+  }))
+
+  const [errors, setErrors] = useState({})
+  const [submitting, setSubmitting] = useState(false)
+  const [uomOptions, setUomOptions] = useState([])
+  const [specOptions, setSpecOptions] = useState([])
+  const [itemOptions, setItemOptions] = useState([])
+  const [deprMethodOptions, setDeprMethodOptions] = useState([])
+  const [categoryOptions, setCategoryOptions] = useState([])
+  const [storeOptions, setStoreOptions] = useState([])
+
+  // Ensure BG_ID and BU_ID are populated whenever session updates
+  useEffect(() => {
+    if (sessionGroupId || sessionBuId) {
+      setValues((prev) => ({
+        ...prev,
+        BG_ID: prev.BG_ID || sessionGroupId || '1',
+        BU_ID: prev.BU_ID || sessionBuId || '1',
+        GROUP_NAME: prev.GROUP_NAME || sessionGroupName,
+        BUSINESS_UNIT: prev.BUSINESS_UNIT || sessionBuName,
+      }))
+    }
+  }, [sessionGroupId, sessionBuId, sessionGroupName, sessionBuName])
+
+  // Load UOM options from asset_uom
+  useEffect(() => {
+    let active = true
+    const effectiveBuId = sessionBuId || values.BU_ID || undefined
+    assetUnitsOfMeasureApi
+      .list(effectiveBuId)
+      .then((data) => {
+        if (!active) return
+        const list = Array.isArray(data) ? data : data?.content || data?.data || []
+        const options = list
+          .filter((u) => String(u.status ?? '1') !== '0')
+          .map((u) => ({
+            value: String(u.id),
+            label: u.unitName || u.name || String(u.id),
+          }))
+        setUomOptions(options)
+      })
+      .catch(() => {})
+
+    return () => {
+      active = false
+    }
+  }, [sessionBuId, values.BU_ID])
+
+  // Load specification options from asset_lookup_value & item_specification
+  useEffect(() => {
+    let active = true
+    const effectiveBuId = sessionBuId || values.BU_ID || undefined
+    loadItemSpecificationOptions(effectiveBuId)
+      .then((opts) => {
+        if (active) setSpecOptions(opts)
+      })
+      .catch(() => {})
+
+    return () => {
+      active = false
+    }
+  }, [sessionBuId, values.BU_ID])
+
+  // Load lookup options for Depreciation Method, Item Category, and Item Store
+  useEffect(() => {
+    let active = true
+    const effectiveBuId = sessionBuId || values.BU_ID || undefined
+
+    Promise.all([
+      loadDepreciationMethodOptions(effectiveBuId),
+      loadItemCategoryOptions(effectiveBuId),
+      loadItemStoreOptions(effectiveBuId),
+    ])
+      .then(([deprOpts, catOpts, storeOpts]) => {
+        if (!active) return
+        setDeprMethodOptions(deprOpts)
+        setCategoryOptions(catOpts)
+        setStoreOptions(storeOpts)
+      })
+      .catch(() => {})
+
+    return () => {
+      active = false
+    }
+  }, [sessionBuId, values.BU_ID])
+
+  // Load item master options for Item Set dropdown
+  // Must show all active, Item Set = No, login user's bg_id and bu_id data
+  useEffect(() => {
+    let active = true
+    const effectiveBgId = sessionGroupId || values.BG_ID || undefined
+    const effectiveBuId = sessionBuId || values.BU_ID || undefined
+
+    const params = {
+      isSetItem: 0,
+      status: 1,
+    }
+    if (effectiveBgId) params.bgId = effectiveBgId
+    if (effectiveBuId) params.buId = effectiveBuId
+
+    itemMasterApi
+      .list(params)
+      .then((data) => {
+        if (!active) return
+        const list = Array.isArray(data) ? data : data?.content || data?.data || []
+        const options = list
+          .filter((item) => {
+            const isActive = String(item.status ?? '1') === '1'
+            const isNotSet = String(item.isSetItem ?? '0') === '0'
+            const matchesBg = !effectiveBgId || String(item.bgId) === String(effectiveBgId)
+            const matchesBu = !effectiveBuId || String(item.buId) === String(effectiveBuId)
+            return isActive && isNotSet && matchesBg && matchesBu
+          })
+          .map((item) => ({
+            value: String(item.id),
+            label: item.itemName || item.name || String(item.id),
+          }))
+        setItemOptions(options)
+      })
+      .catch(() => {})
+
+    return () => {
+      active = false
+    }
+  }, [sessionGroupId, sessionBuId, values.BG_ID, values.BU_ID])
+
+  const handleChange = (field, value) => {
+    setValues((prev) => {
+      const next = { ...prev, [field]: value }
+      if (field === 'IS_SET_ITEM') {
+        const isSet = String(value) === '1' || String(value).toLowerCase() === 'yes'
+        if (isSet && (!prev.ITEM_SETS || prev.ITEM_SETS.length === 0)) {
+          next.ITEM_SETS = [
+            {
+              _key: `new-set-${Date.now()}`,
+              ID: '',
+              ITEM_ID: '',
+              ITEM_NAME: '',
+              SORT_ORDER: 1,
+              STATUS: '1',
+            },
+          ]
+        }
+      }
+      return next
+    })
+    if (errors[field]) {
+      setErrors((prev) => {
+        const copy = { ...prev }
+        delete copy[field]
+        return copy
+      })
+    }
+  }
+
+  const handleSpecChange = (index, field, value) => {
+    setValues((prev) => {
+      const list = [...(prev.ITEM_SPECIFICATIONS || [])]
+      if (!list[index]) return prev
+      list[index] = { ...list[index], [field]: value }
+      return { ...prev, ITEM_SPECIFICATIONS: list }
+    })
+  }
+
+  const handleAddSpecification = () => {
+    setValues((prev) => ({
+      ...prev,
+      ITEM_SPECIFICATIONS: [
+        ...(prev.ITEM_SPECIFICATIONS || []),
+        {
+          _key: `new-spec-${Date.now()}-${Math.random()}`,
+          ID: '',
+          ITEM_SPEC_ID: '',
+          ITEM_SPEC_NAME: '',
+          STATUS: '1',
+        },
+      ],
+    }))
+  }
+
+  const handleRemoveSpecification = (index) => {
+    setValues((prev) => {
+      const list = (prev.ITEM_SPECIFICATIONS || []).filter((_, i) => i !== index)
+      return {
+        ...prev,
+        ITEM_SPECIFICATIONS: list.length > 0 ? list : [createDefaultSpecificationRow(0)],
+      }
+    })
+  }
+
+  const handleReorderSpecification = (fromIndex, toIndex) => {
+    setValues((prev) => {
+      const list = [...(prev.ITEM_SPECIFICATIONS || [])]
+      const [moved] = list.splice(fromIndex, 1)
+      list.splice(toIndex, 0, moved)
+      const reordered = list.map((item, idx) => ({
+        ...item,
+        SORT_ORDER: idx + 1,
+      }))
+      return { ...prev, ITEM_SPECIFICATIONS: reordered }
+    })
+  }
+
+  const handleSpecificationCreated = (newRecord) => {
+    if (!newRecord) return
+
+    const newOpt = {
+      value: String(newRecord.id),
+      label:
+        newRecord.specName ||
+        newRecord.name ||
+        (newRecord.specCode ? `${newRecord.specCode}` : String(newRecord.id)),
+      specCode: newRecord.specCode || '',
+      sortOrder: newRecord.sortOrder,
+    }
+
+    // Instantly add to specOptions state so all dropdowns have this option
+    setSpecOptions((prev) => {
+      const filtered = prev.filter((o) => String(o.value) !== String(newOpt.value))
+      return [...filtered, newOpt]
+    })
+
+    // Also re-sync in background from server
+    const effectiveBuId = sessionBuId || values.BU_ID || undefined
+    loadItemSpecificationOptions(effectiveBuId)
+      .then((opts) => {
+        if (Array.isArray(opts) && opts.length > 0) {
+          setSpecOptions(opts)
+        }
+      })
+      .catch(() => {})
+
+    // Instantly show in Item Specification drop down field without refreshing the form:
+    // If there's an existing empty row, select it there. Otherwise, add a new row with this spec selected.
+    setValues((prev) => {
+      const list = [...(prev.ITEM_SPECIFICATIONS || [])]
+      const emptyIndex = list.findIndex((r) => !r.ITEM_SPEC_ID)
+      if (emptyIndex !== -1) {
+        list[emptyIndex] = {
+          ...list[emptyIndex],
+          ITEM_SPEC_ID: String(newRecord.id),
+          ITEM_SPEC_NAME: newRecord.specName || '',
+          SPEC_NAME: newRecord.specName || '',
+        }
+        return { ...prev, ITEM_SPECIFICATIONS: list }
+      }
+      return {
+        ...prev,
+        ITEM_SPECIFICATIONS: [
+          ...list,
+          {
+            _key: `new-spec-${Date.now()}-${Math.random()}`,
+            ID: '',
+            ITEM_SPEC_ID: String(newRecord.id),
+            ITEM_SPEC_NAME: newRecord.specName || '',
+            SPEC_NAME: newRecord.specName || '',
+            STATUS: '1',
+          },
+        ],
+      }
+    })
+  }
+
+  const handleSetRowChange = (index, field, value) => {
+    setValues((prev) => {
+      const list = [...(prev.ITEM_SETS || [])]
+      if (!list[index]) return prev
+      list[index] = { ...list[index], [field]: value }
+      return { ...prev, ITEM_SETS: list }
+    })
+  }
+
+  const handleAddSetRow = () => {
+    setValues((prev) => {
+      const currentList = prev.ITEM_SETS || []
+      return {
+        ...prev,
+        ITEM_SETS: [
+          ...currentList,
+          {
+            _key: `new-set-${Date.now()}-${Math.random()}`,
+            ID: '',
+            ITEM_ID: '',
+            ITEM_NAME: '',
+            SORT_ORDER: currentList.length + 1,
+            STATUS: '1',
+          },
+        ],
+      }
+    })
+  }
+
+  const handleRemoveSetRow = (index) => {
+    setValues((prev) => {
+      const list = (prev.ITEM_SETS || []).filter((_, i) => i !== index)
+      const reordered = list.map((item, idx) => ({
+        ...item,
+        SORT_ORDER: idx + 1,
+      }))
+      return { ...prev, ITEM_SETS: reordered }
+    })
+  }
+
+  const handleReorderSetRows = (fromIndex, toIndex) => {
+    setValues((prev) => {
+      const list = [...(prev.ITEM_SETS || [])]
+      const [moved] = list.splice(fromIndex, 1)
+      list.splice(toIndex, 0, moved)
+      const reordered = list.map((item, idx) => ({
+        ...item,
+        SORT_ORDER: idx + 1,
+      }))
+      return { ...prev, ITEM_SETS: reordered }
+    })
+  }
+
+  const handleValidate = () => {
+    const validation = validateItemMaster(values)
+    if (!validation.isValid) {
+      setErrors(validation.errors)
+      return false
+    }
+    setErrors({})
+    return true
+  }
+
+  const handleSubmit = async (e) => {
+    e?.preventDefault?.()
+    if (!handleValidate()) return
+
+    const effectiveBgId = values.BG_ID || sessionGroupId || '1'
+    const effectiveBuId = values.BU_ID || sessionBuId || '1'
+
+    setSubmitting(true)
+    try {
+      const payload = mapItemMasterToApi({
+        ...values,
+        BG_ID: effectiveBgId,
+        BU_ID: effectiveBuId,
+      })
+      await itemMasterApi.create(payload)
+      showSuccess('Item master created successfully.')
+      navigate(listPath)
+    } catch (err) {
+      const msg = getApiErrorMessage(err, 'Unable to create item master.')
+      showError(msg)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleReset = () => {
+    setValues({
+      ...initialItemMasterValues,
+      BG_ID: sessionGroupId || '1',
+      BU_ID: sessionBuId || '1',
+      GROUP_NAME: sessionGroupName,
+      BUSINESS_UNIT: sessionBuName,
+      UOM_ID: '',
+      ITEM_SETS: [],
+      ITEM_SPECIFICATIONS: [createDefaultSpecificationRow(0)],
+    })
+    setErrors({})
+  }
+
+  return (
+    <FormPage
+      title={'Create Item Master'}
+      subtitle={'Define a new item master with units and attributes'}
+      backTo={listPath}
+      backLabel={'Back to List'}
+      hideActions={true}
+    >
+      <ItemMasterForm
+        values={values}
+        errors={errors}
+        uomOptions={uomOptions}
+        specOptions={specOptions}
+        itemOptions={itemOptions}
+        deprMethodOptions={deprMethodOptions}
+        categoryOptions={categoryOptions}
+        storeOptions={storeOptions}
+        submitting={submitting}
+        readOnly={false}
+        isEdit={false}
+        onChange={handleChange}
+        onSpecChange={handleSpecChange}
+        onAddSpecification={handleAddSpecification}
+        onRemoveSpecification={handleRemoveSpecification}
+        onReorderSpecification={handleReorderSpecification}
+        onSpecificationCreated={handleSpecificationCreated}
+        onSetRowChange={handleSetRowChange}
+        onAddSetRow={handleAddSetRow}
+        onRemoveSetRow={handleRemoveSetRow}
+        onReorderSetRows={handleReorderSetRows}
+        onSubmit={handleSubmit}
+        onReset={handleReset}
+        onCancel={() => navigate(listPath)}
+      />
+    </FormPage>
+  )
+}
+
+export default ItemMasterCreate

@@ -31,16 +31,17 @@ const columns = [
 function AssetSpecificationMapList() {
   const navigate = useNavigate()
   const { session } = useAuth()
-  const sessionBusinessUnitId = String(session?.buId ?? '')
+  const sessionGroupId = String(session?.bgId ?? session?.businessGroupId ?? '').trim()
+  const sessionBusinessUnitId = String(session?.buId ?? session?.businessUnitId ?? '').trim()
   const [rows, setRows] = useState([])
-  const [references, setReferences] = useState({ assetItems: [], specificationOptions: [] })
+  const [references, setReferences] = useState({ assetItems: [], allItems: [], specificationOptions: [] })
   const [loading, setLoading] = useState(true)
   const [message, setMessage] = useState('')
 
   useEffect(() => {
     let active = true
     Promise.all([
-      loadAssetSpecificationMapReferences(sessionBusinessUnitId),
+      loadAssetSpecificationMapReferences(sessionBusinessUnitId, sessionGroupId),
       assetSpecificationMapsApi.list({ businessUnitId: sessionBusinessUnitId }),
     ])
       .then(([refs, records]) => {
@@ -57,7 +58,7 @@ function AssetSpecificationMapList() {
         if (active) setLoading(false)
       })
     return () => { active = false }
-  }, [sessionBusinessUnitId])
+  }, [sessionBusinessUnitId, sessionGroupId])
 
   // Asset Item Name options for searchable dropdown with write enable option
   const assetItemOptions = useMemo(() => {

@@ -83,7 +83,7 @@ function AssetSpecificationMapEdit() {
   useEffect(() => {
     let active = true
     Promise.all([
-      loadAssetSpecificationMapReferences(sessionBusinessUnitId),
+      loadAssetSpecificationMapReferences(sessionBusinessUnitId, sessionGroupId),
       assetSpecificationMapsApi.get(assetSpecificationMapId),
       assetSpecificationMapsApi.list({ businessUnitId: sessionBusinessUnitId }),
       usersApi.list().catch(() => []),
@@ -131,6 +131,27 @@ function AssetSpecificationMapEdit() {
                 ],
               }
 
+        const itemExists = editReferences.assetItems.some(
+          (item) => String(item.ID) === String(mapped.ITEM_NAME),
+        )
+        const finalReferences =
+          itemExists || !mapped.ITEM_NAME
+            ? editReferences
+            : {
+                ...editReferences,
+                assetItems: [
+                  ...editReferences.assetItems,
+                  {
+                    ID: String(mapped.ITEM_NAME),
+                    ITEM_NAME:
+                      mapped.ITEM_NAME_LABEL ||
+                      record.itemName ||
+                      record.ITEM_NAME ||
+                      `Item #${mapped.ITEM_NAME}`,
+                  },
+                ],
+              }
+
         const resolvedValues = {
           ...mapped,
           BG_ID: sessionGroupId || mapped.BG_ID,
@@ -153,13 +174,13 @@ function AssetSpecificationMapEdit() {
           STATUS: mapped.STATUS,
         }
 
-        setReferences(editReferences)
+        setReferences(finalReferences)
         setValues(resolvedValues)
         setOriginalValues(resolvedValues)
         setAuditLog(auditData)
 
         const mappedRecords = records.map((item) =>
-          mapAssetSpecificationMapFromApi(item, editReferences, userMap, empMap),
+          mapAssetSpecificationMapFromApi(item, finalReferences, userMap, empMap),
         )
         setExistingRecords(
           mappedRecords.filter((item) => String(item.ID) !== String(assetSpecificationMapId)),

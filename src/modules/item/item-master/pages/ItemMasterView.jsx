@@ -1,0 +1,157 @@
+/**
+ * @file Item Master View (Read-Only) page.
+ */
+import { useEffect, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
+import { getApiErrorMessage } from '../../../../api/errors'
+import FormPage from '../../../../components/shared/FormPage'
+import { showError } from '../../../../components/shared/actionAlerts'
+import { assetUnitsOfMeasureApi } from '../../../asset/asset-unit-of-measure/api/assetUnitOfMeasureApi'
+import { employeesApi } from '../../../hris/employee-information/api/employeeApi'
+import { usersApi } from '../../../super-admin/user/api/userApi'
+import { itemMasterApi } from '../api/itemMasterApi'
+import ItemMasterForm from '../components/ItemMasterForm'
+import { mapItemMasterFromApi } from '../data/itemMasterApiMapper'
+import {
+  loadDepreciationMethodOptions,
+  loadItemCategoryOptions,
+  loadItemSpecificationOptions,
+  loadItemStoreOptions,
+} from '../data/itemMasterOptions'
+import { initialItemMasterValues } from '../validation/itemMasterValidation'
+
+const listPath = '/item/item-master'
+
+function ItemMasterView() {
+  const { id } = useParams()
+  const navigate = useNavigate()
+
+  const [values, setValues] = useState(initialItemMasterValues)
+  const [auditLog, setAuditLog] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [uomOptions, setUomOptions] = useState([])
+  const [specOptions, setSpecOptions] = useState([])
+  const [itemOptions, setItemOptions] = useState([])
+  const [deprMethodOptions, setDeprMethodOptions] = useState([])
+  const [categoryOptions, setCategoryOptions] = useState([])
+  const [storeOptions, setStoreOptions] = useState([])
+
+  useEffect(() => {
+    let active = true
+
+    Promise.all([
+      itemMasterApi.get(id),
+      usersApi.list().catch(() => []),
+      employeesApi.list().catch(() => []),
+      assetUnitsOfMeasureApi.list().catch(() => []),
+      loadItemSpecificationOptions().catch(() => []),
+      itemMasterApi.list().catch(() => []),
+      loadDepreciationMethodOptions().catch(() => []),
+      loadItemCategoryOptions().catch(() => []),
+      loadItemStoreOptions().catch(() => []),
+    ])
+      .then(([record, users, employees, uoms, specs, items, deprMethods, categories, stores]) => {
+        if (!active) return
+        const userList = Array.isArray(users) ? users : users?.content || users?.data || []
+        const userMap = new Map(
+          userList.map((u) => {
+            const uId = String(u.id ?? u.ID ?? '')
+            const userName = u.userName ?? u.user_name ?? u.USER_NAME ?? uId
+            return [uId, userName]
+          }),
+        )
+        const empList = Array.isArray(employees) ? employees : employees?.content || employees?.data || []
+        const empMap = new Map(
+          empList.map((e) => {
+            const eId = String(e.id ?? e.ID ?? '')
+            const code = String(
+              e.employeeCode ?? e.employee_code ?? e.EMPLOYEE_CODE ?? '',
+            ).trim()
+            const name = String(
+              e.employeeName ?? e.employee_name ?? e.EMPLOYEE_NAME ?? '',
+            ).trim()
+            const display =
+              code && name ? `${code}: ${name}` : code || name || eId
+            return [eId, display]
+          }),
+        )
+
+        const uomList = Array.isArray(uoms) ? uoms : uoms?.content || uoms?.data || []
+        const uomOpts = uomList
+          .filter((u) => String(u.status ?? '1') !== '0')
+          .map((u) => ({
+            value: String(u.id),
+            label: u.unitName || u.name || String(u.id),
+          }))
+        setUomOptions(uomOpts)
+        setSpecOptions(Array.isArray(specs) ? specs : [])
+        setDeprMethodOptions(Array.isArray(deprMethods) ? deprMethods : [])
+        setCategoryOptions(Array.isArray(categories) ? categories : [])
+        setStoreOptions(Array.isArray(stores) ? stores : [])
+
+        const itemList = Array.isArray(items) ? items : items?.content || items?.data || []
+        const itemOpts = itemList
+          .filter((item) => String(item.status ?? '1') !== '0')
+          .map((item) => ({
+            value: String(item.id),
+            label: item.itemName || item.name || String(item.id),
+          }))
+        setItemOptions(itemOpts)
+
+        const mapped = mapItemMasterFromApi(record, userMap, empMap)
+        setValues(mapped)
+        setAuditLog(mapped.AUDIT_LOG)
+        setLoading(false)
+      })
+      .catch((err) => {
+        if (active) {
+          showError(getApiErrorMessage(err, 'Unable to load item master.'))
+          setLoading(false)
+        }
+      })
+
+    return () => {
+      active = false
+    }
+  }, [id])
+
+  if (loading) {
+    return (
+      <FormPage
+        title={'Item Master Details'}
+        backTo={listPath}
+        backLabel={'Back to List'}
+        hideActions={true}
+      >
+        <div className={'p-8 text-center text-gray-500'}>Loading item master details...</div>
+      </FormPage>
+    )
+  }
+
+  return (
+    <FormPage
+      title={'Item Master Details'}
+      subtitle={`Viewing item: ${values.ITEM_NAME || id}`}
+      backTo={listPath}
+      backLabel={'Back to List'}
+      hideActions={true}
+    >
+      <ItemMasterForm
+        values={values}
+        auditLog={auditLog}
+        uomOptions={uomOptions}
+        specOptions={specOptions}
+        itemOptions={itemOptions}
+        deprMethodOptions={deprMethodOptions}
+        categoryOptions={categoryOptions}
+        storeOptions={storeOptions}
+        readOnly={true}
+        isEdit={false}
+        onEdit={() => navigate(`${listPath}/${id}/edit`)}
+        onCancel={() => navigate(listPath)}
+      />
+    </FormPage>
+  )
+}
+
+export default ItemMasterView

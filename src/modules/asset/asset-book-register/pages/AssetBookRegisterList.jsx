@@ -18,7 +18,21 @@ const basePath = '/asset/asset-book-register'
 const columns = [
   { key: 'ASSET_NO', label: 'Asset No', render: (val) => val || 'N/A' },
   { key: 'ASSET_ITEM_NAME', label: 'Asset Item' },
-  { key: 'ASSET_UNIT', label: 'Unit' },
+  {
+    key: 'IS_SET_ITEM',
+    label: 'Is Set Item ?',
+    render: (val) => (
+      <span
+        className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold ${
+          Number(val) === 1
+            ? 'bg-teal-50 text-teal-700 border border-teal-200'
+            : 'bg-gray-100 text-gray-600 border border-gray-200'
+        }`}
+      >
+        {Number(val) === 1 ? 'Yes' : 'No'}
+      </span>
+    ),
+  },
   { key: 'ASSET_OWNER_NAME', label: 'Asset Owner' },
   { key: 'ALLOCATION_REF_NAME', label: 'Employee Name' },
   { key: 'USAGE_STATUS', label: 'Usages Status' },

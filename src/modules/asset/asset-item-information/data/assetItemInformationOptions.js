@@ -3,6 +3,7 @@ import { assetUomsApi, depriCategoriesApi, lookupValuesApi } from '../../../../a
 import { departmentsApi } from '../../../hris/department/api/departmentApi'
 import { assetGroupsApi } from '../../asset-group/api/assetGroupApi'
 import { mapAssetGroupFromApi } from '../../asset-group/data/assetGroupApiMapper'
+import { assetItemsApi } from '../api/assetItemApi'
 
 export function getAssetItemReferences({
   assetGroupRecords = [],
@@ -10,6 +11,7 @@ export function getAssetItemReferences({
   uomRecords = [],
   lookupValueRecords = [],
   departmentRecords = [],
+  assetItemRecords = [],
   businessUnitId = '',
   businessGroupId = '',
 } = {}) {
@@ -56,16 +58,36 @@ export function getAssetItemReferences({
     .sort((left, right) => Number(left.sortOrder || 0) - Number(right.sortOrder || 0))
     .map((record) => ({ value: String(record.id), label: record.unitName ?? '' }))
 
-  return { assetGroups, depreciationCategories, uomOptions }
+  const assetItemOptions = (assetItemRecords || [])
+    .filter((record) => {
+      const active = String(record.status ?? record.STATUS ?? 1) === '1'
+      const matchBu = businessUnitId ? String(record.buId ?? record.BU_ID ?? '') === String(businessUnitId) : true
+      const matchBg = businessGroupId ? String(record.bgId ?? record.BG_ID ?? '') === String(businessGroupId) : true
+      return active && matchBu && matchBg
+    })
+    .map((record) => ({
+      value: String(record.id ?? record.ID),
+      label: record.itemName ?? record.ITEM_NAME ?? '',
+    }))
+
+  return { assetGroups, depreciationCategories, uomOptions, assetItemOptions }
 }
 
 export async function loadAssetItemReferences(businessUnitId, businessGroupId) {
-  const [assetGroupRecords, categoryRecords, uomRecords, lookupValueRecords, departmentRecords] = await Promise.all([
+  const [
+    assetGroupRecords,
+    categoryRecords,
+    uomRecords,
+    lookupValueRecords,
+    departmentRecords,
+    assetItemRecords,
+  ] = await Promise.all([
     assetGroupsApi.list(businessUnitId),
     depriCategoriesApi.list(businessUnitId),
     assetUomsApi.list(businessUnitId),
     lookupValuesApi.list(businessUnitId),
     departmentsApi.listByGroup(businessGroupId),
+    assetItemsApi.list(businessUnitId).catch(() => []),
   ])
 
   return getAssetItemReferences({
@@ -74,6 +96,7 @@ export async function loadAssetItemReferences(businessUnitId, businessGroupId) {
     uomRecords,
     lookupValueRecords,
     departmentRecords,
+    assetItemRecords,
     businessUnitId,
     businessGroupId,
   })

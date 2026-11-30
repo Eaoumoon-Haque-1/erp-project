@@ -84,7 +84,7 @@ function AssetSpecificationMapCreate() {
   useEffect(() => {
     let active = true
     Promise.all([
-      loadAssetSpecificationMapReferences(sessionBusinessUnitId),
+      loadAssetSpecificationMapReferences(sessionBusinessUnitId, sessionGroupId),
       assetSpecificationMapsApi.list({ businessUnitId: sessionBusinessUnitId }),
     ])
       .then(([loadedReferences, records]) => {

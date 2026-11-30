@@ -27,25 +27,35 @@ function writeLocalItemSetsStore(store) {
 
 function enrichRecordWithItemSets(record) {
   if (!record || record.id == null) return record
+  const hasBackendPieceOrSet =
+    record.itemPieceOrSet != null || record.ITEM_PIECE_OR_SET != null
+  const backendSets = record.itemSets ?? record.assetItemSets ?? record.ITEM_SETS
+  const hasBackendSets = Array.isArray(backendSets) && backendSets.length > 0
+
+  if (hasBackendSets) {
+    return {
+      ...record,
+      itemPieceOrSet: hasBackendPieceOrSet
+        ? record.itemPieceOrSet ?? record.ITEM_PIECE_OR_SET
+        : 'Piece',
+      itemSets: backendSets,
+    }
+  }
+
   const store = readLocalItemSetsStore()
   const stored = store[String(record.id)]
   if (!stored) return record
-
-  const hasBackendPieceOrSet =
-    record.itemPieceOrSet != null || record.ITEM_PIECE_OR_SET != null
-  const hasBackendSets =
-    Array.isArray(record.itemSets) ||
-    Array.isArray(record.assetItemSets) ||
-    Array.isArray(record.ITEM_SETS)
 
   return {
     ...record,
     itemPieceOrSet: hasBackendPieceOrSet
       ? record.itemPieceOrSet ?? record.ITEM_PIECE_OR_SET
       : stored.itemPieceOrSet || 'Piece',
-    itemSets: hasBackendSets
-      ? record.itemSets ?? record.assetItemSets ?? record.ITEM_SETS
-      : stored.itemSets || [],
+    itemSets: Array.isArray(stored.itemSets) && stored.itemSets.length > 0
+      ? stored.itemSets
+      : Array.isArray(backendSets)
+        ? backendSets
+        : [],
   }
 }
 
@@ -67,17 +77,23 @@ function saveLocalItemSets(itemId, payload, existingRecord = {}) {
   const rawSets =
     pieceOrSet === 'Set' && Array.isArray(payload?.itemSets)
       ? payload.itemSets
-      : []
+      : Array.isArray(existingRecord?.itemSets) && existingRecord.itemSets.length > 0
+        ? existingRecord.itemSets
+        : Array.isArray(prevEntry.itemSets)
+          ? prevEntry.itemSets
+          : []
 
   let nextIdCounter = Date.now()
   const persistedSets = rawSets.map((row, idx) => {
     const existingRow = row.id != null ? prevById.get(String(row.id)) : null
     const rowId = existingRow?.id ?? row.id ?? nextIdCounter++
+    const childId = row.itemId ?? row.ITEM_ID ?? (pieceOrSet === 'Piece' ? itemId : null)
     return {
       id: rowId,
       bgId: row.bgId ?? payload.bgId ?? existingRecord.bgId ?? null,
       buId: row.buId ?? payload.buId ?? existingRecord.buId ?? null,
-      itemId: Number(itemId),
+      assetItemId: Number(itemId),
+      itemId: childId != null ? Number(childId) : null,
       itemName: String(row.itemName ?? '').trim(),
       itemDetails: String(row.itemDetails ?? '').trim(),
       sortOrder: Number(row.sortOrder || idx + 1),

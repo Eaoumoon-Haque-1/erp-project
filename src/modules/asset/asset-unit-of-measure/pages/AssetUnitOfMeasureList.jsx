@@ -27,7 +27,7 @@ function AssetUnitOfMeasureList() {
     assetUnitsOfMeasureApi.list(sessionBusinessUnitId)
       .then((records) => {
         if (active) setRows(records
-          .map(mapAssetUnitOfMeasureFromApi)
+          .map((record) => mapAssetUnitOfMeasureFromApi(record))
           .sort((left, right) => Number(left.SORT_ORDER || 0) - Number(right.SORT_ORDER || 0)))
       })
       .catch((error) => {

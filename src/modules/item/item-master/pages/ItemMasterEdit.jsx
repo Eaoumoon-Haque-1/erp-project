@@ -1,0 +1,460 @@
+/**
+ * @file Item Master Edit page.
+ */
+import { useEffect, useRef, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
+import { getApiErrorMessage } from '../../../../api/errors'
+import useAuth from '../../../../auth/useAuth'
+import FormPage from '../../../../components/shared/FormPage'
+import { showError, showSuccess } from '../../../../components/shared/actionAlerts'
+import { assetUnitsOfMeasureApi } from '../../../asset/asset-unit-of-measure/api/assetUnitOfMeasureApi'
+import { employeesApi } from '../../../hris/employee-information/api/employeeApi'
+import { usersApi } from '../../../super-admin/user/api/userApi'
+import { itemMasterApi } from '../api/itemMasterApi'
+import ItemMasterForm from '../components/ItemMasterForm'
+import { mapItemMasterFromApi, mapItemMasterToApi } from '../data/itemMasterApiMapper'
+import {
+  loadDepreciationMethodOptions,
+  loadItemCategoryOptions,
+  loadItemSpecificationOptions,
+  loadItemStoreOptions,
+} from '../data/itemMasterOptions'
+import {
+  initialItemMasterValues,
+  validateItemMaster,
+  createDefaultSpecificationRow,
+} from '../validation/itemMasterValidation'
+
+const listPath = '/item/item-master'
+
+function ItemMasterEdit() {
+  const { id } = useParams()
+  const navigate = useNavigate()
+  const { session } = useAuth()
+  const sessionGroupId = String(session?.bgId ?? session?.businessGroupId ?? '').trim()
+  const sessionBuId = String(session?.buId ?? session?.businessUnitId ?? '').trim()
+
+  const [values, setValues] = useState(initialItemMasterValues)
+  const [auditLog, setAuditLog] = useState(null)
+  const [originalRecord, setOriginalRecord] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [errors, setErrors] = useState({})
+  const [submitting, setSubmitting] = useState(false)
+  const [uomOptions, setUomOptions] = useState([])
+  const [specOptions, setSpecOptions] = useState([])
+  const [itemOptions, setItemOptions] = useState([])
+  const [deprMethodOptions, setDeprMethodOptions] = useState([])
+  const [categoryOptions, setCategoryOptions] = useState([])
+  const [storeOptions, setStoreOptions] = useState([])
+  const mapsRef = useRef({ userMap: new Map(), empMap: new Map() })
+
+  useEffect(() => {
+    let active = true
+
+    const effectiveBgId = sessionGroupId || undefined
+    const effectiveBuId = sessionBuId || undefined
+    const itemFilterParams = {
+      isSetItem: 0,
+      status: 1,
+    }
+    if (effectiveBgId) itemFilterParams.bgId = effectiveBgId
+    if (effectiveBuId) itemFilterParams.buId = effectiveBuId
+
+    Promise.all([
+      itemMasterApi.get(id),
+      usersApi.list().catch(() => []),
+      employeesApi.list().catch(() => []),
+      assetUnitsOfMeasureApi.list(sessionBuId).catch(() => []),
+      loadItemSpecificationOptions(sessionBuId).catch(() => []),
+      itemMasterApi.list(itemFilterParams).catch(() => []),
+      loadDepreciationMethodOptions(sessionBuId).catch(() => []),
+      loadItemCategoryOptions(sessionBuId).catch(() => []),
+      loadItemStoreOptions(sessionBuId).catch(() => []),
+    ])
+      .then(([record, users, employees, uoms, specs, items, deprMethods, categories, stores]) => {
+        if (!active) return
+        const userList = Array.isArray(users) ? users : users?.content || users?.data || []
+        const userMap = new Map(
+          userList.map((u) => {
+            const uId = String(u.id ?? u.ID ?? '')
+            const userName = u.userName ?? u.user_name ?? u.USER_NAME ?? uId
+            return [uId, userName]
+          }),
+        )
+        const empList = Array.isArray(employees) ? employees : employees?.content || employees?.data || []
+        const empMap = new Map(
+          empList.map((e) => {
+            const eId = String(e.id ?? e.ID ?? '')
+            const code = String(
+              e.employeeCode ?? e.employee_code ?? e.EMPLOYEE_CODE ?? '',
+            ).trim()
+            const name = String(
+              e.employeeName ?? e.employee_name ?? e.EMPLOYEE_NAME ?? '',
+            ).trim()
+            const display =
+              code && name ? `${code}: ${name}` : code || name || eId
+            return [eId, display]
+          }),
+        )
+
+        const uomList = Array.isArray(uoms) ? uoms : uoms?.content || uoms?.data || []
+        const uomOpts = uomList
+          .filter((u) => String(u.status ?? '1') !== '0')
+          .map((u) => ({
+            value: String(u.id),
+            label: u.unitName || u.name || String(u.id),
+          }))
+        setUomOptions(uomOpts)
+        setSpecOptions(Array.isArray(specs) ? specs : [])
+        setDeprMethodOptions(Array.isArray(deprMethods) ? deprMethods : [])
+        setCategoryOptions(Array.isArray(categories) ? categories : [])
+        setStoreOptions(Array.isArray(stores) ? stores : [])
+
+        const targetBgId = sessionGroupId || record?.bgId || effectiveBgId
+        const targetBuId = sessionBuId || record?.buId || effectiveBuId
+        const itemList = Array.isArray(items) ? items : items?.content || items?.data || []
+        const itemOpts = itemList
+          .filter((item) => {
+            const isActive = String(item.status ?? '1') === '1'
+            const isNotSet = String(item.isSetItem ?? '0') === '0'
+            const matchesBg = !targetBgId || String(item.bgId) === String(targetBgId)
+            const matchesBu = !targetBuId || String(item.buId) === String(targetBuId)
+            return isActive && isNotSet && matchesBg && matchesBu
+          })
+          .map((item) => ({
+            value: String(item.id),
+            label: item.itemName || item.name || String(item.id),
+          }))
+        setItemOptions(itemOpts)
+
+        mapsRef.current = { userMap, empMap }
+        setOriginalRecord(record)
+        const mapped = mapItemMasterFromApi(record, userMap, empMap)
+        const mappedSpecs =
+          Array.isArray(mapped.ITEM_SPECIFICATIONS) && mapped.ITEM_SPECIFICATIONS.length > 0
+            ? mapped.ITEM_SPECIFICATIONS
+            : [createDefaultSpecificationRow(0)]
+        setValues({
+          ...mapped,
+          BG_ID: mapped.BG_ID || sessionGroupId || '1',
+          BU_ID: mapped.BU_ID || sessionBuId || '1',
+          ITEM_SPECIFICATIONS: mappedSpecs,
+        })
+        setAuditLog(mapped.AUDIT_LOG)
+        setLoading(false)
+      })
+      .catch((err) => {
+        if (active) {
+          showError(getApiErrorMessage(err, 'Unable to load item master.'))
+          setLoading(false)
+        }
+      })
+
+    return () => {
+      active = false
+    }
+  }, [id, sessionGroupId, sessionBuId])
+
+  const handleChange = (field, value) => {
+    setValues((prev) => {
+      const next = { ...prev, [field]: value }
+      if (field === 'IS_SET_ITEM') {
+        const isSet = String(value) === '1' || String(value).toLowerCase() === 'yes'
+        if (isSet && (!prev.ITEM_SETS || prev.ITEM_SETS.length === 0)) {
+          next.ITEM_SETS = [
+            {
+              _key: `new-set-${Date.now()}`,
+              ID: '',
+              ITEM_ID: '',
+              ITEM_NAME: '',
+              SORT_ORDER: 1,
+              STATUS: '1',
+            },
+          ]
+        }
+      }
+      return next
+    })
+    if (errors[field]) {
+      setErrors((prev) => {
+        const copy = { ...prev }
+        delete copy[field]
+        return copy
+      })
+    }
+  }
+
+  const handleSpecChange = (index, field, value) => {
+    setValues((prev) => {
+      const list = [...(prev.ITEM_SPECIFICATIONS || [])]
+      if (!list[index]) return prev
+      list[index] = { ...list[index], [field]: value }
+      return { ...prev, ITEM_SPECIFICATIONS: list }
+    })
+  }
+
+  const handleAddSpecification = () => {
+    setValues((prev) => ({
+      ...prev,
+      ITEM_SPECIFICATIONS: [
+        ...(prev.ITEM_SPECIFICATIONS || []),
+        {
+          _key: `new-spec-${Date.now()}-${Math.random()}`,
+          ID: '',
+          ITEM_SPEC_ID: '',
+          ITEM_SPEC_NAME: '',
+          STATUS: '1',
+        },
+      ],
+    }))
+  }
+
+  const handleRemoveSpecification = (index) => {
+    setValues((prev) => {
+      const list = (prev.ITEM_SPECIFICATIONS || []).filter((_, i) => i !== index)
+      return {
+        ...prev,
+        ITEM_SPECIFICATIONS: list.length > 0 ? list : [createDefaultSpecificationRow(0)],
+      }
+    })
+  }
+
+  const handleReorderSpecification = (fromIndex, toIndex) => {
+    setValues((prev) => {
+      const list = [...(prev.ITEM_SPECIFICATIONS || [])]
+      const [moved] = list.splice(fromIndex, 1)
+      list.splice(toIndex, 0, moved)
+      const reordered = list.map((item, idx) => ({
+        ...item,
+        SORT_ORDER: idx + 1,
+      }))
+      return { ...prev, ITEM_SPECIFICATIONS: reordered }
+    })
+  }
+
+  const handleSpecificationCreated = (newRecord) => {
+    if (!newRecord) return
+
+    const newOpt = {
+      value: String(newRecord.id),
+      label:
+        newRecord.specName ||
+        newRecord.name ||
+        (newRecord.specCode ? `${newRecord.specCode}` : String(newRecord.id)),
+      specCode: newRecord.specCode || '',
+      sortOrder: newRecord.sortOrder,
+    }
+
+    // Instantly add to specOptions state so all dropdowns have this option
+    setSpecOptions((prev) => {
+      const filtered = prev.filter((o) => String(o.value) !== String(newOpt.value))
+      return [...filtered, newOpt]
+    })
+
+    // Also re-sync in background from server
+    const effectiveBuId = sessionBuId || values.BU_ID || undefined
+    loadItemSpecificationOptions(effectiveBuId)
+      .then((opts) => {
+        if (Array.isArray(opts) && opts.length > 0) {
+          setSpecOptions(opts)
+        }
+      })
+      .catch(() => {})
+
+    // Instantly show in Item Specification drop down field without refreshing the form:
+    // If there's an existing empty row, select it there. Otherwise, add a new row with this spec selected.
+    setValues((prev) => {
+      const list = [...(prev.ITEM_SPECIFICATIONS || [])]
+      const emptyIndex = list.findIndex((r) => !r.ITEM_SPEC_ID)
+      if (emptyIndex !== -1) {
+        list[emptyIndex] = {
+          ...list[emptyIndex],
+          ITEM_SPEC_ID: String(newRecord.id),
+          ITEM_SPEC_NAME: newRecord.specName || '',
+          SPEC_NAME: newRecord.specName || '',
+        }
+        return { ...prev, ITEM_SPECIFICATIONS: list }
+      }
+      return {
+        ...prev,
+        ITEM_SPECIFICATIONS: [
+          ...list,
+          {
+            _key: `new-spec-${Date.now()}-${Math.random()}`,
+            ID: '',
+            ITEM_SPEC_ID: String(newRecord.id),
+            ITEM_SPEC_NAME: newRecord.specName || '',
+            SPEC_NAME: newRecord.specName || '',
+            STATUS: '1',
+          },
+        ],
+      }
+    })
+  }
+
+  const handleSetRowChange = (index, field, value) => {
+    setValues((prev) => {
+      const list = [...(prev.ITEM_SETS || [])]
+      if (!list[index]) return prev
+      list[index] = { ...list[index], [field]: value }
+      return { ...prev, ITEM_SETS: list }
+    })
+  }
+
+  const handleAddSetRow = () => {
+    setValues((prev) => {
+      const currentList = prev.ITEM_SETS || []
+      return {
+        ...prev,
+        ITEM_SETS: [
+          ...currentList,
+          {
+            _key: `new-set-${Date.now()}-${Math.random()}`,
+            ID: '',
+            ITEM_ID: '',
+            ITEM_NAME: '',
+            SORT_ORDER: currentList.length + 1,
+            STATUS: '1',
+          },
+        ],
+      }
+    })
+  }
+
+  const handleRemoveSetRow = (index) => {
+    setValues((prev) => {
+      const list = (prev.ITEM_SETS || []).filter((_, i) => i !== index)
+      const reordered = list.map((item, idx) => ({
+        ...item,
+        SORT_ORDER: idx + 1,
+      }))
+      return { ...prev, ITEM_SETS: reordered }
+    })
+  }
+
+  const handleReorderSetRows = (fromIndex, toIndex) => {
+    setValues((prev) => {
+      const list = [...(prev.ITEM_SETS || [])]
+      const [moved] = list.splice(fromIndex, 1)
+      list.splice(toIndex, 0, moved)
+      const reordered = list.map((item, idx) => ({
+        ...item,
+        SORT_ORDER: idx + 1,
+      }))
+      return { ...prev, ITEM_SETS: reordered }
+    })
+  }
+
+  const handleValidate = () => {
+    const validation = validateItemMaster(values)
+    if (!validation.isValid) {
+      setErrors(validation.errors)
+      return false
+    }
+    setErrors({})
+    return true
+  }
+
+  const handleSubmit = async (e) => {
+    e?.preventDefault?.()
+    if (!handleValidate()) return
+
+    const effectiveBgId = values.BG_ID || originalRecord?.bgId || sessionGroupId || '1'
+    const effectiveBuId = values.BU_ID || originalRecord?.buId || sessionBuId || '1'
+
+    setSubmitting(true)
+    try {
+      const payload = mapItemMasterToApi(
+        {
+          ...values,
+          BG_ID: effectiveBgId,
+          BU_ID: effectiveBuId,
+        },
+        originalRecord,
+      )
+      await itemMasterApi.update(id, payload)
+      showSuccess('Item master updated successfully.')
+      navigate(listPath)
+    } catch (err) {
+      const msg = getApiErrorMessage(err, 'Unable to update item master.')
+      showError(msg)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleReset = () => {
+    if (originalRecord) {
+      const mapped = mapItemMasterFromApi(
+        originalRecord,
+        mapsRef.current.userMap,
+        mapsRef.current.empMap,
+      )
+      const specs =
+        Array.isArray(mapped.ITEM_SPECIFICATIONS) && mapped.ITEM_SPECIFICATIONS.length > 0
+          ? mapped.ITEM_SPECIFICATIONS
+          : [createDefaultSpecificationRow(0)]
+      setValues({
+        ...mapped,
+        BG_ID: mapped.BG_ID || sessionGroupId || '1',
+        BU_ID: mapped.BU_ID || sessionBuId || '1',
+        ITEM_SPECIFICATIONS: specs,
+      })
+      setAuditLog(mapped.AUDIT_LOG)
+    }
+    setErrors({})
+  }
+
+  if (loading) {
+    return (
+      <FormPage
+        title={'Edit Item Master'}
+        backTo={listPath}
+        backLabel={'Back to List'}
+        hideActions={true}
+      >
+        <div className={'p-8 text-center text-gray-500'}>Loading item master details...</div>
+      </FormPage>
+    )
+  }
+
+  return (
+    <FormPage
+      title={'Edit Item Master'}
+      subtitle={`Editing item: ${values.ITEM_NAME || id}`}
+      backTo={listPath}
+      backLabel={'Back to List'}
+      hideActions={true}
+    >
+      <ItemMasterForm
+        values={values}
+        errors={errors}
+        uomOptions={uomOptions}
+        specOptions={specOptions}
+        itemOptions={itemOptions}
+        deprMethodOptions={deprMethodOptions}
+        categoryOptions={categoryOptions}
+        storeOptions={storeOptions}
+        auditLog={auditLog}
+        submitting={submitting}
+        readOnly={false}
+        isEdit={true}
+        onChange={handleChange}
+        onSpecChange={handleSpecChange}
+        onAddSpecification={handleAddSpecification}
+        onRemoveSpecification={handleRemoveSpecification}
+        onReorderSpecification={handleReorderSpecification}
+        onSpecificationCreated={handleSpecificationCreated}
+        onSetRowChange={handleSetRowChange}
+        onAddSetRow={handleAddSetRow}
+        onRemoveSetRow={handleRemoveSetRow}
+        onReorderSetRows={handleReorderSetRows}
+        onSubmit={handleSubmit}
+        onReset={handleReset}
+        onCancel={() => navigate(listPath)}
+      />
+    </FormPage>
+  )
+}
+
+export default ItemMasterEdit

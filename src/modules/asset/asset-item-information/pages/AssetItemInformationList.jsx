@@ -11,6 +11,13 @@ import { mapAssetItemFromApi, mapAssetItemToApi } from '../data/assetItemApiMapp
 import { loadAssetItemReferences } from '../data/assetItemInformationOptions'
 
 const columns = [
+  {
+    key: 'ASSET_NO',
+    label: 'Asset No',
+    render: (value) => (
+      <span className={'font-bold text-teal-800'}>{value || '-'}</span>
+    ),
+  },
   { key: 'ITEM_NAME', label: 'Item Name' },
   { key: 'ITEM_GROUP_NAME', label: 'Item Group', render: (value) => value || '-' },
   { key: 'ITEM_PIECE_OR_SET', label: 'Item Unit', render: (value) => value || 'Piece' },
@@ -90,6 +97,14 @@ function AssetItemInformationList() {
     return () => { active = false }
   }, [sessionBusinessUnitId, effectiveGroupId])
 
+  // 0. Asset No options for searchable dropdown
+  const assetNoOptions = useMemo(() => {
+    const distinct = Array.from(
+      new Set(rows.map((r) => String(r.ASSET_NO ?? '').trim()).filter(Boolean)),
+    ).sort((a, b) => a.localeCompare(b))
+    return distinct.map((no) => ({ value: no, label: no }))
+  }, [rows])
+
   // 1. Item Name options for searchable dropdown with write enable option
   const itemNameOptions = useMemo(() => {
     const distinct = Array.from(
@@ -140,6 +155,18 @@ function AssetItemInformationList() {
   // 3. Depreciation Category with dropdown field including write enable option
   // 4. Status with dropdown field
   const filters = useMemo(() => [
+    {
+      key: 'ASSET_NO',
+      label: 'Search by Asset No',
+      placeholder: '--Select/Write Asset No--',
+      searchable: true,
+      options: assetNoOptions,
+      matches: (row, value) => {
+        const q = String(value ?? '').trim().toLowerCase()
+        if (!q) return true
+        return String(row.ASSET_NO ?? '').toLowerCase().includes(q)
+      },
+    },
     {
       key: 'ITEM_NAME',
       label: 'Search by Item Name',

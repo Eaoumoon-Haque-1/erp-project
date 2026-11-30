@@ -10,6 +10,7 @@ export function createInitialAssetItemSetRow(overrides = {}, index = 1) {
       overrides._ROW_ID ||
       `item-set-row-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     ID: overrides.ID != null ? String(overrides.ID) : '',
+    ASSET_NO: overrides.ASSET_NO != null ? String(overrides.ASSET_NO) : '',
     BG_ID: overrides.BG_ID != null ? String(overrides.BG_ID) : '',
     BU_ID: overrides.BU_ID != null ? String(overrides.BU_ID) : '',
     ITEM_ID: overrides.ITEM_ID != null ? String(overrides.ITEM_ID) : '',
@@ -39,6 +40,7 @@ export function createInitialAssetItemSetRow(overrides = {}, index = 1) {
 export const initialAssetItemInformationValues = {
   BG_ID: '',
   BU_ID: '',
+  ASSET_NO: '',
   ITEM_NAME: '',
   ITEM_GROUP: '',
   ITEM_GROUP_NAME: '',
@@ -49,8 +51,6 @@ export const initialAssetItemInformationValues = {
   DEPRI_METHOD: '',
   DEPRI_LIFE: '',
   DEPRI_PERCENTAGE: '',
-  UOM: '',
-  UOM_NAME: '',
   ASSET_OWNER: '',
   STATUS: '1',
 }
@@ -71,6 +71,20 @@ export function validateAssetItemInformation(
   const errors = {}
   const { assetGroups = [], depreciationCategories = [] } = references
 
+  if (!normalized.ASSET_NO) {
+    errors.ASSET_NO = 'Asset No is required.'
+  } else if (normalized.ASSET_NO.length > 50) {
+    errors.ASSET_NO = 'Asset No cannot exceed 50 characters.'
+  } else if (
+    existingRecords.some(
+      (record) =>
+        String(record.ASSET_NO || '').trim().toLowerCase() ===
+        normalized.ASSET_NO.toLowerCase(),
+    )
+  ) {
+    errors.ASSET_NO = 'This Asset No already exists.'
+  }
+
   if (!normalized.ITEM_NAME) {
     errors.ITEM_NAME = 'Item Name is required.'
   } else if (normalized.ITEM_NAME.length < 2) {
@@ -87,33 +101,33 @@ export function validateAssetItemInformation(
     errors.ITEM_PIECE_OR_SET = 'Please select Piece or Set.'
   }
 
-  if (!normalized.ASSET_DEPRI_CATE_ID) {
-    errors.ASSET_DEPRI_CATE_ID = 'Asset Major Category is required.'
-  } else if (!depreciationCategories.some(
-    (record) => record.ID === normalized.ASSET_DEPRI_CATE_ID,
-  )) {
-    errors.ASSET_DEPRI_CATE_ID = 'Select a valid active Asset Major Category.'
-  }
-
-  if (!normalized.CATEGORY_TYPE) errors.CATEGORY_TYPE = 'Asset Type is required.'
-  if (!normalized.DEPRI_METHOD) errors.DEPRI_METHOD = 'Depreciation Method is required.'
-
-  if (!normalized.DEPRI_LIFE) {
-    errors.DEPRI_LIFE = 'Depreciation Life is required.'
-  } else if (!/^\d+$/.test(normalized.DEPRI_LIFE) || Number(normalized.DEPRI_LIFE) < 1) {
-    errors.DEPRI_LIFE = 'Depreciation Life must be a whole number of at least 1 month.'
-  }
-
-  if (!normalized.DEPRI_PERCENTAGE) {
-    errors.DEPRI_PERCENTAGE = 'Depreciation Percentage is required.'
-  } else {
-    const percentage = Number(normalized.DEPRI_PERCENTAGE)
-    if (!Number.isFinite(percentage) || percentage <= 0 || percentage > 100) {
-      errors.DEPRI_PERCENTAGE = 'Depreciation Percentage must be greater than 0 and not exceed 100.'
+  if (normalized.ASSET_DEPRI_CATE_ID) {
+    if (!depreciationCategories.some(
+      (record) => record.ID === normalized.ASSET_DEPRI_CATE_ID,
+    )) {
+      errors.ASSET_DEPRI_CATE_ID = 'Select a valid active Depreciation Category.'
     }
-  }
 
-  if (!normalized.ASSET_OWNER) errors.ASSET_OWNER = 'Asset Owner is required.'
+    if (!normalized.CATEGORY_TYPE) errors.CATEGORY_TYPE = 'Asset Type is required.'
+    if (!normalized.DEPRI_METHOD) errors.DEPRI_METHOD = 'Depreciation Method is required.'
+
+    if (!normalized.DEPRI_LIFE) {
+      errors.DEPRI_LIFE = 'Depreciation Life is required.'
+    } else if (!/^\d+$/.test(normalized.DEPRI_LIFE) || Number(normalized.DEPRI_LIFE) < 1) {
+      errors.DEPRI_LIFE = 'Depreciation Life must be a whole number of at least 1 month.'
+    }
+
+    if (!normalized.DEPRI_PERCENTAGE) {
+      errors.DEPRI_PERCENTAGE = 'Depreciation Percentage is required.'
+    } else {
+      const percentage = Number(normalized.DEPRI_PERCENTAGE)
+      if (!Number.isFinite(percentage) || percentage <= 0 || percentage > 100) {
+        errors.DEPRI_PERCENTAGE = 'Depreciation Percentage must be greater than 0 and not exceed 100.'
+      }
+    }
+
+    if (!normalized.ASSET_OWNER) errors.ASSET_OWNER = 'Asset Owner is required.'
+  }
 
   const duplicate = existingRecords.some((record) => (
     String(record.ITEM_GROUP || '') === String(normalized.ITEM_GROUP || '')
@@ -125,39 +139,43 @@ export function validateAssetItemInformation(
       : 'This Item Name already exists.'
   }
 
+  const parentAssetNo = normalized.ASSET_NO || ''
   const normalizedSetRows = Array.isArray(setRows)
-    ? setRows.map((row, index) =>
-        createInitialAssetItemSetRow(
+    ? setRows.map((row, index) => {
+        const sortOrderNum = index + 1
+        const childAssetNo = parentAssetNo
+          ? `${parentAssetNo}${String(sortOrderNum).padStart(2, '0')}`
+          : (row.ASSET_NO || '')
+        return createInitialAssetItemSetRow(
           {
             ...row,
+            ASSET_NO: childAssetNo,
+            ITEM_ID: String(row.ITEM_ID ?? '').trim(),
             ITEM_NAME: String(row.ITEM_NAME ?? '').trim(),
             ITEM_DETAILS: String(row.ITEM_DETAILS ?? '').trim(),
-            SORT_ORDER: String(index + 1),
+            SORT_ORDER: String(sortOrderNum),
             STATUS: String(row.STATUS ?? '1') === '0' ? '0' : '1',
           },
-          index + 1,
-        ),
-      )
+          sortOrderNum,
+        )
+      })
     : []
 
   if (normalized.ITEM_PIECE_OR_SET === 'Set') {
     if (normalizedSetRows.length === 0) {
       errors.ITEM_SETS = 'Please add at least one item row for this Set.'
     } else {
-      const seenNames = new Set()
+      const seenItemIds = new Set()
       normalizedSetRows.forEach((row, index) => {
-        if (!row.ITEM_NAME) {
-          errors[`setRow_${index}_ITEM_NAME`] = 'Item Name is required.'
-        } else if (row.ITEM_NAME.length < 2) {
-          errors[`setRow_${index}_ITEM_NAME`] = 'Item Name must be at least 2 characters.'
-        } else if (row.ITEM_NAME.length > 100) {
-          errors[`setRow_${index}_ITEM_NAME`] = 'Item Name cannot exceed 100 characters.'
+        const itemVal = row.ITEM_ID || row.ITEM_NAME
+        if (!itemVal) {
+          errors[`setRow_${index}_ITEM_NAME`] = 'Please select an Item.'
         } else {
-          const lower = row.ITEM_NAME.toLowerCase()
-          if (seenNames.has(lower)) {
-            errors[`setRow_${index}_ITEM_NAME`] = `Duplicate Item Name: '${row.ITEM_NAME}'`
+          const key = row.ITEM_ID ? `id_${row.ITEM_ID}` : `name_${row.ITEM_NAME.toLowerCase()}`
+          if (seenItemIds.has(key)) {
+            errors[`setRow_${index}_ITEM_NAME`] = 'Duplicate Item selected in Set.'
           } else {
-            seenNames.add(lower)
+            seenItemIds.add(key)
           }
         }
       })

@@ -24,6 +24,7 @@ import {
 const listPath = '/asset/asset-item-information'
 const categoryDerivedFields = ['CATEGORY_TYPE', 'DEPRI_METHOD', 'DEPRI_LIFE', 'DEPRI_PERCENTAGE', 'ASSET_OWNER']
 const fieldMap = {
+  assetNo: 'ASSET_NO',
   itemName: 'ITEM_NAME',
   itemGroupId: 'ITEM_GROUP',
   itemPieceOrSet: 'ITEM_PIECE_OR_SET',
@@ -83,7 +84,13 @@ function AssetItemInformationEdit() {
           }),
         )
 
-        const mapped = mapAssetItemFromApi(record, loadedReferences, userMap, empMap)
+        const filteredReferences = {
+          ...loadedReferences,
+          assetItemOptions: (loadedReferences.assetItemOptions || []).filter(
+            (opt) => String(opt.value) !== String(assetItemId),
+          ),
+        }
+        const mapped = mapAssetItemFromApi(record, filteredReferences, userMap, empMap)
         const initialRows =
           Array.isArray(mapped.ITEM_SETS) && mapped.ITEM_SETS.length > 0
             ? mapped.ITEM_SETS.map((row, idx) =>
@@ -94,12 +101,12 @@ function AssetItemInformationEdit() {
                   {
                     BG_ID: sessionGroupId || mapped.BG_ID,
                     BU_ID: sessionBusinessUnitId || mapped.BU_ID,
-                    ITEM_ID: mapped.ID,
+                    ITEM_ID: '',
                   },
                   1,
                 ),
               ]
-        setReferences(loadedReferences)
+        setReferences(filteredReferences)
         setValues(mapped)
         setOriginalValues(mapped)
         setSetRows(initialRows)
@@ -136,13 +143,24 @@ function AssetItemInformationEdit() {
       ...current,
       ...deriveAssetItemFields(name, nextValue, current, references),
     }))
+    if (name === 'ASSET_NO') {
+      setSetRows((prev) =>
+        prev.map((r, idx) => ({
+          ...r,
+          ASSET_NO: nextValue
+            ? `${nextValue}${String(r.SORT_ORDER || idx + 1).padStart(2, '0')}`
+            : '',
+        })),
+      )
+    }
     if (name === 'ITEM_PIECE_OR_SET' && nextValue === 'Set' && setRows.length === 0) {
       setSetRows([
         createInitialAssetItemSetRow(
           {
             BG_ID: sessionGroupId || values.BG_ID,
             BU_ID: sessionBusinessUnitId || values.BU_ID,
-            ITEM_ID: assetItemId,
+            ITEM_ID: '',
+            ASSET_NO: values.ASSET_NO ? `${values.ASSET_NO}01` : '',
           },
           1,
         ),
@@ -160,27 +178,47 @@ function AssetItemInformationEdit() {
 
   const handleSetRowChange = (index, field, value) => {
     setSetRows((prev) =>
-      prev.map((row, i) => (i === index ? { ...row, [field]: value } : row)),
+      prev.map((row, i) => {
+        if (i !== index) return row
+        if (typeof field === 'object' && field !== null) {
+          return { ...row, ...field }
+        }
+        return { ...row, [field]: value }
+      }),
     )
-    setErrors((prev) => ({
-      ...prev,
-      ITEM_SETS: undefined,
-      [`setRow_${index}_${field}`]: undefined,
-    }))
+    setErrors((prev) => {
+      const next = { ...prev, ITEM_SETS: undefined }
+      if (typeof field === 'object' && field !== null) {
+        Object.keys(field).forEach((k) => {
+          delete next[`setRow_${index}_${k}`]
+        })
+      } else {
+        delete next[`setRow_${index}_${field}`]
+      }
+      delete next[`setRow_${index}_ITEM_NAME`]
+      delete next[`setRow_${index}_ITEM_ID`]
+      return next
+    })
   }
 
   const handleAddSetRow = () => {
-    setSetRows((prev) => [
-      ...prev,
-      createInitialAssetItemSetRow(
-        {
-          BG_ID: sessionGroupId || values.BG_ID,
-          BU_ID: sessionBusinessUnitId || values.BU_ID,
-          ITEM_ID: assetItemId,
-        },
-        prev.length + 1,
-      ),
-    ])
+    setSetRows((prev) => {
+      const nextSort = prev.length + 1
+      return [
+        ...prev,
+        createInitialAssetItemSetRow(
+          {
+            BG_ID: sessionGroupId || values.BG_ID,
+            BU_ID: sessionBusinessUnitId || values.BU_ID,
+            ITEM_ID: '',
+            ASSET_NO: values.ASSET_NO
+              ? `${values.ASSET_NO}${String(nextSort).padStart(2, '0')}`
+              : '',
+          },
+          nextSort,
+        ),
+      ]
+    })
     setErrors((prev) => ({ ...prev, ITEM_SETS: undefined }))
   }
 
@@ -190,6 +228,9 @@ function AssetItemInformationEdit() {
       return filtered.map((row, idx) => ({
         ...row,
         SORT_ORDER: String(idx + 1),
+        ASSET_NO: values.ASSET_NO
+          ? `${values.ASSET_NO}${String(idx + 1).padStart(2, '0')}`
+          : row.ASSET_NO,
       }))
     })
     setErrors({})
@@ -203,6 +244,9 @@ function AssetItemInformationEdit() {
       return next.map((row, idx) => ({
         ...row,
         SORT_ORDER: String(idx + 1),
+        ASSET_NO: values.ASSET_NO
+          ? `${values.ASSET_NO}${String(idx + 1).padStart(2, '0')}`
+          : row.ASSET_NO,
       }))
     })
     setErrors({})

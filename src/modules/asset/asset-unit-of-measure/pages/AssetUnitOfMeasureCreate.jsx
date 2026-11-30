@@ -34,7 +34,7 @@ function AssetUnitOfMeasureCreate() {
     assetUnitsOfMeasureApi.list(sessionBusinessUnitId)
       .then((records) => {
         if (!active) return
-        setExistingRecords(records.map(mapAssetUnitOfMeasureFromApi))
+        setExistingRecords(records.map((record) => mapAssetUnitOfMeasureFromApi(record)))
         setValues((current) => ({ ...current, SORT_ORDER: getNextSortOrder(records) }))
       })
       .catch((error) => {
@@ -82,8 +82,27 @@ function AssetUnitOfMeasureCreate() {
   }
 
   return (
-    <FormPage title={'Unit of Measure (UOM) Create'} listTo={listPath} tableName={ASSET_UNIT_OF_MEASURE_TABLE} onSubmit={handleSubmit} onReset={handleReset} message={message} submitting={submitting}>
-      <AssetUnitOfMeasureForm values={values} errors={errors} unitNameRef={unitNameRef} onChange={handleChange} />
+    <FormPage
+      title={'Unit of Measure (UOM) Create'}
+      listTo={listPath}
+      backTo={listPath}
+      backLabel={'Back to List'}
+      tableName={ASSET_UNIT_OF_MEASURE_TABLE}
+      submitLabel={'Save'}
+      hideActions
+      onSubmit={handleSubmit}
+      onReset={handleReset}
+      message={message}
+      submitting={submitting}
+    >
+      <AssetUnitOfMeasureForm
+        values={values}
+        errors={errors}
+        submitLabel={'Save'}
+        submitting={submitting}
+        unitNameRef={unitNameRef}
+        onChange={handleChange}
+      />
     </FormPage>
   )
 }

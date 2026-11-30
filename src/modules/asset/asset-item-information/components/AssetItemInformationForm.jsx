@@ -3,6 +3,7 @@
  * Matches standard master-detail entry form with Asset Item Sets block and audit log block.
  */
 import { useState } from 'react'
+import SearchableSelect from '../../../../components/shared/SearchableSelect'
 
 function FieldError({ id, message }) {
   if (!message) return null
@@ -84,7 +85,7 @@ function AssetItemInformationForm({
   onRemoveSetRow,
   onReorderSetRows,
 }) {
-  const { assetGroups = [], depreciationCategories = [], uomOptions = [] } = references
+  const { assetGroups = [], depreciationCategories = [], assetItemOptions = [] } = references
   const [draggedIndex, setDraggedIndex] = useState(null)
   const [dragOverIndex, setDragOverIndex] = useState(null)
 
@@ -119,7 +120,31 @@ function AssetItemInformationForm({
           ========================================================================= */}
       <div className={'bg-white p-3.5 rounded border border-gray-200 shadow-xs'}>
         <div className={'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5'}>
-          {/* 1. Item Name */}
+          {/* 1. Asset No */}
+          <div>
+            <label
+              className={'block text-xs font-medium text-gray-700 mb-1'}
+              htmlFor={'ASSET_NO'}
+            >
+              Asset No<span className={'text-rose-500 ml-0.5'}>*</span>
+            </label>
+            <input
+              id={'ASSET_NO'}
+              name={'ASSET_NO'}
+              type={'text'}
+              className={inputClass(errors.ASSET_NO)}
+              value={values.ASSET_NO || ''}
+              maxLength={50}
+              placeholder={'Enter asset no'}
+              required
+              aria-invalid={Boolean(errors.ASSET_NO)}
+              aria-describedby={errors.ASSET_NO ? 'ASSET_NO-error' : undefined}
+              onChange={onChange}
+            />
+            <FieldError id={'ASSET_NO-error'} message={errors.ASSET_NO} />
+          </div>
+
+          {/* 2. Item Name */}
           <div>
             <label
               className={'block text-xs font-medium text-gray-700 mb-1'}
@@ -144,20 +169,19 @@ function AssetItemInformationForm({
             <FieldError id={'ITEM_NAME-error'} message={errors.ITEM_NAME} />
           </div>
 
-          {/* 2. Item Group */}
+          {/* 2. Item Group (Optional) */}
           <div>
             <label
               className={'block text-xs font-medium text-gray-700 mb-1'}
               htmlFor={'ITEM_GROUP'}
             >
-              Item Group<span className={'text-rose-500 ml-0.5'}>*</span>
+              Item Group
             </label>
             <select
               id={'ITEM_GROUP'}
               name={'ITEM_GROUP'}
               className={inputClass(errors.ITEM_GROUP)}
               value={values.ITEM_GROUP || ''}
-              required
               aria-invalid={Boolean(errors.ITEM_GROUP)}
               aria-describedby={errors.ITEM_GROUP ? 'ITEM_GROUP-error' : undefined}
               onChange={onChange}
@@ -178,14 +202,13 @@ function AssetItemInformationForm({
               className={'block text-xs font-medium text-gray-700 mb-1'}
               htmlFor={'ASSET_DEPRI_CATE_ID'}
             >
-              Depreciation Category<span className={'text-rose-500 ml-0.5'}>*</span>
+              Depreciation Category
             </label>
             <select
               id={'ASSET_DEPRI_CATE_ID'}
               name={'ASSET_DEPRI_CATE_ID'}
               className={inputClass(errors.ASSET_DEPRI_CATE_ID)}
               value={values.ASSET_DEPRI_CATE_ID || ''}
-              required
               aria-invalid={Boolean(errors.ASSET_DEPRI_CATE_ID)}
               aria-describedby={errors.ASSET_DEPRI_CATE_ID ? 'ASSET_DEPRI_CATE_ID-error' : undefined}
               onChange={onChange}
@@ -200,33 +223,7 @@ function AssetItemInformationForm({
             <FieldError id={'ASSET_DEPRI_CATE_ID-error'} message={errors.ASSET_DEPRI_CATE_ID} />
           </div>
 
-          {/* 5. UOM */}
-          <div>
-            <label
-              className={'block text-xs font-medium text-gray-700 mb-1'}
-              htmlFor={'UOM'}
-            >
-              UOM<span className={'text-rose-500 ml-0.5'}>*</span>
-            </label>
-            <select
-              id={'UOM'}
-              name={'UOM'}
-              className={inputClass(errors.UOM)}
-              value={values.UOM || ''}
-              required
-              aria-invalid={Boolean(errors.UOM)}
-              aria-describedby={errors.UOM ? 'UOM-error' : undefined}
-              onChange={onChange}
-            >
-              <option value={''}>--Select UOM--</option>
-              {uomOptions.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-            <FieldError id={'UOM-error'} message={errors.UOM} />
-          </div>
+
 
           {/* Readonly: Depreciation Method */}
           <ReadonlyField
@@ -379,6 +376,9 @@ function AssetItemInformationForm({
                 <th className={'w-12 px-2 py-1.5 text-center border-r border-[#096353]'} title={'Drag to reorder'}>
                   ≡
                 </th>
+                <th className={'min-w-[120px] w-32 px-2.5 py-1.5 border-r border-[#096353]'}>
+                  Asset No
+                </th>
                 <th className={'min-w-[220px] px-2.5 py-1.5 border-r border-[#096353]'}>
                   Item Name <span className={'text-amber-300 font-bold'}>*</span>
                 </th>
@@ -394,7 +394,7 @@ function AssetItemInformationForm({
             <tbody className={'divide-y divide-gray-200 bg-white'}>
               {setRows.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className={'px-3 py-6 text-center text-gray-500 bg-gray-50/50'}>
+                  <td colSpan={6} className={'px-3 py-6 text-center text-gray-500 bg-gray-50/50'}>
                     <p className={'text-xs font-medium text-gray-600'}>No Asset Item Set added yet.</p>
                     <p className={'text-[11px] text-gray-400 mt-0.5'}>Click &quot;+ Add More&quot; above to add set items.</p>
                   </td>
@@ -405,6 +405,28 @@ function AssetItemInformationForm({
                   const itemNameError = errors[`setRow_${index}_ITEM_NAME`]
                   const isDragTarget = dragOverIndex === index
                   const isDragging = draggedIndex === index
+
+                  const selectedOtherItemIds = new Set(
+                    setRows
+                      .filter((_, i) => i !== index)
+                      .map((r) => String(r.ITEM_ID || '').trim())
+                      .filter(Boolean),
+                  )
+                  const selectedOtherItemNames = new Set(
+                    setRows
+                      .filter((_, i) => i !== index)
+                      .map((r) => String(r.ITEM_NAME || '').trim().toLowerCase())
+                      .filter(Boolean),
+                  )
+
+                  const rowAssetItemOptions = assetItemOptions.filter((opt) => {
+                    const valStr = String(opt.value || '').trim()
+                    const labelStr = String(opt.label || '').trim().toLowerCase()
+                    if (valStr && selectedOtherItemIds.has(valStr)) return false
+                    if (labelStr && selectedOtherItemNames.has(labelStr)) return false
+                    return true
+                  })
+
                   return (
                     <tr
                       key={rowId}
@@ -451,20 +473,43 @@ function AssetItemInformationForm({
                         </button>
                       </td>
 
+                      {/* Asset No (Auto-Generated from Parent Asset No + Sort Order, Read-Only) */}
+                      <td className={'px-1.5 py-1 border-r border-gray-100 text-center'}>
+                        <input
+                          id={`SET_ASSET_NO_${index}`}
+                          name={'ASSET_NO'}
+                          type={'text'}
+                          readOnly
+                          className={'w-28 h-7 text-center bg-gray-100 border border-gray-300 rounded text-xs font-bold text-gray-700 cursor-not-allowed select-none mx-auto'}
+                          value={
+                            (values.ASSET_NO
+                              ? `${values.ASSET_NO}${String(row.SORT_ORDER || index + 1).padStart(2, '0')}`
+                              : row.ASSET_NO) || ''
+                          }
+                          aria-label={`Asset No ${index + 1}`}
+                          title={'Automatically generated based on parent Asset No and sort order'}
+                        />
+                      </td>
+
                       {/* Item Name */}
                       <td className={'px-1.5 py-1 border-r border-gray-100'}>
-                        <input
-                          id={`SET_ITEM_NAME_${index}`}
-                          name={'ITEM_NAME'}
-                          type={'text'}
-                          className={tableInputClass(itemNameError)}
-                          value={row.ITEM_NAME || ''}
-                          maxLength={150}
-                          placeholder={'e.g. Table, Chair'}
-                          aria-label={`Item Name ${index + 1}`}
-                          aria-invalid={Boolean(itemNameError)}
-                          aria-describedby={itemNameError ? `SET_ITEM_NAME_${index}-error` : undefined}
-                          onChange={(e) => onSetRowChange && onSetRowChange(index, 'ITEM_NAME', e.target.value)}
+                        <SearchableSelect
+                          id={`SET_ITEM_ID_${index}`}
+                          name={`setRow_${index}_ITEM_ID`}
+                          value={row.ITEM_ID || ''}
+                          fallbackDisplay={row.ITEM_NAME || ''}
+                          placeholder={'--Select Item--'}
+                          error={Boolean(itemNameError)}
+                          inputClassName={'!h-7 !py-0.5 !text-xs'}
+                          options={rowAssetItemOptions}
+                          onChange={(nextValue, selectedOpt) => {
+                            if (onSetRowChange) {
+                              onSetRowChange(index, {
+                                ITEM_ID: nextValue || '',
+                                ITEM_NAME: selectedOpt?.label || '',
+                              })
+                            }
+                          }}
                         />
                         <FieldError id={`SET_ITEM_NAME_${index}-error`} message={itemNameError} />
                       </td>

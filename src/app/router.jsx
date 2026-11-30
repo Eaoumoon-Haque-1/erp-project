@@ -1,4 +1,4 @@
-﻿/**
+/**
  * @file Root React Router composition for the application.
  * Sections: module route imports, RootLayout children, home page, and final catch-all route.
  * Spread new module route arrays before the catch-all route.
@@ -9,6 +9,7 @@ import RootLayout from '../layouts/RootLayout'
 import { accountsRoutes } from '../modules/accounts/routes'
 import { assetRoutes } from '../modules/asset/routes'
 import { hrisRoutes } from '../modules/hris/routes'
+import { itemRoutes } from '../modules/item/routes'
 import { procureToPayRoutes } from '../modules/procure-to-pay/routes'
 import { salesRoutes } from '../modules/sales/routes'
 import { superAdminRoutes } from '../modules/super-admin/routes'
@@ -50,6 +51,7 @@ export const router = createBrowserRouter([
       ...procureToPayRoutes,
       ...accountsRoutes,
       ...salesRoutes,
+      ...itemRoutes,
       { path: '*', element: <NotFoundPage /> },
     ],
   },

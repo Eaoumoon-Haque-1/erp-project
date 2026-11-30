@@ -10,7 +10,9 @@ export function mapAssetSpecificationMapFromApi(
 ) {
   const itemId = text(record.itemNameId ?? record.ITEM_NAME_ID)
   const specificationName = record.specName ?? record.SPEC_NAME ?? ''
-  const item = references.assetItems?.find((option) => option.ID === itemId)
+  const item =
+    references.assetItems?.find((option) => option.ID === itemId) ||
+    references.allItems?.find((option) => option.ID === itemId)
 
   const createdUserId = text(record.createdUserId ?? record.CREATED_USER_ID)
   const createdEmpId = text(record.createdEmpId ?? record.CREATED_EMP_ID)

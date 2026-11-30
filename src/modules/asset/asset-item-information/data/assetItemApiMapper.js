@@ -24,9 +24,11 @@ export function mapAssetItemSetRowFromApi(row = {}, index = 1, parent = {}) {
     {
       _ROW_ID: id ? `item-set-row-${id}` : row._ROW_ID,
       ID: id,
+      ASSET_NO: text(row.assetNo ?? row.ASSET_NO ?? ''),
       BG_ID: text(row.bgId ?? row.BG_ID ?? parent.bgId ?? parent.BG_ID),
       BU_ID: text(row.buId ?? row.BU_ID ?? parent.buId ?? parent.BU_ID),
-      ITEM_ID: text(row.itemId ?? row.ITEM_ID ?? parent.id ?? parent.ID),
+      ASSET_ITEM_ID: text(row.assetItemId ?? row.ASSET_ITEM_ID ?? parent.id ?? parent.ID),
+      ITEM_ID: text(row.itemId ?? row.ITEM_ID ?? ''),
       ITEM_NAME: row.itemName ?? row.ITEM_NAME ?? '',
       ITEM_DETAILS: row.itemDetails ?? row.ITEM_DETAILS ?? '',
       SORT_ORDER: text(row.sortOrder ?? row.SORT_ORDER ?? index),
@@ -61,6 +63,10 @@ export function mapAssetItemFromApi(
   const category = references.depreciationCategories?.find((item) => item.ID === categoryId)
   const uom = references.uomOptions?.find((item) => item.value === uomId)
 
+  const itemNameLookup = new Map(
+    (references.assetItemOptions || []).map((opt) => [String(opt.value), opt.label]),
+  )
+
   const rawPieceOrSet = String(
     record.itemPieceOrSet ?? record.ITEM_PIECE_OR_SET ?? '',
   ).trim()
@@ -70,28 +76,57 @@ export function mapAssetItemFromApi(
     record.ITEM_SETS ??
     record.ASSET_ITEM_SETS ??
     []
-  const mappedSets = Array.isArray(rawSetList)
+  const hasDistinctChildren =
+    Array.isArray(rawSetList) &&
+    rawSetList.some((s) => {
+      const childId = s.itemId ?? s.ITEM_ID
+      return childId != null && String(childId) !== String(record.id)
+    })
+  const isSet =
+    rawPieceOrSet.toLowerCase() === 'set' || hasDistinctChildren
+  const mappedSets = isSet && Array.isArray(rawSetList)
     ? [...rawSetList]
+        .filter((row) => {
+          const rId = row.itemId ?? row.ITEM_ID
+          return rId == null || String(rId) !== String(record.id)
+        })
         .sort(
           (a, b) =>
             Number(a.sortOrder ?? a.SORT_ORDER ?? 0) -
             Number(b.sortOrder ?? b.SORT_ORDER ?? 0),
         )
-        .map((row, idx) =>
-          mapAssetItemSetRowFromApi(row, idx + 1, {
-            id: record.id,
-            bgId,
-            buId,
-          }),
-        )
+        .map((row, idx) => {
+          const rowItemId = row.itemId ?? row.ITEM_ID
+          const resolvedItemName =
+            row.itemName ??
+            row.ITEM_NAME ??
+            (rowItemId ? itemNameLookup.get(String(rowItemId)) : '') ??
+            ''
+          const rowAssetNo = text(
+            row.assetNo ??
+            row.ASSET_NO ??
+            (record.assetNo ? `${record.assetNo}${String(idx + 1).padStart(2, '0')}` : '')
+          )
+          return mapAssetItemSetRowFromApi(
+            {
+              ...row,
+              itemName: resolvedItemName,
+              ITEM_NAME: resolvedItemName,
+              assetNo: rowAssetNo,
+              ASSET_NO: rowAssetNo,
+            },
+            idx + 1,
+            {
+              id: record.id,
+              bgId,
+              buId,
+            },
+          )
+        })
         .map((row, idx) => ({ ...row, SORT_ORDER: String(idx + 1) }))
     : []
 
-  const pieceOrSet =
-    rawPieceOrSet.toLowerCase() === 'set' ||
-    (!rawPieceOrSet && mappedSets.length > 0)
-      ? 'Set'
-      : 'Piece'
+  const pieceOrSet = isSet ? 'Set' : 'Piece'
 
   const createdUserId = text(record.createdUserId ?? record.CREATED_USER_ID ?? record.CREATED_BY)
   const createdEmpId = text(record.createdEmpId ?? record.CREATED_EMP_ID)
@@ -109,6 +144,7 @@ export function mapAssetItemFromApi(
 
   return {
     ID: text(record.id),
+    ASSET_NO: text(record.assetNo ?? record.ASSET_NO ?? ''),
     BG_ID: bgId,
     BU_ID: buId,
     GROUP_NAME: groupMap?.get?.(bgId) || record.groupName || record.GROUP_NAME || '',
@@ -152,24 +188,34 @@ export function mapAssetItemToApi(values, scope = {}, setRows = []) {
   const buId = nullableNumber(scope.buId ?? values.BU_ID)
   const itemPieceOrSet = values.ITEM_PIECE_OR_SET === 'Set' ? 'Set' : 'Piece'
   const itemId = nullableNumber(values.ID)
+  const parentAssetNo = String(values.ASSET_NO ?? '').trim()
 
   const itemSets =
     itemPieceOrSet === 'Set' && Array.isArray(setRows)
-      ? setRows.map((row, index) => ({
-          id: nullableNumber(row.ID),
-          bgId: nullableNumber(row.BG_ID) ?? bgId,
-          buId: nullableNumber(row.BU_ID) ?? buId,
-          itemId: nullableNumber(row.ITEM_ID) ?? itemId,
-          itemName: String(row.ITEM_NAME ?? '').trim(),
-          itemDetails: String(row.ITEM_DETAILS ?? '').trim(),
-          sortOrder: Number(row.SORT_ORDER || index + 1),
-          status: Number(row.STATUS ?? 1),
-        }))
+      ? setRows
+          .filter((row) => row.ITEM_ID || row.ITEM_NAME)
+          .map((row, index) => {
+            const sortOrder = Number(row.SORT_ORDER || index + 1)
+            const childAssetNo = parentAssetNo
+              ? `${parentAssetNo}${String(sortOrder).padStart(2, '0')}`
+              : (row.ASSET_NO || '')
+            return {
+              id: nullableNumber(row.ID),
+              bgId: nullableNumber(row.BG_ID) ?? bgId,
+              buId: nullableNumber(row.BU_ID) ?? buId,
+              assetItemId: nullableNumber(row.ASSET_ITEM_ID) ?? itemId,
+              assetNo: childAssetNo,
+              itemId: nullableNumber(row.ITEM_ID),
+              sortOrder,
+              status: Number(row.STATUS ?? 1),
+            }
+          })
       : []
 
   return {
     bgId,
     buId,
+    assetNo: parentAssetNo,
     itemName: values.ITEM_NAME,
     itemGroupId: nullableNumber(values.ITEM_GROUP),
     itemPieceOrSet,
