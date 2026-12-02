@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { assetReceivesApi } from '../../../../api/assetReceive'
 import { getApiErrorMessage } from '../../../../api/errors'
+import useAuth from '../../../../auth/useAuth'
 import FormPage from '../../../../components/shared/FormPage'
-import useBusinessOptions from '../../../../hooks/useBusinessOptions'
 import { formatIsoDate } from '../../../../utils/dateFormat'
 import AssetReceiveApiForm from '../components/AssetReceiveApiForm'
 import {
@@ -13,7 +13,6 @@ import {
   mapAssetReceiveToApi,
 } from '../data/assetReceiveApiMapper'
 import { buildAssetReceiveOptions, findSelectedLocation } from '../data/assetReceiveOptions'
-import { receiveBusinessGroup } from '../data/assetReceiveScope'
 import useAssetReceiveForm from '../data/useAssetReceiveForm'
 import useAssetReceiveReferences from '../data/useAssetReceiveReferences'
 import {
@@ -27,16 +26,19 @@ const listPath = '/asset/asset-receive-register'
 function AssetReceiveRegisterEdit() {
   const { assetReceiveId } = useParams()
   const navigate = useNavigate()
+  const { session } = useAuth()
+  const sessionGroupId = String(session?.bgId ?? session?.businessGroupId ?? '').trim()
+  const sessionBusinessUnitId = String(session?.buId ?? session?.businessUnitId ?? '').trim()
   const firstFieldRef = useRef(null)
   const refsRef = useRef(null)
   const [submitting, setSubmitting] = useState(false)
   const [original, setOriginal] = useState(null)
-  const form = useAssetReceiveForm(createInitialAssetReceiveValues(), refsRef)
+  const form = useAssetReceiveForm(
+    createInitialAssetReceiveValues({ bgId: sessionGroupId, buId: sessionBusinessUnitId }),
+    refsRef,
+  )
   const { reset } = form
-  const { businessUnitOptions, unitsLoading } = useBusinessOptions(receiveBusinessGroup.ID, {
-    preserveUnitId: form.values.BU_ID,
-  })
-  const refs = useAssetReceiveReferences({ buId: form.values.BU_ID })
+  const refs = useAssetReceiveReferences({ buId: sessionBusinessUnitId || form.values.BU_ID })
   useEffect(() => {
     refsRef.current = refs
   })
@@ -50,7 +52,12 @@ function AssetReceiveRegisterEdit() {
         const { ID, SPECS, CAPITALIZED_COST, ...values } = mapAssetReceiveFromApi(record)
         void ID
         void CAPITALIZED_COST
-        const loaded = { values, rows: SPECS.map(createSpecRow) }
+        const scopedValues = {
+          ...values,
+          BG_ID: sessionGroupId || values.BG_ID,
+          BU_ID: sessionBusinessUnitId || values.BU_ID,
+        }
+        const loaded = { values: scopedValues, rows: SPECS.map(createSpecRow) }
         setOriginal(loaded)
         reset(loaded.values, loaded.rows)
       })
@@ -62,7 +69,7 @@ function AssetReceiveRegisterEdit() {
     return () => {
       active = false
     }
-  }, [assetReceiveId, navigate, reset])
+  }, [assetReceiveId, navigate, reset, sessionBusinessUnitId, sessionGroupId])
 
   const handleSubmit = async (event) => {
     event.preventDefault()
@@ -71,7 +78,12 @@ function AssetReceiveRegisterEdit() {
 
     setSubmitting(true)
     try {
-      await assetReceivesApi.update(assetReceiveId, mapAssetReceiveToApi(result.values, result.rows))
+      const scopedValues = {
+        ...result.values,
+        BG_ID: sessionGroupId || result.values.BG_ID,
+        BU_ID: sessionBusinessUnitId || result.values.BU_ID,
+      }
+      await assetReceivesApi.update(assetReceiveId, mapAssetReceiveToApi(scopedValues, result.rows))
       navigate(listPath)
     } catch (error) {
       await form.failWithApiError(error, 'Unable to update Asset Receive.')
@@ -101,12 +113,8 @@ function AssetReceiveRegisterEdit() {
         errors={form.errors}
         rows={form.rows}
         isEdit
-        groupName={receiveBusinessGroup.GROUP_NAME}
         options={buildAssetReceiveOptions(refs, form.values)}
         referencesLoading={refs.loading}
-        businessUnitOptions={businessUnitOptions}
-        unitsLoading={unitsLoading}
-        businessUnitLocked
         amounts={calculateAmounts(form.values)}
         place={{ building: location?.BUILDING ?? '', floor: location?.FLOOR ?? '', room: location?.ROOM ?? '' }}
         today={formatIsoDate(new Date())}

@@ -2,13 +2,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { assetReceivesApi } from '../../../../api/assetReceive'
+import useAuth from '../../../../auth/useAuth'
 import FormPage from '../../../../components/shared/FormPage'
-import useBusinessOptions from '../../../../hooks/useBusinessOptions'
 import { formatIsoDate } from '../../../../utils/dateFormat'
 import AssetReceiveApiForm from '../components/AssetReceiveApiForm'
 import { mapAssetReceiveToApi } from '../data/assetReceiveApiMapper'
 import { buildAssetReceiveOptions, findSelectedLocation } from '../data/assetReceiveOptions'
-import { receiveBusinessGroup } from '../data/assetReceiveScope'
 import useAssetReceiveForm from '../data/useAssetReceiveForm'
 import useAssetReceiveReferences from '../data/useAssetReceiveReferences'
 import {
@@ -21,12 +20,17 @@ const listPath = '/asset/asset-receive-register'
 
 function AssetReceiveRegisterCreate() {
   const navigate = useNavigate()
+  const { session } = useAuth()
+  const sessionGroupId = String(session?.bgId ?? session?.businessGroupId ?? '').trim()
+  const sessionBusinessUnitId = String(session?.buId ?? session?.businessUnitId ?? '').trim()
   const firstFieldRef = useRef(null)
   const refsRef = useRef(null)
   const [submitting, setSubmitting] = useState(false)
-  const form = useAssetReceiveForm(createInitialAssetReceiveValues(), refsRef)
-  const { businessUnitOptions, unitsLoading } = useBusinessOptions(receiveBusinessGroup.ID)
-  const refs = useAssetReceiveReferences({ buId: form.values.BU_ID })
+  const form = useAssetReceiveForm(
+    createInitialAssetReceiveValues({ bgId: sessionGroupId, buId: sessionBusinessUnitId }),
+    refsRef,
+  )
+  const refs = useAssetReceiveReferences({ buId: sessionBusinessUnitId || form.values.BU_ID })
   useEffect(() => {
     refsRef.current = refs
   })
@@ -39,7 +43,12 @@ function AssetReceiveRegisterCreate() {
 
     setSubmitting(true)
     try {
-      await assetReceivesApi.create(mapAssetReceiveToApi(result.values, result.rows))
+      const scopedValues = {
+        ...result.values,
+        BG_ID: sessionGroupId || result.values.BG_ID,
+        BU_ID: sessionBusinessUnitId || result.values.BU_ID,
+      }
+      await assetReceivesApi.create(mapAssetReceiveToApi(scopedValues, result.rows))
       navigate(listPath)
     } catch (error) {
       await form.failWithApiError(error, 'Unable to create Asset Receive.')
@@ -49,7 +58,10 @@ function AssetReceiveRegisterCreate() {
   }
 
   const handleReset = () => {
-    form.reset(createInitialAssetReceiveValues(), [])
+    form.reset(
+      createInitialAssetReceiveValues({ bgId: sessionGroupId, buId: sessionBusinessUnitId }),
+      [],
+    )
     requestAnimationFrame(() => firstFieldRef.current?.focus())
   }
 
@@ -67,11 +79,8 @@ function AssetReceiveRegisterCreate() {
         values={form.values}
         errors={form.errors}
         rows={form.rows}
-        groupName={receiveBusinessGroup.GROUP_NAME}
         options={buildAssetReceiveOptions(refs, form.values)}
         referencesLoading={refs.loading}
-        businessUnitOptions={businessUnitOptions}
-        unitsLoading={unitsLoading}
         amounts={calculateAmounts(form.values)}
         place={{ building: location?.BUILDING ?? '', floor: location?.FLOOR ?? '', room: location?.ROOM ?? '' }}
         today={formatIsoDate(new Date())}

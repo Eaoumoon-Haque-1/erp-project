@@ -10,9 +10,9 @@ import { receiveBusinessGroup } from '../data/assetReceiveScope'
 
 export const ASSET_RECEIVE_TABLE = 'ASSET_RECEIVE_REGISTER'
 
-export const createInitialAssetReceiveValues = () => ({
-  BG_ID: receiveBusinessGroup.ID,
-  BU_ID: '',
+export const createInitialAssetReceiveValues = ({ bgId = '', buId = '' } = {}) => ({
+  BG_ID: bgId || receiveBusinessGroup.ID,
+  BU_ID: buId || '',
   GRN_NO: '',
   GRN_DATE: '',
   PURCHASE_DATE: '',

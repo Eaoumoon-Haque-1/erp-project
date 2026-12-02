@@ -38,6 +38,10 @@ import AssetBookRegisterCreate from './asset-book-register/pages/AssetBookRegist
 import AssetBookRegisterEdit from './asset-book-register/pages/AssetBookRegisterEdit'
 import AssetBookRegisterList from './asset-book-register/pages/AssetBookRegisterList'
 import AssetBookRegisterView from './asset-book-register/pages/AssetBookRegisterView'
+import AssetMovementCreate from './asset-movement/pages/AssetMovementCreate'
+import AssetMovementEdit from './asset-movement/pages/AssetMovementEdit'
+import AssetMovementList from './asset-movement/pages/AssetMovementList'
+import AssetMovementView from './asset-movement/pages/AssetMovementView'
 import AssetLookupTypeCreate from './asset-lookup-type/pages/AssetLookupTypeCreate'
 import AssetLookupTypeEdit from './asset-lookup-type/pages/AssetLookupTypeEdit'
 import AssetLookupTypeList from './asset-lookup-type/pages/AssetLookupTypeList'
@@ -122,6 +126,10 @@ export const assetRoutes = [
   { path: 'asset/asset-book-register/create', element: <AssetBookRegisterCreate /> },
   { path: 'asset/asset-book-register/:id/view', element: <AssetBookRegisterView /> },
   { path: 'asset/asset-book-register/:id/edit', element: <AssetBookRegisterEdit /> },
+  { path: 'asset/asset-movement', element: <AssetMovementList /> },
+  { path: 'asset/asset-movement/create', element: <AssetMovementCreate /> },
+  { path: 'asset/asset-movement/:id/view', element: <AssetMovementView /> },
+  { path: 'asset/asset-movement/:id/edit', element: <AssetMovementEdit /> },
   { path: 'asset/asset-receive-register/asset-book-register', element: <AssetBookRegisterList /> },
   { path: 'asset/asset-receive-register/asset-book-register/create', element: <AssetBookRegisterCreate /> },
   { path: 'asset/asset-receive-register/asset-book-register/:id/view', element: <AssetBookRegisterView /> },

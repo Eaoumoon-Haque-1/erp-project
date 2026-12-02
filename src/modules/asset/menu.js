@@ -65,6 +65,11 @@ export const assetMenu = [
             path: '/asset/asset-book-register',
           },
           {
+            label: 'Asset Movement',
+            key: 'asset-movement',
+            path: '/asset/asset-movement',
+          },
+          {
             label: 'Bulk Asset Receive for Split',
             key: 'bulk-asset-receive-for-split',
             path: '/asset/bulk-asset-receive-for-split',

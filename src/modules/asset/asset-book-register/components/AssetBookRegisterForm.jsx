@@ -320,7 +320,7 @@ function AssetBookRegisterForm({
           </h3>
         </div>
 
-        <div className={'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4'}>
+        <div className={'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4'}>
           {/* 1. Asset No */}
           <div>
             <label
@@ -419,6 +419,29 @@ function AssetBookRegisterForm({
                 />
                 <span className={'text-xs font-medium text-gray-700 select-none'}>
                   {Number(values.IS_SET_ITEM) === 1 ? 'Yes' : 'No'}
+                </span>
+              </label>
+            </div>
+          </div>
+
+          {/* 5. is active ? */}
+          <div>
+            <span className={'block text-xs font-medium text-gray-700 mb-1'}>
+              is active ?<span className={'text-rose-500 ml-0.5'}>*</span>
+            </span>
+            <div className={'flex items-center h-8'}>
+              <label className={'erp-switch-field cursor-pointer !h-8 !w-auto !text-xs gap-2'}>
+                <input
+                  id={'BOOK_STATUS'}
+                  className={'erp-switch-control'}
+                  type={'checkbox'}
+                  role={'switch'}
+                  name={'STATUS'}
+                  checked={String(values.STATUS ?? '1') === '1'}
+                  onChange={onChange}
+                />
+                <span className={'text-xs font-medium text-gray-700 select-none'}>
+                  {String(values.STATUS ?? '1') === '1' ? 'Active' : 'Inactive'}
                 </span>
               </label>
             </div>
@@ -622,29 +645,6 @@ function AssetBookRegisterForm({
                     onChange={onChange}
                   />
                   <FieldError id={'ALLOCATION_DATE-error'} message={errors.ALLOCATION_DATE} />
-                </div>
-
-                {/* 7. is active ? */}
-                <div>
-                  <span className={'block text-xs font-medium text-gray-700 mb-1'}>
-                    is active ?<span className={'text-rose-500 ml-0.5'}>*</span>
-                  </span>
-                  <div className={'flex items-center h-8'}>
-                    <label className={'erp-switch-field cursor-pointer !h-8 !w-auto !text-xs gap-2'}>
-                      <input
-                        id={'BOOK_STATUS'}
-                        className={'erp-switch-control'}
-                        type={'checkbox'}
-                        role={'switch'}
-                        name={'STATUS'}
-                        checked={String(values.STATUS ?? '1') === '1'}
-                        onChange={onChange}
-                      />
-                      <span className={'text-xs font-medium text-gray-700 select-none'}>
-                        {String(values.STATUS ?? '1') === '1' ? 'Active' : 'Inactive'}
-                      </span>
-                    </label>
-                  </div>
                 </div>
               </div>
             </div>
@@ -1695,7 +1695,7 @@ function AssetBookRegisterForm({
                     readOnly
                     tabIndex={-1}
                     className={inputClass(false, true)}
-                    value={values.ASSET_APPROVAL_STATUS || 'Pending'}
+                    value={values.ASSET_APPROVAL_STATUS || 'Draft'}
                   />
                 </div>
 
@@ -1770,7 +1770,7 @@ function AssetBookRegisterForm({
                             {row.allocationType || row.ALLOCATION_TYPE || '-'}
                           </td>
                           <td className={'px-3 py-2 border-r border-gray-200'}>
-                            {row.referenceName || row.referenceId || row.REFERENCE_ID || '-'}
+                            {row.REFERENCE_NAME || row.referenceName || row.ALLOCATION_REF_ID || row.allocationRefId || '-'}
                           </td>
                           <td className={'px-3 py-2 border-r border-gray-200'}>
                             {row.usagesStatus || row.USAGES_STATUS || '-'}

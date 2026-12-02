@@ -283,27 +283,48 @@ export function mapAssetBookRegisterFromApi(
           ? String(apiData.asset_book_value)
           : (apiData.assetValue != null ? String(apiData.assetValue) : ''),
     ASSET_APPROVAL_STATUS:
-      apiData.assetApprovalStatus || apiData.asset_approval_status || 'Pending',
+      apiData.assetApprovalStatus || apiData.asset_approval_status || 'Draft',
 
     ITEM_SPECIFICATIONS: mappedSpecifications,
 
-    ALLOCATION_HISTORY: (apiData.allocationHistory || apiData.allocation_history || []).map((h, idx) => ({
-      key: h.id ? `alloc-${h.id}` : `alloc-idx-${idx}`,
-      ID: h.id ? String(h.id) : '',
-      ALLOCATION_TYPE: h.allocationType || h.allocation_type || '',
-      REFERENCE_ID: h.referenceId || h.reference_id ? String(h.referenceId || h.reference_id) : '',
-      REFERENCE_NAME:
-        h.referenceName ||
-        h.reference_name ||
-        empMap.get(String(h.referenceId || h.reference_id)) ||
-        (h.referenceId || h.reference_id ? `Employee #${h.referenceId || h.reference_id}` : '-'),
-      USAGES_STATUS: h.usagesStatus || h.usages_status || '',
-      ASSET_CONDITION: h.assetCondition || h.asset_condition || '',
-      FROM_DATE: h.fromDate || h.from_date || '',
-      TO_DATE: h.toDate || h.to_date || '',
-      DURATION: h.duration || '',
-      ASSET_STATUS: h.assetStatus || h.asset_status || '',
-    })),
+    ALLOCATION_HISTORY: (apiData.allocationHistory || apiData.allocation_history || [])
+      .map((h, idx) => {
+        const allocRefId = h.allocationRefId ?? h.allocation_ref_id ?? ''
+        const fromDateStr = h.fromDate || h.from_date || ''
+        const toDateStr = h.toDate || h.to_date || ''
+        let computedDuration = h.duration || ''
+        if (!toDateStr && fromDateStr) {
+          const from = new Date(`${fromDateStr}T00:00:00`)
+          if (!Number.isNaN(from.getTime())) {
+            const now = new Date()
+            const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+            const diffDays = Math.max(0, Math.floor((today - from) / (1000 * 60 * 60 * 24)))
+            computedDuration = diffDays === 1 ? '1 Day' : `${diffDays} Days`
+          }
+        }
+        return {
+          key: h.id ? `alloc-${h.id}` : `alloc-idx-${idx}`,
+          ID: h.id ? String(h.id) : '',
+          ALLOCATION_TYPE: h.allocationType || h.allocation_type || '',
+          ALLOCATION_REF_ID: allocRefId !== '' ? String(allocRefId) : '',
+          REFERENCE_NAME:
+            h.referenceName ||
+            h.reference_name ||
+            (allocRefId !== '' ? empMap.get(String(allocRefId)) : '') ||
+            (allocRefId !== '' ? `Ref #${allocRefId}` : '-'),
+          USAGES_STATUS: h.usagesStatus || h.usages_status || '',
+          ASSET_CONDITION: h.assetCondition || h.asset_condition || '',
+          FROM_DATE: fromDateStr,
+          TO_DATE: toDateStr,
+          DURATION: computedDuration,
+          ASSET_STATUS: h.assetStatus || h.asset_status || '',
+        }
+      })
+      .sort((a, b) => {
+        const dateCmp = String(b.FROM_DATE || '').localeCompare(String(a.FROM_DATE || ''))
+        if (dateCmp !== 0) return dateCmp
+        return Number(b.ID || 0) - Number(a.ID || 0)
+      }),
 
     REMARKS_HISTORY: (apiData.remarksHistory || apiData.remarks_history || []).map((r, idx) => ({
       key: r.id ? `rem-${r.id}` : `rem-idx-${idx}`,
@@ -454,7 +475,7 @@ export function mapAssetBookRegisterToApi(formValues, context = {}) {
       formValues.ASSET_BOOK_VALUE !== '' && formValues.ASSET_BOOK_VALUE != null
         ? Number(formValues.ASSET_BOOK_VALUE)
         : null,
-    assetApprovalStatus: (formValues.ASSET_APPROVAL_STATUS || '').trim() || 'Pending',
+    assetApprovalStatus: (formValues.ASSET_APPROVAL_STATUS || '').trim() || 'Draft',
 
     itemSpecifications:
       Array.isArray(formValues.ITEM_SPECIFICATIONS) && formValues.ITEM_SPECIFICATIONS.length > 0

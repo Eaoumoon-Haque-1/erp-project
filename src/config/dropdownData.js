@@ -15,6 +15,7 @@ export const ALLOCATION_TYPE_OPTIONS = [
   { value: 'Employee Based', label: 'Employee Based' },
   { value: 'Location Based', label: 'Location Based' },
   { value: 'Department Based', label: 'Department Based' },
+  { value: 'Store Based', label: 'Store Based' },
 ]
 
 export const USAGE_STATUS_OPTIONS = [
@@ -71,6 +72,12 @@ export const GUARANTEE_PROVIDER_TYPE_OPTIONS = [
   { value: 'Authorized Service Center', label: 'Authorized Service Center' },
 ]
 
+export const MOVEMENT_TYPE_OPTIONS = [
+  { value: 'Return', label: 'Return' },
+  { value: 'Transfer', label: 'Transfer' },
+  { value: 'Assign', label: 'Assign' },
+]
+
 export const dropdownData = {
   purchaseThrough: PURCHASE_THROUGH_OPTIONS,
   allocationType: ALLOCATION_TYPE_OPTIONS,
@@ -80,6 +87,7 @@ export const dropdownData = {
   warrantyProviderType: WARRANTY_PROVIDER_TYPE_OPTIONS,
   warrantyTerms: WARRANTY_TERMS_OPTIONS,
   guaranteeProviderType: GUARANTEE_PROVIDER_TYPE_OPTIONS,
+  movementType: MOVEMENT_TYPE_OPTIONS,
 }
 
 export function getDropdownOptions(key) {

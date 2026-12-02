@@ -120,12 +120,8 @@ function AssetReceiveApiForm({
   errors,
   rows,
   isEdit = false,
-  groupName,
   options,
   referencesLoading = false,
-  businessUnitOptions = [],
-  unitsLoading = false,
-  businessUnitLocked = false,
   amounts,
   place,
   today,
@@ -144,12 +140,6 @@ function AssetReceiveApiForm({
     <>
       <Section title={'Asset Primary/Basic Information'}>
         <div className={'erp-form-grid'}>
-          <div>
-            <label className={'erp-field-label'} htmlFor={'RECEIVE_BG_ID-display'}>Group Name</label>
-            <input type={'hidden'} name={'BG_ID'} value={values.BG_ID} />
-            <input id={'RECEIVE_BG_ID-display'} className={'erp-form-control erp-readonly'} type={'text'} value={groupName} readOnly />
-          </div>
-          <SelectField name={'BU_ID'} label={'Business Unit'} value={values.BU_ID} error={errors.BU_ID} options={businessUnitOptions} loading={unitsLoading} locked={businessUnitLocked} onChange={onChange} />
           {isEdit && <ReadOnlyField id={'GRN_NO'} label={'Receive No (GRN)'} value={values.GRN_NO} />}
           <DateField name={'GRN_DATE'} label={'Receive Date'} value={values.GRN_DATE} error={errors.GRN_DATE} max={today} mustFill={mustFill} onChange={onChange} />
           {/* TODO: replace with an employee dropdown when the employee API exists. */}

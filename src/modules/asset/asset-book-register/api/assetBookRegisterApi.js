@@ -23,4 +23,5 @@ export const assetBookRegisterApi = {
         params: { status },
       }),
     ),
+  approve: (id) => unwrapApiResponse(apiClient.patch(`${resourcePath}/${id}/approve`)),
 }

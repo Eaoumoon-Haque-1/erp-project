@@ -63,7 +63,7 @@ export const initialAssetBookRegisterValues = {
   DEPRICIATION_STATUS: 'Not Started',
   ACCUMULATED_DEPRICIATION: '0.00',
   ASSET_BOOK_VALUE: '',
-  ASSET_APPROVAL_STATUS: 'Pending',
+  ASSET_APPROVAL_STATUS: 'Draft',
 
   ITEM_SPECIFICATIONS: [],
   ALLOCATION_HISTORY: [],
