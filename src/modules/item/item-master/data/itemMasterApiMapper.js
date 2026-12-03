@@ -111,6 +111,7 @@ export function mapItemMasterFromApi(
     UOM_NAME: item.uomName || item.itemUnit || '',
     IS_ASSET_ITEM: String(item.isAssetItem ?? '0'),
     IS_SALES_ITEM: String(item.isSalesItem ?? '0'),
+    SALES_RATE_TYPE: item.salesRateType || 'Item wise',
     IS_IMPORT_ITEM: String(item.isImportItem ?? '0'),
     IS_SET_ITEM: String(item.isSetItem ?? '0'),
 
@@ -120,6 +121,8 @@ export function mapItemMasterFromApi(
     DEPRECIATION_RATE: item.depreciationRate != null ? String(item.depreciationRate) : '',
     DEPRECIATION_FREQUENCY: item.depreciationFrequency || '',
     ASSET_NATURE: item.assetNature || '',
+    ASSET_OWNER_ID: item.assetOwnerId != null ? String(item.assetOwnerId) : '',
+    ASSET_OWNER_NAME: item.assetOwnerName || '',
 
     HS_CODE: item.hsCode || '',
     VAT_RATE_PER: item.vatRatePer != null ? String(item.vatRatePer) : '',
@@ -142,6 +145,8 @@ export function mapItemMasterFromApi(
     ITEM_CATEGORY_NAME: item.itemCategoryName || '',
     ITEM_STORE_ID: item.itemStoreId != null ? String(item.itemStoreId) : '',
     ITEM_STORE_NAME: item.itemStoreName || '',
+    ITEM_WAREHOUSE_ID: item.itemWarehouseId != null ? String(item.itemWarehouseId) : '',
+    ITEM_WAREHOUSE_NAME: item.itemWarehouseName || '',
 
     ITEM_SPECIFICATIONS: Array.isArray(item.itemSpecifications)
       ? item.itemSpecifications.map((s, idx) => ({
@@ -205,29 +210,37 @@ export function mapItemMasterToApi(values, original = null) {
   const toNum = (val) => (val !== '' && val != null && !Number.isNaN(Number(val)) ? Number(val) : null)
   const toIntFlag = (val) => (String(val) === '1' || String(val).toLowerCase() === 'yes' ? 1 : 0)
 
+  const isAsset = toIntFlag(values.IS_ASSET_ITEM)
+  const isSales = toIntFlag(values.IS_SALES_ITEM)
+  const isImport = toIntFlag(values.IS_IMPORT_ITEM)
+  const cleanStoreIds = String(values.ITEM_STORE_ID || '').trim() || null
+  const cleanWarehouseIds = cleanStoreIds ? String(values.ITEM_WAREHOUSE_ID || '').trim() || null : null
+
   return {
     bgId: toNum(values.BG_ID || original?.bgId) || 1,
     buId: toNum(values.BU_ID || original?.buId) || 1,
     itemName: (values.ITEM_NAME || '').trim(),
     uomId: toNum(values.UOM_ID),
-    isAssetItem: toIntFlag(values.IS_ASSET_ITEM),
-    isSalesItem: toIntFlag(values.IS_SALES_ITEM),
-    isImportItem: toIntFlag(values.IS_IMPORT_ITEM),
+    isAssetItem: isAsset,
+    isSalesItem: isSales,
+    salesRateType: isSales === 1 ? (values.SALES_RATE_TYPE || 'Item wise') : null,
+    isImportItem: isImport,
     isSetItem: toIntFlag(values.IS_SET_ITEM),
 
-    depriciationMethodId: toNum(values.DEPRICIATION_METHOD_ID),
-    usefulLife: toNum(values.USEFUL_LIFE),
-    depreciationRate: toNum(values.DEPRECIATION_RATE),
-    depreciationFrequency: values.DEPRECIATION_FREQUENCY || null,
-    assetNature: values.ASSET_NATURE || null,
+    depriciationMethodId: isAsset === 1 ? toNum(values.DEPRICIATION_METHOD_ID) : null,
+    usefulLife: isAsset === 1 ? toNum(values.USEFUL_LIFE) : null,
+    depreciationRate: isAsset === 1 ? toNum(values.DEPRECIATION_RATE) : null,
+    depreciationFrequency: isAsset === 1 ? values.DEPRECIATION_FREQUENCY || null : null,
+    assetNature: isAsset === 1 ? values.ASSET_NATURE || null : null,
+    assetOwnerId: isAsset === 1 ? toNum(values.ASSET_OWNER_ID) : null,
 
-    hsCode: values.HS_CODE || null,
-    vatRatePer: toNum(values.VAT_RATE_PER),
-    customDutyRatePer: toNum(values.CUSTOM_DUTY_RATE_PER),
-    supplementaryDutyPer: toNum(values.SUPPLEMENTARY_DUTY_PER),
-    regulatoryDutyPer: toNum(values.REGULATORY_DUTY_PER),
-    advanceTaxPer: toNum(values.ADVANCE_TAX_PER),
-    advanceIncomeTaxPer: toNum(values.ADVANCE_INCOME_TAX_PER),
+    hsCode: isImport === 1 ? values.HS_CODE || null : null,
+    vatRatePer: isImport === 1 ? toNum(values.VAT_RATE_PER) : null,
+    customDutyRatePer: isImport === 1 ? toNum(values.CUSTOM_DUTY_RATE_PER) : null,
+    supplementaryDutyPer: isImport === 1 ? toNum(values.SUPPLEMENTARY_DUTY_PER) : null,
+    regulatoryDutyPer: isImport === 1 ? toNum(values.REGULATORY_DUTY_PER) : null,
+    advanceTaxPer: isImport === 1 ? toNum(values.ADVANCE_TAX_PER) : null,
+    advanceIncomeTaxPer: isImport === 1 ? toNum(values.ADVANCE_INCOME_TAX_PER) : null,
 
     openingDate: values.OPENING_DATE || null,
     itemCode: (values.ITEM_CODE || '').trim() || null,
@@ -239,7 +252,8 @@ export function mapItemMasterToApi(values, original = null) {
     isBarchTracking: toIntFlag(values.IS_BARCH_TRACKING),
 
     itemCategoryId: toNum(values.ITEM_CATEGORY_ID),
-    itemStoreId: toNum(values.ITEM_STORE_ID),
+    itemStoreId: cleanStoreIds,
+    itemWarehouseId: cleanWarehouseIds,
 
     itemSpecifications: Array.isArray(values.ITEM_SPECIFICATIONS)
       ? values.ITEM_SPECIFICATIONS

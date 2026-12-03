@@ -40,6 +40,7 @@ function formatAuditDateTime(value) {
 
 function getRefLabel(allocType) {
   const normalized = String(allocType || '').trim().toLowerCase()
+  if (normalized.includes('store')) return 'Store Name'
   if (normalized.includes('location')) return 'Location Name'
   if (normalized.includes('department')) return 'Department Name'
   return 'Employee Name'

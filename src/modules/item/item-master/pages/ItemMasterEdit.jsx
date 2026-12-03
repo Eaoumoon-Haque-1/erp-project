@@ -14,10 +14,12 @@ import { itemMasterApi } from '../api/itemMasterApi'
 import ItemMasterForm from '../components/ItemMasterForm'
 import { mapItemMasterFromApi, mapItemMasterToApi } from '../data/itemMasterApiMapper'
 import {
+  loadAssetOwnerOptions,
   loadDepreciationMethodOptions,
   loadItemCategoryOptions,
   loadItemSpecificationOptions,
   loadItemStoreOptions,
+  loadItemWarehouseOptions,
 } from '../data/itemMasterOptions'
 import {
   initialItemMasterValues,
@@ -44,8 +46,10 @@ function ItemMasterEdit() {
   const [specOptions, setSpecOptions] = useState([])
   const [itemOptions, setItemOptions] = useState([])
   const [deprMethodOptions, setDeprMethodOptions] = useState([])
+  const [assetOwnerOptions, setAssetOwnerOptions] = useState([])
   const [categoryOptions, setCategoryOptions] = useState([])
   const [storeOptions, setStoreOptions] = useState([])
+  const [warehouseOptions, setWarehouseOptions] = useState([])
   const mapsRef = useRef({ userMap: new Map(), empMap: new Map() })
 
   useEffect(() => {
@@ -68,10 +72,12 @@ function ItemMasterEdit() {
       loadItemSpecificationOptions(sessionBuId).catch(() => []),
       itemMasterApi.list(itemFilterParams).catch(() => []),
       loadDepreciationMethodOptions(sessionBuId).catch(() => []),
+      loadAssetOwnerOptions(sessionBuId, sessionGroupId).catch(() => []),
       loadItemCategoryOptions(sessionBuId).catch(() => []),
-      loadItemStoreOptions(sessionBuId).catch(() => []),
+      loadItemStoreOptions(sessionBuId, sessionGroupId).catch(() => []),
+      loadItemWarehouseOptions(sessionBuId, sessionGroupId).catch(() => []),
     ])
-      .then(([record, users, employees, uoms, specs, items, deprMethods, categories, stores]) => {
+      .then(([record, users, employees, uoms, specs, items, deprMethods, assetOwners, categories, stores, warehouses]) => {
         if (!active) return
         const userList = Array.isArray(users) ? users : users?.content || users?.data || []
         const userMap = new Map(
@@ -107,8 +113,10 @@ function ItemMasterEdit() {
         setUomOptions(uomOpts)
         setSpecOptions(Array.isArray(specs) ? specs : [])
         setDeprMethodOptions(Array.isArray(deprMethods) ? deprMethods : [])
+        setAssetOwnerOptions(Array.isArray(assetOwners) ? assetOwners : [])
         setCategoryOptions(Array.isArray(categories) ? categories : [])
         setStoreOptions(Array.isArray(stores) ? stores : [])
+        setWarehouseOptions(Array.isArray(warehouses) ? warehouses : [])
 
         const targetBgId = sessionGroupId || record?.bgId || effectiveBgId
         const targetBuId = sessionBuId || record?.buId || effectiveBuId
@@ -158,6 +166,32 @@ function ItemMasterEdit() {
   const handleChange = (field, value) => {
     setValues((prev) => {
       const next = { ...prev, [field]: value }
+      if (field === 'IS_ASSET_ITEM' && String(value) !== '1') {
+        next.DEPRICIATION_METHOD_ID = ''
+        next.DEPRICIATION_METHOD_NAME = ''
+        next.USEFUL_LIFE = ''
+        next.DEPRECIATION_RATE = ''
+        next.DEPRECIATION_FREQUENCY = ''
+        next.ASSET_NATURE = ''
+        next.ASSET_OWNER_ID = ''
+        next.ASSET_OWNER_NAME = ''
+      }
+      if (field === 'IS_SALES_ITEM') {
+        if (String(value) !== '1') {
+          next.SALES_RATE_TYPE = 'Item wise'
+        } else if (!prev.SALES_RATE_TYPE) {
+          next.SALES_RATE_TYPE = 'Item wise'
+        }
+      }
+      if (field === 'IS_IMPORT_ITEM' && String(value) !== '1') {
+        next.HS_CODE = ''
+        next.VAT_RATE_PER = ''
+        next.CUSTOM_DUTY_RATE_PER = ''
+        next.SUPPLEMENTARY_DUTY_PER = ''
+        next.REGULATORY_DUTY_PER = ''
+        next.ADVANCE_TAX_PER = ''
+        next.ADVANCE_INCOME_TAX_PER = ''
+      }
       if (field === 'IS_SET_ITEM') {
         const isSet = String(value) === '1' || String(value).toLowerCase() === 'yes'
         if (isSet && (!prev.ITEM_SETS || prev.ITEM_SETS.length === 0)) {
@@ -433,8 +467,10 @@ function ItemMasterEdit() {
         specOptions={specOptions}
         itemOptions={itemOptions}
         deprMethodOptions={deprMethodOptions}
+        assetOwnerOptions={assetOwnerOptions}
         categoryOptions={categoryOptions}
         storeOptions={storeOptions}
+        warehouseOptions={warehouseOptions}
         auditLog={auditLog}
         submitting={submitting}
         readOnly={false}

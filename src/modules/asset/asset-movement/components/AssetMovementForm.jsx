@@ -54,6 +54,13 @@ function formatAuditDateTime(value) {
 
 function getAllocationRefConfig(allocType, references) {
   const normalized = String(allocType || '').trim().toLowerCase()
+  if (normalized.includes('store')) {
+    return {
+      label: 'Store Name',
+      placeholder: '--Select Store--',
+      options: references.storeOptions || [],
+    }
+  }
   if (normalized.includes('location')) {
     return {
       label: 'Location Name',
@@ -80,27 +87,27 @@ export function getMovementBlockLabels(movementType) {
   if (normalized === 'return') {
     return {
       title: 'Asset Return Info.',
-      typeLabel: 'Return Type',
+      typeLabel: 'Reallocation Type',
       dateLabel: 'Return Date',
     }
   }
   if (normalized === 'transfer') {
     return {
       title: 'Asset Transfer Info.',
-      typeLabel: 'Transfer Type',
+      typeLabel: 'Reallocation Type',
       dateLabel: 'Transfer Date',
     }
   }
   if (normalized === 'assign') {
     return {
       title: 'Asset Assign Info.',
-      typeLabel: 'Assign Type',
+      typeLabel: 'Reallocation Type',
       dateLabel: 'Assign Date',
     }
   }
   return {
     title: 'New Allocation Info.',
-    typeLabel: 'Allocation Type',
+    typeLabel: 'Reallocation Type',
     dateLabel: 'Allocation Date',
   }
 }

@@ -5,6 +5,9 @@ function resolveRefLabel(allocType, refId, apiRefName, references = {}, empMap =
   const id = String(refId ?? '').trim()
   if (!id) return ''
   const type = String(allocType || '').trim().toLowerCase()
+  if (type.includes('store')) {
+    return references.storeOptions?.find((o) => String(o.value) === id)?.label || `Store #${id}`
+  }
   if (type.includes('location')) {
     return references.locationOptions?.find((o) => String(o.value) === id)?.label || `Location #${id}`
   }

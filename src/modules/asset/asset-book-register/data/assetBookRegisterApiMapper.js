@@ -150,6 +150,10 @@ export function mapAssetBookRegisterFromApi(
       const refId = String(apiData.allocationRefId ?? '')
       if (!refId) return ''
       const aType = String(apiData.allocationType || '').trim().toLowerCase()
+      if (aType.includes('store')) {
+        const store = references.storeOptions?.find((o) => String(o.value) === refId)
+        return store?.label || references.storeMap?.get(refId) || `Store #${refId}`
+      }
       if (aType.includes('location')) {
         const loc = references.locationOptions?.find((o) => String(o.value) === refId)
         return loc?.label || references.locationMap?.get(refId) || `Location #${refId}`
@@ -318,6 +322,7 @@ export function mapAssetBookRegisterFromApi(
           TO_DATE: toDateStr,
           DURATION: computedDuration,
           ASSET_STATUS: h.assetStatus || h.asset_status || '',
+          STATUS: h.status != null ? String(h.status) : '1',
         }
       })
       .sort((a, b) => {

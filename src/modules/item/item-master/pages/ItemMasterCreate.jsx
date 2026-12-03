@@ -12,10 +12,12 @@ import { itemMasterApi } from '../api/itemMasterApi'
 import ItemMasterForm from '../components/ItemMasterForm'
 import { mapItemMasterToApi } from '../data/itemMasterApiMapper'
 import {
+  loadAssetOwnerOptions,
   loadDepreciationMethodOptions,
   loadItemCategoryOptions,
   loadItemSpecificationOptions,
   loadItemStoreOptions,
+  loadItemWarehouseOptions,
 } from '../data/itemMasterOptions'
 import {
   initialItemMasterValues,
@@ -47,8 +49,10 @@ function ItemMasterCreate() {
   const [specOptions, setSpecOptions] = useState([])
   const [itemOptions, setItemOptions] = useState([])
   const [deprMethodOptions, setDeprMethodOptions] = useState([])
+  const [assetOwnerOptions, setAssetOwnerOptions] = useState([])
   const [categoryOptions, setCategoryOptions] = useState([])
   const [storeOptions, setStoreOptions] = useState([])
+  const [warehouseOptions, setWarehouseOptions] = useState([])
 
   // Ensure BG_ID and BU_ID are populated whenever session updates
   useEffect(() => {
@@ -102,28 +106,33 @@ function ItemMasterCreate() {
     }
   }, [sessionBuId, values.BU_ID])
 
-  // Load lookup options for Depreciation Method, Item Category, and Item Store
+  // Load lookup options for Depreciation Method, Item Category, Item Store, and Item Warehouse
   useEffect(() => {
     let active = true
     const effectiveBuId = sessionBuId || values.BU_ID || undefined
+    const effectiveBgId = sessionGroupId || values.BG_ID || undefined
 
     Promise.all([
       loadDepreciationMethodOptions(effectiveBuId),
+      loadAssetOwnerOptions(effectiveBuId, effectiveBgId),
       loadItemCategoryOptions(effectiveBuId),
-      loadItemStoreOptions(effectiveBuId),
+      loadItemStoreOptions(effectiveBuId, effectiveBgId),
+      loadItemWarehouseOptions(effectiveBuId, effectiveBgId),
     ])
-      .then(([deprOpts, catOpts, storeOpts]) => {
+      .then(([deprOpts, ownerOpts, catOpts, storeOpts, warehouseOpts]) => {
         if (!active) return
         setDeprMethodOptions(deprOpts)
+        setAssetOwnerOptions(ownerOpts)
         setCategoryOptions(catOpts)
         setStoreOptions(storeOpts)
+        setWarehouseOptions(warehouseOpts)
       })
       .catch(() => {})
 
     return () => {
       active = false
     }
-  }, [sessionBuId, values.BU_ID])
+  }, [sessionBuId, sessionGroupId, values.BU_ID, values.BG_ID])
 
   // Load item master options for Item Set dropdown
   // Must show all active, Item Set = No, login user's bg_id and bu_id data
@@ -168,6 +177,32 @@ function ItemMasterCreate() {
   const handleChange = (field, value) => {
     setValues((prev) => {
       const next = { ...prev, [field]: value }
+      if (field === 'IS_ASSET_ITEM' && String(value) !== '1') {
+        next.DEPRICIATION_METHOD_ID = ''
+        next.DEPRICIATION_METHOD_NAME = ''
+        next.USEFUL_LIFE = ''
+        next.DEPRECIATION_RATE = ''
+        next.DEPRECIATION_FREQUENCY = ''
+        next.ASSET_NATURE = ''
+        next.ASSET_OWNER_ID = ''
+        next.ASSET_OWNER_NAME = ''
+      }
+      if (field === 'IS_SALES_ITEM') {
+        if (String(value) !== '1') {
+          next.SALES_RATE_TYPE = 'Item wise'
+        } else if (!prev.SALES_RATE_TYPE) {
+          next.SALES_RATE_TYPE = 'Item wise'
+        }
+      }
+      if (field === 'IS_IMPORT_ITEM' && String(value) !== '1') {
+        next.HS_CODE = ''
+        next.VAT_RATE_PER = ''
+        next.CUSTOM_DUTY_RATE_PER = ''
+        next.SUPPLEMENTARY_DUTY_PER = ''
+        next.REGULATORY_DUTY_PER = ''
+        next.ADVANCE_TAX_PER = ''
+        next.ADVANCE_INCOME_TAX_PER = ''
+      }
       if (field === 'IS_SET_ITEM') {
         const isSet = String(value) === '1' || String(value).toLowerCase() === 'yes'
         if (isSet && (!prev.ITEM_SETS || prev.ITEM_SETS.length === 0)) {
@@ -419,8 +454,10 @@ function ItemMasterCreate() {
         specOptions={specOptions}
         itemOptions={itemOptions}
         deprMethodOptions={deprMethodOptions}
+        assetOwnerOptions={assetOwnerOptions}
         categoryOptions={categoryOptions}
         storeOptions={storeOptions}
+        warehouseOptions={warehouseOptions}
         submitting={submitting}
         readOnly={false}
         isEdit={false}

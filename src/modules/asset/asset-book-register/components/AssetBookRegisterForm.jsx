@@ -7,9 +7,28 @@
  *   Remarks History, Audit Log).
  * - Action buttons: Reset and Save / Update.
  */
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import SearchableSelect from '../../../../components/shared/SearchableSelect'
 import SearchableMultiSelect from '../../../../components/shared/SearchableMultiSelect'
+
+function formatDateDdMmYyyy(value) {
+  if (!value) return '-'
+  if (Array.isArray(value)) {
+    const [year, month = 1, day = 1] = value
+    return `${String(day).padStart(2, '0')}-${String(month).padStart(2, '0')}-${year}`
+  }
+  const str = String(value).trim()
+  const isoMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(str)
+  if (isoMatch) {
+    return `${isoMatch[3]}-${isoMatch[2]}-${isoMatch[1]}`
+  }
+  const parsed = new Date(str)
+  if (Number.isNaN(parsed.getTime())) return str
+  const day = String(parsed.getDate()).padStart(2, '0')
+  const month = String(parsed.getMonth() + 1).padStart(2, '0')
+  const year = parsed.getFullYear()
+  return `${day}-${month}-${year}`
+}
 
 function calculateEndDate(startDateStr, months) {
   if (!startDateStr || !months || isNaN(months) || Number(months) <= 0) return ''
@@ -81,6 +100,7 @@ function AssetBookRegisterForm({
     allocationTypeOptions = [],
     employeeOptions = [],
     locationOptions = [],
+    storeOptions = [],
     departmentOptions = [],
     usageStatusOptions = [],
     conditionOptions = [],
@@ -99,7 +119,7 @@ function AssetBookRegisterForm({
       ? guaranteeProviderTypeOptions
       : warrantyProviderTypeOptions
 
-  const [activeTab, setActiveTab] = useState('allocation')
+  const [activeTab, setActiveTab] = useState('specification')
 
   const isSetItem = Number(values.IS_SET_ITEM) === 1
   const itemSpecifications = Array.isArray(values.ITEM_SPECIFICATIONS)
@@ -116,33 +136,43 @@ function AssetBookRegisterForm({
     String(values.WAR_COVERAGE ?? 'No').trim().toLowerCase() === 'yes' ||
     String(values.WAR_COVERAGE).trim() === '1'
 
+  const isAllocationReadOnly =
+    String(values.ASSET_APPROVAL_STATUS || '').trim().toLowerCase() === 'approved'
+
   const allocType = String(values.ALLOCATION_TYPE || 'Employee Based').trim().toLowerCase()
+  const isStoreAlloc = allocType.includes('store')
   const isLocationAlloc = allocType.includes('location')
   const isDepartmentAlloc = allocType.includes('department')
 
-  const allocRefLabel = isLocationAlloc
-    ? 'Location Name'
-    : isDepartmentAlloc
-      ? 'Department Name'
-      : 'Employee Name'
+  const allocRefLabel = isStoreAlloc
+    ? 'Store Name'
+    : isLocationAlloc
+      ? 'Location Name'
+      : isDepartmentAlloc
+        ? 'Department Name'
+        : 'Employee Name'
 
-  const allocRefPlaceholder = isLocationAlloc
-    ? '--Select Location--'
-    : isDepartmentAlloc
-      ? '--Select Department--'
-      : '--Select Employee--'
+  const allocRefPlaceholder = isStoreAlloc
+    ? '--Select Store--'
+    : isLocationAlloc
+      ? '--Select Location--'
+      : isDepartmentAlloc
+        ? '--Select Department--'
+        : '--Select Employee--'
 
-  const allocRefOptions = isLocationAlloc
-    ? locationOptions
-    : isDepartmentAlloc
-      ? departmentOptions
-      : employeeOptions
+  const allocRefOptions = isStoreAlloc
+    ? storeOptions
+    : isLocationAlloc
+      ? locationOptions
+      : isDepartmentAlloc
+        ? departmentOptions
+        : employeeOptions
 
   const isGuaranteeEnabled =
     String(values.GUAR_COVERAGE ?? 'No').trim().toLowerCase() === 'yes' ||
     String(values.GUAR_COVERAGE).trim() === '1'
 
-  // Tab error detection
+  // Tab error detection (only count truthy error messages, not cleared undefined keys)
   const hasAllocationError = Boolean(
     errors.ALLOCATION_TYPE ||
       errors.ALLOCATION_REF_ID ||
@@ -157,9 +187,9 @@ function AssetBookRegisterForm({
       errors.SUPPLIER_ID ||
       errors.RECEIVED_DATE,
   )
-  const hasSpecError = Object.keys(errors).some((k) => k.startsWith('ITEM_SPEC_'))
-  const hasWarrantyError = Object.keys(errors).some((k) => k.startsWith('WAR_'))
-  const hasGuaranteeError = Object.keys(errors).some((k) => k.startsWith('GUAR_'))
+  const hasSpecError = Object.keys(errors).some((k) => k.startsWith('ITEM_SPEC_') && Boolean(errors[k]))
+  const hasWarrantyError = Object.keys(errors).some((k) => k.startsWith('WAR_') && Boolean(errors[k]))
+  const hasGuaranteeError = Object.keys(errors).some((k) => k.startsWith('GUAR_') && Boolean(errors[k]))
   const hasAccountingError = Boolean(
     errors.ASSET_VALUE ||
       errors.SALVAGE_VALUE ||
@@ -170,10 +200,14 @@ function AssetBookRegisterForm({
       errors.DEPRICIATION_END_DATE,
   )
 
-  // Auto-switch to first error tab on submission failure
+  // Auto-switch to first error tab ONLY when new validation errors are introduced (e.g. on submit)
+  const prevActiveErrorCountRef = useRef(0)
   useEffect(() => {
-    const errorKeys = Object.keys(errors)
-    if (errorKeys.length === 0) return
+    const activeErrorCount = Object.values(errors).filter(Boolean).length
+    const prevCount = prevActiveErrorCountRef.current
+    prevActiveErrorCountRef.current = activeErrorCount
+
+    if (activeErrorCount === 0 || activeErrorCount <= prevCount) return
 
     if (
       (activeTab === 'allocation' && hasAllocationError) ||
@@ -186,9 +220,9 @@ function AssetBookRegisterForm({
       return
     }
 
-    if (hasAllocationError) setActiveTab('allocation')
+    if (hasSpecError) setActiveTab('specification')
     else if (hasPurchaseError) setActiveTab('purchase')
-    else if (hasSpecError) setActiveTab('specification')
+    else if (hasAllocationError) setActiveTab('allocation')
     else if (hasWarrantyError) setActiveTab('warranty')
     else if (hasGuaranteeError) setActiveTab('guarantee')
     else if (hasAccountingError) setActiveTab('accounting')
@@ -196,14 +230,14 @@ function AssetBookRegisterForm({
 
   // 9 Tabs definition
   const tabs = [
-    { id: 'allocation', label: 'Asset Allocation', hasError: hasAllocationError },
-    { id: 'purchase', label: 'Purchase Information', hasError: hasPurchaseError },
     {
       id: 'specification',
       label: 'Asset Item Specification',
       count: itemSpecifications.length,
       hasError: hasSpecError,
     },
+    { id: 'purchase', label: 'Purchase Information', hasError: hasPurchaseError },
+    { id: 'allocation', label: 'Asset Allocation', hasError: hasAllocationError },
     { id: 'warranty', label: 'Warranty Information', hasError: hasWarrantyError },
     { id: 'guarantee', label: 'Guarantee Information', hasError: hasGuaranteeError },
     { id: 'accounting', label: 'Asset Accounting', hasError: hasAccountingError },
@@ -518,7 +552,8 @@ function AssetBookRegisterForm({
                   <select
                     id={'ALLOCATION_TYPE'}
                     name={'ALLOCATION_TYPE'}
-                    className={inputClass(errors.ALLOCATION_TYPE)}
+                    disabled={isAllocationReadOnly}
+                    className={inputClass(errors.ALLOCATION_TYPE, isAllocationReadOnly)}
                     value={values.ALLOCATION_TYPE || 'Employee Based'}
                     onChange={onChange}
                   >
@@ -531,7 +566,7 @@ function AssetBookRegisterForm({
                   <FieldError id={'ALLOCATION_TYPE-error'} message={errors.ALLOCATION_TYPE} />
                 </div>
 
-                {/* 2. Allocation Reference (Employee Name / Location Name / Department Name) */}
+                {/* 2. Allocation Reference (Employee Name / Location Name / Department Name / Store Name) */}
                 <div>
                   <label
                     className={'block text-xs font-medium text-gray-700 mb-1'}
@@ -542,6 +577,8 @@ function AssetBookRegisterForm({
                   <SearchableSelect
                     id={'ALLOCATION_REF_ID'}
                     name={'ALLOCATION_REF_ID'}
+                    disabled={isAllocationReadOnly}
+                    readOnly={isAllocationReadOnly}
                     value={values.ALLOCATION_REF_ID || ''}
                     placeholder={allocRefPlaceholder}
                     error={Boolean(errors.ALLOCATION_REF_ID)}
@@ -567,7 +604,8 @@ function AssetBookRegisterForm({
                   <select
                     id={'USAGE_STATUS'}
                     name={'USAGE_STATUS'}
-                    className={inputClass(errors.USAGE_STATUS)}
+                    disabled={isAllocationReadOnly}
+                    className={inputClass(errors.USAGE_STATUS, isAllocationReadOnly)}
                     value={values.USAGE_STATUS || 'In Use'}
                     onChange={onChange}
                   >
@@ -591,7 +629,8 @@ function AssetBookRegisterForm({
                   <select
                     id={'ASSET_CONDITION'}
                     name={'ASSET_CONDITION'}
-                    className={inputClass(errors.ASSET_CONDITION)}
+                    disabled={isAllocationReadOnly}
+                    className={inputClass(errors.ASSET_CONDITION, isAllocationReadOnly)}
                     value={values.ASSET_CONDITION || 'New'}
                     onChange={onChange}
                   >
@@ -615,7 +654,8 @@ function AssetBookRegisterForm({
                   <select
                     id={'ASSET_STATUS'}
                     name={'ASSET_STATUS'}
-                    className={inputClass(errors.ASSET_STATUS)}
+                    disabled={isAllocationReadOnly}
+                    className={inputClass(errors.ASSET_STATUS, isAllocationReadOnly)}
                     value={values.ASSET_STATUS || 'In Stock'}
                     onChange={onChange}
                   >
@@ -640,7 +680,9 @@ function AssetBookRegisterForm({
                     id={'ALLOCATION_DATE'}
                     name={'ALLOCATION_DATE'}
                     type={'date'}
-                    className={inputClass(errors.ALLOCATION_DATE)}
+                    readOnly={isAllocationReadOnly}
+                    disabled={isAllocationReadOnly}
+                    className={inputClass(errors.ALLOCATION_DATE, isAllocationReadOnly)}
                     value={values.ALLOCATION_DATE || ''}
                     onChange={onChange}
                   />
@@ -782,15 +824,6 @@ function AssetBookRegisterForm({
                     Please select an Asset Item under Asset Basic Information to view specifications.
                   </p>
                 </div>
-              ) : !isSetItem ? (
-                <div className={'p-6 text-center text-gray-500 bg-gray-50/60 rounded border border-gray-100'}>
-                  <p className={'text-xs font-medium text-gray-700'}>
-                    The selected Asset Item is not a Set Item (Is Set Item = No).
-                  </p>
-                  <p className={'text-[11px] text-gray-400 mt-1'}>
-                    Specifications are mapped and configured for Set Items.
-                  </p>
-                </div>
               ) : (
                 <div className={'overflow-x-auto rounded border border-gray-200'}>
                   <table className={'w-full border-collapse text-xs'}>
@@ -820,7 +853,7 @@ function AssetBookRegisterForm({
                             colSpan={5}
                             className={'px-3 py-4 text-center text-gray-500 bg-gray-50/60'}
                           >
-                            No specifications mapped in Item Specification Map for the items in this set.
+                            No specifications mapped for the selected Asset Item.
                           </td>
                         </tr>
                       ) : (
@@ -1745,8 +1778,11 @@ function AssetBookRegisterForm({
                       <th className={'px-3 py-2 text-left font-semibold border-r border-gray-500'}>
                         Duration
                       </th>
-                      <th className={'px-3 py-2 text-left font-semibold'}>
+                      <th className={'px-3 py-2 text-left font-semibold border-r border-gray-500'}>
                         Asset Status
+                      </th>
+                      <th className={'px-3 py-2 text-left font-semibold'}>
+                        Active Status
                       </th>
                     </tr>
                   </thead>
@@ -1754,44 +1790,56 @@ function AssetBookRegisterForm({
                     {allocationHistory.length === 0 ? (
                       <tr>
                         <td
-                          colSpan={8}
+                          colSpan={9}
                           className={'px-3 py-4 text-center text-gray-500 bg-gray-50/60'}
                         >
                           No allocation history found.
                         </td>
                       </tr>
                     ) : (
-                      allocationHistory.map((row, index) => (
-                        <tr
-                          key={row.id || index}
-                          className={'bg-white hover:bg-gray-50/70'}
-                        >
-                          <td className={'px-3 py-2 border-r border-gray-200'}>
-                            {row.allocationType || row.ALLOCATION_TYPE || '-'}
-                          </td>
-                          <td className={'px-3 py-2 border-r border-gray-200'}>
-                            {row.REFERENCE_NAME || row.referenceName || row.ALLOCATION_REF_ID || row.allocationRefId || '-'}
-                          </td>
-                          <td className={'px-3 py-2 border-r border-gray-200'}>
-                            {row.usagesStatus || row.USAGES_STATUS || '-'}
-                          </td>
-                          <td className={'px-3 py-2 border-r border-gray-200'}>
-                            {row.assetCondition || row.ASSET_CONDITION || '-'}
-                          </td>
-                          <td className={'px-3 py-2 border-r border-gray-200'}>
-                            {row.fromDate || row.FROM_DATE || '-'}
-                          </td>
-                          <td className={'px-3 py-2 border-r border-gray-200'}>
-                            {row.toDate || row.TO_DATE || '-'}
-                          </td>
-                          <td className={'px-3 py-2 border-r border-gray-200'}>
-                            {row.duration || row.DURATION || '-'}
-                          </td>
-                          <td className={'px-3 py-2'}>
-                            {row.assetStatus || row.ASSET_STATUS || '-'}
-                          </td>
-                        </tr>
-                      ))
+                      allocationHistory.map((row, index) => {
+                        const isActiveRow = String(row.STATUS ?? row.status ?? '1') === '1'
+                        return (
+                          <tr
+                            key={row.key || row.id || index}
+                            className={'bg-white hover:bg-gray-50/70'}
+                          >
+                            <td className={'px-3 py-2 border-r border-gray-200'}>
+                              {row.allocationType || row.ALLOCATION_TYPE || '-'}
+                            </td>
+                            <td className={'px-3 py-2 border-r border-gray-200'}>
+                              {row.REFERENCE_NAME || row.referenceName || row.ALLOCATION_REF_ID || row.allocationRefId || '-'}
+                            </td>
+                            <td className={'px-3 py-2 border-r border-gray-200'}>
+                              {row.usagesStatus || row.USAGES_STATUS || '-'}
+                            </td>
+                            <td className={'px-3 py-2 border-r border-gray-200'}>
+                              {row.assetCondition || row.ASSET_CONDITION || '-'}
+                            </td>
+                            <td className={'px-3 py-2 border-r border-gray-200'}>
+                              {formatDateDdMmYyyy(row.fromDate || row.FROM_DATE)}
+                            </td>
+                            <td className={'px-3 py-2 border-r border-gray-200'}>
+                              {formatDateDdMmYyyy(row.toDate || row.TO_DATE)}
+                            </td>
+                            <td className={'px-3 py-2 border-r border-gray-200'}>
+                              {row.duration || row.DURATION || '-'}
+                            </td>
+                            <td className={'px-3 py-2 border-r border-gray-200'}>
+                              {row.assetStatus || row.ASSET_STATUS || '-'}
+                            </td>
+                            <td className={'px-3 py-2'}>
+                              <span
+                                className={`inline-flex rounded-[4px] px-2 py-0.5 text-[11px] font-bold leading-none text-white ${
+                                  isActiveRow ? 'bg-[#32c497]' : 'bg-[#fa5c70]'
+                                }`}
+                              >
+                                {isActiveRow ? 'Active' : 'Inactive'}
+                              </span>
+                            </td>
+                          </tr>
+                        )
+                      })
                     )}
                   </tbody>
                 </table>

@@ -11,6 +11,7 @@ import {
 import { departmentsApi } from '../../../hris/department/api/departmentApi'
 import { departmentGroupsApi } from '../../../hris/department-group/api/departmentGroupApi'
 import { employeesApi } from '../../../hris/employee-information/api/employeeApi'
+import { itemStoreApi } from '../../../inventory/item-store/api/itemStoreApi'
 import { itemMasterApi } from '../../../item/item-master/api/itemMasterApi'
 import { assetBookRegisterApi } from '../../asset-book-register/api/assetBookRegisterApi'
 import { assetItemsApi } from '../../asset-item-information/api/assetItemApi'
@@ -39,6 +40,7 @@ export async function loadAssetMovementReferences(buId, bgId) {
     departments,
     departmentGroups,
     rawLocations,
+    rawStores,
   ] = await Promise.all([
     assetBookRegisterApi.list(buIdParam).catch(() => []),
     itemMasterApi.list().catch(() => []),
@@ -49,6 +51,9 @@ export async function loadAssetMovementReferences(buId, bgId) {
       .catch(() => departmentsApi.list(bgIdParam || effectiveBgId).catch(() => [])),
     departmentGroupsApi.list().catch(() => []),
     assetLocationsApi.list(buIdParam).catch(() => []),
+    itemStoreApi
+      .list(buIdParam ? { buId: buIdParam, status: 1 } : { status: 1 })
+      .catch(() => []),
   ])
 
   const itemNameMap = new Map()
@@ -67,11 +72,15 @@ export async function loadAssetMovementReferences(buId, bgId) {
     Array.isArray(rawBookRegisters) ? rawBookRegisters : rawBookRegisters?.data || []
   ).filter((r) => {
     const isActive = String(r.status ?? r.STATUS ?? 1) === '1'
+    const isApproved =
+      String(r.assetApprovalStatus ?? r.asset_approval_status ?? '')
+        .trim()
+        .toLowerCase() === 'approved'
     const recBgId = String(r.bgId ?? r.bg_id ?? r.BG_ID ?? '')
     const recBuId = String(r.buId ?? r.bu_id ?? r.BU_ID ?? '')
-    const matchesBg = effectiveBgId && recBgId ? recBgId === effectiveBgId : true
-    const matchesBu = effectiveBuId && recBuId ? recBuId === effectiveBuId : true
-    return isActive && matchesBg && matchesBu
+    const matchesBg = effectiveBgId ? recBgId === effectiveBgId : true
+    const matchesBu = effectiveBuId ? recBuId === effectiveBuId : true
+    return isActive && isApproved && matchesBg && matchesBu
   })
 
   const assetOptions = activeBookRegisters.map((r) => {
@@ -129,11 +138,31 @@ export async function loadAssetMovementReferences(buId, bgId) {
       }
     })
 
+  const storeOptions = (Array.isArray(rawStores) ? rawStores : rawStores?.data || [])
+    .filter((s) => {
+      const isActive = String(s.status ?? s.STATUS ?? 1) === '1'
+      const storeBgId = String(s.bgId ?? s.bg_id ?? s.BG_ID ?? '')
+      const storeBuId = String(s.buId ?? s.bu_id ?? s.BU_ID ?? '')
+      const matchesBg = effectiveBgId && storeBgId ? storeBgId === effectiveBgId : true
+      const matchesBu = effectiveBuId && storeBuId ? storeBuId === effectiveBuId : true
+      return isActive && matchesBg && matchesBu
+    })
+    .map((s) => {
+      const id = String(s.id ?? s.ID ?? '')
+      const code = String(s.storeCode || s.store_code || '').trim()
+      const name = String(s.storeName || s.store_name || '').trim()
+      return {
+        value: id,
+        label: code && name ? `${code} - ${name}` : name || code || id,
+      }
+    })
+
   return {
     assetOptions,
     employeeOptions,
     departmentOptions,
     locationOptions,
+    storeOptions,
     movementTypeOptions: MOVEMENT_TYPE_OPTIONS,
     allocationTypeOptions: ALLOCATION_TYPE_OPTIONS,
     usageStatusOptions: USAGE_STATUS_OPTIONS,

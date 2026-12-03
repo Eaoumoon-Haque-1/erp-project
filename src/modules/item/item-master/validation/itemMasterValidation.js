@@ -25,6 +25,7 @@ export const initialItemMasterValues = {
   UOM_ID: '',
   IS_ASSET_ITEM: '0',
   IS_SALES_ITEM: '0',
+  SALES_RATE_TYPE: 'Item wise',
   IS_IMPORT_ITEM: '0',
   IS_SET_ITEM: '0',
 
@@ -33,6 +34,8 @@ export const initialItemMasterValues = {
   DEPRECIATION_RATE: '',
   DEPRECIATION_FREQUENCY: '',
   ASSET_NATURE: '',
+  ASSET_OWNER_ID: '',
+  ASSET_OWNER_NAME: '',
 
   HS_CODE: '',
   VAT_RATE_PER: '',
@@ -53,6 +56,9 @@ export const initialItemMasterValues = {
 
   ITEM_CATEGORY_ID: '',
   ITEM_STORE_ID: '',
+  ITEM_STORE_NAME: '',
+  ITEM_WAREHOUSE_ID: '',
+  ITEM_WAREHOUSE_NAME: '',
 
   ITEM_SPECIFICATIONS: [createDefaultSpecificationRow(0)],
   ITEM_SETS: [],

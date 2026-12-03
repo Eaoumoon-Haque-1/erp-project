@@ -3,8 +3,11 @@
  * Depreciation Method lookups, Item Categories, and Item Stores.
  */
 import { assetLookupValuesApi } from '../../../asset/asset-lookup-value/api/assetLookupValueApi'
+import { departmentsApi } from '../../../hris/department/api/departmentApi'
+import { departmentGroupsApi } from '../../../hris/department-group/api/departmentGroupApi'
 import { itemCategoryApi } from '../../../inventory/item-category/api/itemCategoryApi'
 import { itemStoreApi } from '../../../inventory/item-store/api/itemStoreApi'
+import { itemWarehouseApi } from '../../../inventory/item-warehouse/api/itemWarehouseApi'
 import { itemSpecificationApi } from '../../item-specification/api/itemSpecificationApi'
 
 export const depreciationFrequencyOptions = [
@@ -49,16 +52,112 @@ export async function loadItemCategoryOptions(businessUnitId) {
   }
 }
 
-export async function loadItemStoreOptions(businessUnitId) {
+export async function loadItemStoreOptions(businessUnitId, businessGroupId) {
   try {
-    const res = await itemStoreApi.list(businessUnitId ? { buId: businessUnitId } : {})
+    const params = { status: 1 }
+    if (businessUnitId) params.buId = businessUnitId
+    if (businessGroupId) params.bgId = businessGroupId
+    const res = await itemStoreApi.list(params)
     const list = Array.isArray(res) ? res : res?.content || res?.data || []
     return list
-      .filter((s) => String(s.status ?? '1') !== '0')
+      .filter((s) => {
+        const isActive = String(s.status ?? s.STATUS ?? '1') === '1'
+        const matchBu = !businessUnitId || String(s.buId ?? s.bu_id ?? '') === String(businessUnitId)
+        const matchBg = !businessGroupId || String(s.bgId ?? s.bg_id ?? '') === String(businessGroupId)
+        return isActive && matchBu && matchBg
+      })
       .map((s) => ({
         value: String(s.id),
         label: s.storeName || s.name || String(s.id),
+        code: s.storeCode || '',
       }))
+  } catch {
+    return []
+  }
+}
+
+export async function loadItemWarehouseOptions(businessUnitId, businessGroupId) {
+  try {
+    const params = { status: 1 }
+    if (businessUnitId) params.buId = businessUnitId
+    if (businessGroupId) params.bgId = businessGroupId
+    const res = await itemWarehouseApi.list(params)
+    const list = Array.isArray(res) ? res : res?.content || res?.data || []
+    return list
+      .filter((w) => {
+        const isActive = String(w.status ?? w.STATUS ?? '1') === '1'
+        const matchBu = !businessUnitId || String(w.buId ?? w.bu_id ?? '') === String(businessUnitId)
+        const matchBg = !businessGroupId || String(w.bgId ?? w.bg_id ?? '') === String(businessGroupId)
+        return isActive && matchBu && matchBg
+      })
+      .map((w) => {
+        const rawStoreId = w.storeId ?? w.store_id ?? ''
+        const storeIds = Array.isArray(rawStoreId)
+          ? rawStoreId.map((x) => String(x).trim()).filter(Boolean)
+          : String(rawStoreId)
+              .split(',')
+              .map((x) => x.trim())
+              .filter(Boolean)
+        return {
+          value: String(w.id),
+          label: w.warehouseName || w.name || String(w.id),
+          code: w.warehouseCode || '',
+          storeIds,
+        }
+      })
+  } catch {
+    return []
+  }
+}
+
+export async function loadAssetOwnerOptions(businessUnitId, businessGroupId) {
+  try {
+    const [deptGroupsRes, deptsRes] = await Promise.all([
+      departmentGroupsApi.list().catch(() => []),
+      businessGroupId
+        ? departmentsApi.listByGroup(businessGroupId).catch(() => departmentsApi.list().catch(() => []))
+        : departmentsApi.list().catch(() => []),
+    ])
+
+    const deptGroups = Array.isArray(deptGroupsRes)
+      ? deptGroupsRes
+      : deptGroupsRes?.content || deptGroupsRes?.data || []
+    const depts = Array.isArray(deptsRes)
+      ? deptsRes
+      : deptsRes?.content || deptsRes?.data || []
+
+    const deptNameMap = new Map(
+      depts.map((d) => [
+        String(d.id ?? d.ID ?? ''),
+        d.departmentName || d.deptName || d.department_name || String(d.id ?? ''),
+      ]),
+    )
+
+    const seenDeptIds = new Set()
+    const options = []
+
+    deptGroups.forEach((dg) => {
+      const isActive = String(dg.status ?? dg.STATUS ?? '1') === '1'
+      const dgBgId = String(dg.bgId ?? dg.bg_id ?? dg.BG_ID ?? '')
+      const dgBuId = String(dg.buId ?? dg.bu_id ?? dg.BU_ID ?? '')
+      const matchBg = !businessGroupId || dgBgId === String(businessGroupId)
+      const matchBu = !businessUnitId || dgBuId === String(businessUnitId)
+      const deptId = String(dg.deptId ?? dg.dept_id ?? dg.DEPT_ID ?? '').trim()
+
+      if (isActive && matchBg && matchBu && deptId && !seenDeptIds.has(deptId)) {
+        seenDeptIds.add(deptId)
+        options.push({
+          value: deptId,
+          label:
+            dg.departmentName ||
+            dg.deptName ||
+            deptNameMap.get(deptId) ||
+            `Department #${deptId}`,
+        })
+      }
+    })
+
+    return options
   } catch {
     return []
   }

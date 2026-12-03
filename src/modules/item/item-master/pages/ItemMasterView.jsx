@@ -13,10 +13,12 @@ import { itemMasterApi } from '../api/itemMasterApi'
 import ItemMasterForm from '../components/ItemMasterForm'
 import { mapItemMasterFromApi } from '../data/itemMasterApiMapper'
 import {
+  loadAssetOwnerOptions,
   loadDepreciationMethodOptions,
   loadItemCategoryOptions,
   loadItemSpecificationOptions,
   loadItemStoreOptions,
+  loadItemWarehouseOptions,
 } from '../data/itemMasterOptions'
 import { initialItemMasterValues } from '../validation/itemMasterValidation'
 
@@ -33,8 +35,10 @@ function ItemMasterView() {
   const [specOptions, setSpecOptions] = useState([])
   const [itemOptions, setItemOptions] = useState([])
   const [deprMethodOptions, setDeprMethodOptions] = useState([])
+  const [assetOwnerOptions, setAssetOwnerOptions] = useState([])
   const [categoryOptions, setCategoryOptions] = useState([])
   const [storeOptions, setStoreOptions] = useState([])
+  const [warehouseOptions, setWarehouseOptions] = useState([])
 
   useEffect(() => {
     let active = true
@@ -47,10 +51,12 @@ function ItemMasterView() {
       loadItemSpecificationOptions().catch(() => []),
       itemMasterApi.list().catch(() => []),
       loadDepreciationMethodOptions().catch(() => []),
+      loadAssetOwnerOptions().catch(() => []),
       loadItemCategoryOptions().catch(() => []),
       loadItemStoreOptions().catch(() => []),
+      loadItemWarehouseOptions().catch(() => []),
     ])
-      .then(([record, users, employees, uoms, specs, items, deprMethods, categories, stores]) => {
+      .then(([record, users, employees, uoms, specs, items, deprMethods, assetOwners, categories, stores, warehouses]) => {
         if (!active) return
         const userList = Array.isArray(users) ? users : users?.content || users?.data || []
         const userMap = new Map(
@@ -86,8 +92,10 @@ function ItemMasterView() {
         setUomOptions(uomOpts)
         setSpecOptions(Array.isArray(specs) ? specs : [])
         setDeprMethodOptions(Array.isArray(deprMethods) ? deprMethods : [])
+        setAssetOwnerOptions(Array.isArray(assetOwners) ? assetOwners : [])
         setCategoryOptions(Array.isArray(categories) ? categories : [])
         setStoreOptions(Array.isArray(stores) ? stores : [])
+        setWarehouseOptions(Array.isArray(warehouses) ? warehouses : [])
 
         const itemList = Array.isArray(items) ? items : items?.content || items?.data || []
         const itemOpts = itemList
@@ -143,8 +151,10 @@ function ItemMasterView() {
         specOptions={specOptions}
         itemOptions={itemOptions}
         deprMethodOptions={deprMethodOptions}
+        assetOwnerOptions={assetOwnerOptions}
         categoryOptions={categoryOptions}
         storeOptions={storeOptions}
+        warehouseOptions={warehouseOptions}
         readOnly={true}
         isEdit={false}
         onEdit={() => navigate(`${listPath}/${id}/edit`)}

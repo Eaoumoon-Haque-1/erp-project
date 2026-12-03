@@ -11,6 +11,7 @@ import { depreciationCategoriesApi } from '../../depreciation-category/api/depre
 import { departmentsApi } from '../../../hris/department/api/departmentApi'
 import { departmentGroupsApi } from '../../../hris/department-group/api/departmentGroupApi'
 import { employeesApi } from '../../../hris/employee-information/api/employeeApi'
+import { itemStoreApi } from '../../../inventory/item-store/api/itemStoreApi'
 import { assetLocationsApi } from '../../../../api/assetLocation'
 import { suppliersApi } from '../../../../api/supplier'
 import { readAuthSession } from '../../../../api/authStorage'
@@ -91,6 +92,7 @@ export async function loadAssetBookRegisterReferences(buId, bgId) {
     departmentGroups,
     employees,
     rawLocations,
+    rawStores,
     rawSuppliers,
   ] = await Promise.all([
     itemMasterApi.list(itemMasterParams).catch(() => []),
@@ -107,6 +109,9 @@ export async function loadAssetBookRegisterReferences(buId, bgId) {
     departmentGroupsApi.list().catch(() => []),
     employeesApi.list(buIdParam).catch(() => []),
     assetLocationsApi.list(buIdParam).catch(() => []),
+    itemStoreApi
+      .list(buIdParam ? { buId: buIdParam, status: 1 } : { status: 1 })
+      .catch(() => []),
     suppliersApi.list(buIdParam).catch(() => []),
   ])
 
@@ -241,6 +246,14 @@ export async function loadAssetBookRegisterReferences(buId, bgId) {
   const itemSpecNameByIdMap = new Map(
     specListFromDb.map((s) => [String(s.id ?? s.ID ?? ''), s.specName || s.spec_name || '']),
   )
+  const itemSpecIdByNameMap = new Map()
+  specListFromDb.forEach((s) => {
+    const sId = String(s.id ?? s.ID ?? '')
+    const sName = String(s.specName || s.spec_name || '').trim().toLowerCase()
+    if (sId && sName && !itemSpecIdByNameMap.has(sName)) {
+      itemSpecIdByNameMap.set(sName, sId)
+    }
+  })
 
   const activeRawItems = (Array.isArray(rawItems) ? rawItems : rawItems?.data || []).filter((r) => {
     const isActive = String(r.status ?? r.STATUS ?? 1) === '1'
@@ -305,8 +318,12 @@ export async function loadAssetBookRegisterReferences(buId, bgId) {
 
     const assetMajorCategoryId = itemCategoryId || category?.id || depriciationMethodId || ''
     const assetMajorCategoryName = r.itemCategoryName || category?.name || ''
-    const assetOwnerId = category?.assetOwnerId || ''
-    const assetOwnerName = assetOwnerId ? departmentNameMap.get(assetOwnerId) || '' : ''
+    const assetOwnerId =
+      (r.assetOwnerId ?? r.asset_owner_id) != null && String(r.assetOwnerId ?? r.asset_owner_id) !== ''
+        ? String(r.assetOwnerId ?? r.asset_owner_id)
+        : category?.assetOwnerId || ''
+    const assetOwnerName =
+      r.assetOwnerName || (assetOwnerId ? departmentNameMap.get(assetOwnerId) || '' : '')
 
     const depriMethodId = depriciationMethodId || category?.depriMethodId || (category ? category.id : '')
     const depriMethodName =
@@ -409,6 +426,90 @@ export async function loadAssetBookRegisterReferences(buId, bgId) {
             })
           })
         }
+      })
+    } else if (!isSet) {
+      // When is_set_item = 0: load specifications for this item directly from
+      // item_specication_map (matched with item_specification) and/or asset_item_spec.
+      const seenSpecNames = new Set()
+
+      const directSpecsFromTable = specsByItemMasterIdMap.get(id) || []
+      const directSpecsFromEmbed = Array.isArray(r.itemSpecifications) ? r.itemSpecifications : []
+      const directSpecMap = new Map()
+      ;[...directSpecsFromEmbed, ...directSpecsFromTable].forEach((sm) => {
+        const specId = String(sm.itemSpecId ?? sm.item_spec_id ?? '').trim()
+        const isActive = String(sm.status ?? sm.STATUS ?? 1) === '1'
+        if (isActive && specId && !directSpecMap.has(specId)) {
+          directSpecMap.set(specId, sm)
+        }
+      })
+
+      Array.from(directSpecMap.values())
+        .sort((a, b) => {
+          const orderA = Number(a.sortOrder ?? a.SORT_ORDER ?? 0)
+          const orderB = Number(b.sortOrder ?? b.SORT_ORDER ?? 0)
+          if (orderA !== orderB) return orderA - orderB
+          return (
+            Number(a.itemSpecId ?? a.item_spec_id ?? 0) -
+            Number(b.itemSpecId ?? b.item_spec_id ?? 0)
+          )
+        })
+        .forEach((spec, specIdx) => {
+          const specId = String(spec.itemSpecId ?? spec.item_spec_id ?? '').trim()
+          const specName =
+            spec.itemSpecName ||
+            spec.item_spec_name ||
+            itemSpecNameByIdMap.get(specId) ||
+            lookupNameByIdMap.get(specId) ||
+            (specId ? `Spec #${specId}` : '')
+          if (!specName) return
+          const normName = specName.trim().toLowerCase()
+          if (seenSpecNames.has(normName)) return
+          seenSpecNames.add(normName)
+
+          specificationTemplates.push({
+            key: `direct-map::${spec.id ?? specIdx}::${id}::${specId}`,
+            ITEM_SET_ID: '',
+            ITEM_ID: id,
+            ITEM_NAME: name,
+            SPEC_ID: specId,
+            SPEC_NAME: specName,
+            ITEM_SPEC_ID: specId,
+            SPEC_VALUE: '',
+            IS_REQUIRED: '1',
+          })
+        })
+
+      // Also check asset_item_spec by item_master.id or matching asset_item name
+      const matchedLegacyItemId = itemIdByNameMap.get(String(name || '').trim().toLowerCase())
+      const assetItemSpecsForId = specsByItemIdMap.get(id) || []
+      const assetItemSpecsForName =
+        matchedLegacyItemId && matchedLegacyItemId !== id
+          ? specsByItemIdMap.get(matchedLegacyItemId) || []
+          : []
+      ;[...assetItemSpecsForId, ...assetItemSpecsForName].forEach((spec, specIdx) => {
+        const specName = String(spec.specName || '').trim()
+        if (!specName) return
+        const normName = specName.toLowerCase()
+        if (seenSpecNames.has(normName)) return
+        seenSpecNames.add(normName)
+
+        const resolvedSpecId =
+          itemSpecIdByNameMap.get(normName) ||
+          specLookupValueMap.get(normName) ||
+          spec.specId ||
+          ''
+
+        specificationTemplates.push({
+          key: `asset-item-spec::${spec.specId || specIdx}::${id}::${normName}`,
+          ITEM_SET_ID: '',
+          ITEM_ID: id,
+          ITEM_NAME: name,
+          SPEC_ID: spec.specId || resolvedSpecId,
+          SPEC_NAME: specName,
+          ITEM_SPEC_ID: resolvedSpecId,
+          SPEC_VALUE: '',
+          IS_REQUIRED: '1',
+        })
       })
     }
 
@@ -614,6 +715,28 @@ export async function loadAssetBookRegisterReferences(buId, bgId) {
       }
     })
 
+  const storeOptions = (Array.isArray(rawStores) ? rawStores : rawStores?.data || [])
+    .filter((s) => {
+      const isActive = String(s.status ?? s.STATUS ?? 1) === '1'
+      const storeBuId = String(s.buId ?? s.bu_id ?? s.BU_ID ?? '')
+      const storeBgId = String(s.bgId ?? s.bg_id ?? s.BG_ID ?? '')
+      const matchBu = effectiveBuId ? storeBuId === String(effectiveBuId) : true
+      const matchBg = effectiveBgId ? storeBgId === String(effectiveBgId) : true
+      return isActive && matchBu && matchBg
+    })
+    .map((s) => {
+      const id = String(s.id ?? s.ID ?? '')
+      const code = String(s.storeCode || s.store_code || s.STORE_CODE || '').trim()
+      const name = String(s.storeName || s.store_name || s.STORE_NAME || '').trim()
+      const display = code && name ? `${code} - ${name}` : name || code || id
+      return {
+        value: id,
+        label: display,
+        code,
+        name,
+      }
+    })
+
   const supplierOptions = (Array.isArray(rawSuppliers) ? rawSuppliers : rawSuppliers?.data || [])
     .filter((s) => String(s.status ?? 1) === '1')
     .map((s) => {
@@ -632,6 +755,7 @@ export async function loadAssetBookRegisterReferences(buId, bgId) {
     departmentOptions,
     employeeOptions,
     locationOptions,
+    storeOptions,
     supplierOptions,
     purchaseThroughOptions: PURCHASE_THROUGH_OPTIONS,
     unitOptions: ASSET_UNIT_OPTIONS,
@@ -650,6 +774,7 @@ export async function loadAssetBookRegisterReferences(buId, bgId) {
     itemMasterByIdMap,
     departmentNameMap,
     locationMap: new Map(locationOptions.map((o) => [o.value, o.label])),
+    storeMap: new Map(storeOptions.map((o) => [o.value, o.label])),
     employeeMap: new Map(employeeOptions.map((o) => [o.value, o.label])),
   }
 }

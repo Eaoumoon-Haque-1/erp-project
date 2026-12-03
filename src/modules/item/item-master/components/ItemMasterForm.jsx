@@ -12,6 +12,7 @@
  * Section 4: Audit Log Block (when viewing or editing)
  */
 import { useId, useState } from 'react'
+import SearchableMultiSelect from '../../../../components/shared/SearchableMultiSelect'
 import SearchableSelect from '../../../../components/shared/SearchableSelect'
 import { createDefaultSpecificationRow } from '../validation/itemMasterValidation'
 import ItemSpecificationQuickModal from './ItemSpecificationQuickModal'
@@ -63,8 +64,10 @@ function ItemMasterForm({
   specOptions = [],
   itemOptions = [],
   deprMethodOptions = [],
+  assetOwnerOptions = [],
   categoryOptions = [],
   storeOptions = [],
+  warehouseOptions = [],
   auditLog = null,
   submitting = false,
   readOnly = false,
@@ -148,13 +151,47 @@ function ItemMasterForm({
   }
 
   const isSetItem = isCheckedFlag(values.IS_SET_ITEM)
-  const effectiveActiveTab = !isSetItem && activeTab === 'set' ? 'specification' : activeTab
+  const isAssetItem = isCheckedFlag(values.IS_ASSET_ITEM)
+  const isSalesItem = isCheckedFlag(values.IS_SALES_ITEM)
+  const isImportItem = isCheckedFlag(values.IS_IMPORT_ITEM)
+
+  const salesRateType =
+    String(values.SALES_RATE_TYPE || 'Item wise').trim().toLowerCase() === 'attribute wise'
+      ? 'Attribute wise'
+      : 'Item wise'
+  const isAttributeWiseSalesRate = salesRateType === 'Attribute wise'
+  const showItemRateTab = isSalesItem && !isAttributeWiseSalesRate
+  const showItemAttributeTab = isSalesItem && isAttributeWiseSalesRate
+
+  const selectedStoreIds = String(values.ITEM_STORE_ID || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+
+  const filteredWarehouseOptions =
+    selectedStoreIds.length === 0
+      ? []
+      : warehouseOptions.filter((w) => {
+          const wStoreIds = Array.isArray(w.storeIds) ? w.storeIds : []
+          return wStoreIds.some((sid) => selectedStoreIds.includes(String(sid)))
+        })
+
+  const effectiveActiveTab =
+    (!isSetItem && activeTab === 'set') ||
+    (!isAssetItem && activeTab === 'asset') ||
+    (!isImportItem && activeTab === 'import') ||
+    (!showItemRateTab && activeTab === 'item_rate') ||
+    (!showItemAttributeTab && activeTab === 'item_attribute')
+      ? 'specification'
+      : activeTab
 
   const tabs = [
     { id: 'specification', label: 'Item Specification', count: itemSpecifications.length },
     ...(isSetItem ? [{ id: 'set', label: 'Item Set', count: itemSets.length }] : []),
-    { id: 'asset', label: 'Asset Management' },
-    { id: 'import', label: 'Import Management' },
+    ...(isAssetItem ? [{ id: 'asset', label: 'Asset Management' }] : []),
+    ...(showItemRateTab ? [{ id: 'item_rate', label: 'Item Rate' }] : []),
+    ...(showItemAttributeTab ? [{ id: 'item_attribute', label: 'Item Attribute' }] : []),
+    ...(isImportItem ? [{ id: 'import', label: 'Import Management' }] : []),
     { id: 'inventory', label: 'Inventory Management' },
     { id: 'audit_log', label: 'Audit Log' },
   ]
@@ -234,7 +271,11 @@ function ItemMasterForm({
         </div>
 
         {/* Row 2: Controls Grid: Switches (All Optional) */}
-        <div className={'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-6 pt-1 items-start'}>
+        <div
+          className={`grid grid-cols-2 sm:grid-cols-3 ${
+            isSalesItem ? 'md:grid-cols-6' : 'md:grid-cols-5'
+          } gap-6 pt-1 items-start`}
+        >
           {/* 3. Is Asset ? (Default No) */}
           <div>
             <span className={'block text-xs font-semibold text-gray-700 mb-1'}>
@@ -302,6 +343,43 @@ function ItemMasterForm({
               </div>
             )}
           </div>
+
+          {/* 4b. Sales Rate (Visible only when Is Sales Item ? == Yes; Item wise / Attribute wise) */}
+          {isSalesItem && (
+            <div>
+              <span className={'block text-xs font-semibold text-gray-700 mb-1'}>
+                Sales Rate
+              </span>
+              {readOnly ? (
+                <span
+                  className={
+                    'inline-flex items-center px-2.5 py-0.5 rounded text-xs font-semibold bg-teal-50 text-teal-700 border border-teal-200'
+                  }
+                >
+                  {salesRateType}
+                </span>
+              ) : (
+                <div className={'flex items-center h-8'}>
+                  <label className={'erp-switch-field cursor-pointer !h-8 !w-auto !text-xs gap-2 flex items-center'}>
+                    <input
+                      id={`${formId}-sales-rate`}
+                      className={'erp-switch-control'}
+                      type={'checkbox'}
+                      role={'switch'}
+                      name={'SALES_RATE_TYPE'}
+                      checked={isAttributeWiseSalesRate}
+                      onChange={(e) =>
+                        onChange('SALES_RATE_TYPE', e.target.checked ? 'Attribute wise' : 'Item wise')
+                      }
+                    />
+                    <span className={'text-xs font-medium text-gray-700 select-none'}>
+                      {salesRateType}
+                    </span>
+                  </label>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* 5. is Import Item ? (Default No) */}
           <div>
@@ -916,7 +994,7 @@ function ItemMasterForm({
           )}
 
           {/* Tab 3: Asset Management */}
-          {effectiveActiveTab === 'asset' && (
+          {isAssetItem && effectiveActiveTab === 'asset' && (
             <div className={'space-y-4'}>
               <div className={'flex items-center gap-2 pb-2 border-b border-gray-100'}>
                 <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
@@ -1035,7 +1113,7 @@ function ItemMasterForm({
                 </div>
               </div>
 
-              {/* Row 2: Asset Nature */}
+              {/* Row 2: Asset Nature, Asset Owner */}
               <div className={'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4'}>
                 <div>
                   <label
@@ -1061,12 +1139,78 @@ function ItemMasterForm({
                     />
                   )}
                 </div>
+
+                {/* Asset Owner (from HR_DEPT_GROUP active, bg_id & bu_id wise -> DEPT_ID) */}
+                <div>
+                  <label
+                    htmlFor={`${formId}-asset-owner`}
+                    className={'block text-xs font-semibold text-gray-700 mb-1'}
+                  >
+                    Asset Owner
+                  </label>
+                  {readOnly ? (
+                    <div className={'h-8 px-2.5 py-1 bg-gray-100 text-gray-700 rounded text-xs flex items-center border border-gray-200 font-medium'}>
+                      {values.ASSET_OWNER_NAME ||
+                        assetOwnerOptions.find((o) => String(o.value) === String(values.ASSET_OWNER_ID))?.label ||
+                        '-'}
+                    </div>
+                  ) : (
+                    <SearchableSelect
+                      id={`${formId}-asset-owner`}
+                      name={'ASSET_OWNER_ID'}
+                      value={String(values.ASSET_OWNER_ID || '')}
+                      placeholder={'--Select Asset Owner--'}
+                      inputClassName={'h-8'}
+                      options={assetOwnerOptions}
+                      fallbackDisplay={values.ASSET_OWNER_NAME || ''}
+                      onChange={(val) => {
+                        onChange('ASSET_OWNER_ID', val || '')
+                        const opt = assetOwnerOptions.find((o) => String(o.value) === String(val))
+                        if (opt) {
+                          onChange('ASSET_OWNER_NAME', opt.label)
+                        } else if (!val) {
+                          onChange('ASSET_OWNER_NAME', '')
+                        }
+                      }}
+                    />
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Tab 3b: Item Rate (Visible when Is Sales Item = Yes & Sales Rate = Item wise) */}
+          {showItemRateTab && effectiveActiveTab === 'item_rate' && (
+            <div className={'space-y-4'}>
+              <div className={'flex items-center gap-2 pb-2 border-b border-gray-100'}>
+                <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+                <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
+                  Item Rate
+                </h3>
+              </div>
+              <div className={'p-6 text-center text-gray-500 bg-gray-50/60 rounded border border-gray-100 text-xs'}>
+                Item-wise sales rate configuration will appear here.
+              </div>
+            </div>
+          )}
+
+          {/* Tab 3c: Item Attribute (Visible when Is Sales Item = Yes & Sales Rate = Attribute wise) */}
+          {showItemAttributeTab && effectiveActiveTab === 'item_attribute' && (
+            <div className={'space-y-4'}>
+              <div className={'flex items-center gap-2 pb-2 border-b border-gray-100'}>
+                <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+                <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
+                  Item Attribute
+                </h3>
+              </div>
+              <div className={'p-6 text-center text-gray-500 bg-gray-50/60 rounded border border-gray-100 text-xs'}>
+                Attribute-wise sales rate configuration will appear here.
               </div>
             </div>
           )}
 
           {/* Tab 4: Import Management */}
-          {effectiveActiveTab === 'import' && (
+          {isImportItem && effectiveActiveTab === 'import' && (
             <div className={'space-y-4'}>
               <div className={'flex items-center gap-2 pb-2 border-b border-gray-100'}>
                 <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
@@ -1484,7 +1628,7 @@ function ItemMasterForm({
                   )}
                 </div>
 
-                {/* Item Store */}
+                {/* Item Store (Multiselect) */}
                 <div>
                   <label
                     htmlFor={`${formId}-item-store`}
@@ -1492,32 +1636,76 @@ function ItemMasterForm({
                   >
                     Item Store
                   </label>
-                  {readOnly ? (
-                    <div className={'h-8 px-2.5 py-1 bg-gray-100 text-gray-700 rounded text-xs flex items-center border border-gray-200 font-medium'}>
-                      {values.ITEM_STORE_NAME ||
-                        storeOptions.find((o) => String(o.value) === String(values.ITEM_STORE_ID))?.label ||
-                        '-'}
-                    </div>
-                  ) : (
-                    <SearchableSelect
-                      id={`${formId}-item-store`}
-                      name={'ITEM_STORE_ID'}
-                      value={String(values.ITEM_STORE_ID || '')}
-                      placeholder={'--Select Item Store--'}
-                      inputClassName={'h-8'}
-                      options={storeOptions}
-                      fallbackDisplay={values.ITEM_STORE_NAME || ''}
-                      onChange={(val) => {
-                        onChange('ITEM_STORE_ID', val || '')
-                        const opt = storeOptions.find((o) => String(o.value) === String(val))
-                        if (opt) {
-                          onChange('ITEM_STORE_NAME', opt.label)
-                        } else if (!val) {
-                          onChange('ITEM_STORE_NAME', '')
-                        }
-                      }}
-                    />
-                  )}
+                  <SearchableMultiSelect
+                    id={`${formId}-item-store`}
+                    name={'ITEM_STORE_ID'}
+                    value={String(values.ITEM_STORE_ID || '')}
+                    placeholder={'--Select Item Store--'}
+                    readOnly={readOnly}
+                    options={storeOptions}
+                    fallbackDisplay={values.ITEM_STORE_NAME || ''}
+                    onChange={(commaSeparated, nextStoreIds) => {
+                      onChange('ITEM_STORE_ID', commaSeparated || '')
+                      const selectedLabels = (nextStoreIds || [])
+                        .map((sid) => storeOptions.find((o) => String(o.value) === String(sid))?.label)
+                        .filter(Boolean)
+                      onChange('ITEM_STORE_NAME', selectedLabels.join(', '))
+
+                      // Filter existing selected warehouses to keep only those belonging to selected stores
+                      if (!nextStoreIds || nextStoreIds.length === 0) {
+                        onChange('ITEM_WAREHOUSE_ID', '')
+                        onChange('ITEM_WAREHOUSE_NAME', '')
+                      } else {
+                        const validWarehouseIds = new Set(
+                          warehouseOptions
+                            .filter((w) =>
+                              (w.storeIds || []).some((sid) => nextStoreIds.includes(String(sid))),
+                            )
+                            .map((w) => String(w.value)),
+                        )
+                        const keptWarehouses = String(values.ITEM_WAREHOUSE_ID || '')
+                          .split(',')
+                          .map((x) => x.trim())
+                          .filter((wid) => wid && validWarehouseIds.has(wid))
+                        onChange('ITEM_WAREHOUSE_ID', keptWarehouses.join(','))
+                        const keptLabels = keptWarehouses
+                          .map((wid) => warehouseOptions.find((o) => String(o.value) === wid)?.label)
+                          .filter(Boolean)
+                        onChange('ITEM_WAREHOUSE_NAME', keptLabels.join(', '))
+                      }
+                    }}
+                  />
+                </div>
+
+                {/* Item Warehouse (Multiselect, filtered by selected Item Store) */}
+                <div>
+                  <label
+                    htmlFor={`${formId}-item-warehouse`}
+                    className={'block text-xs font-semibold text-gray-700 mb-1'}
+                  >
+                    Item Warehouse
+                  </label>
+                  <SearchableMultiSelect
+                    id={`${formId}-item-warehouse`}
+                    name={'ITEM_WAREHOUSE_ID'}
+                    value={String(values.ITEM_WAREHOUSE_ID || '')}
+                    placeholder={
+                      selectedStoreIds.length === 0
+                        ? '--Select Item Store first--'
+                        : '--Select Item Warehouse--'
+                    }
+                    readOnly={readOnly}
+                    disabled={!readOnly && selectedStoreIds.length === 0}
+                    options={readOnly ? warehouseOptions : filteredWarehouseOptions}
+                    fallbackDisplay={values.ITEM_WAREHOUSE_NAME || ''}
+                    onChange={(commaSeparated, nextWarehouseIds) => {
+                      onChange('ITEM_WAREHOUSE_ID', commaSeparated || '')
+                      const selectedLabels = (nextWarehouseIds || [])
+                        .map((wid) => warehouseOptions.find((o) => String(o.value) === String(wid))?.label)
+                        .filter(Boolean)
+                      onChange('ITEM_WAREHOUSE_NAME', selectedLabels.join(', '))
+                    }}
+                  />
                 </div>
               </div>
             </div>

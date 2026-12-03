@@ -197,9 +197,7 @@ function AssetBookRegisterEdit() {
             String(selectedItem.isSetItem).trim() === '1' ||
             String(selectedItem.isSetItem).trim().toLowerCase() === 'yes'
           : selectedItem?.itemUnit === 'Set'
-      const nextSpecs = isSet
-        ? (selectedItem?.specificationTemplates || []).map((row) => ({ ...row }))
-        : []
+      const nextSpecs = (selectedItem?.specificationTemplates || []).map((row) => ({ ...row }))
       setValues((current) => ({
         ...current,
         ASSET_ITEM_ID: value,
