@@ -7,13 +7,14 @@ import { getApiErrorMessage } from '../../../../api/errors'
 import useAuth from '../../../../auth/useAuth'
 import FormPage from '../../../../components/shared/FormPage'
 import { showError, showSuccess } from '../../../../components/shared/actionAlerts'
-import { assetUnitsOfMeasureApi } from '../../../asset/asset-unit-of-measure/api/assetUnitOfMeasureApi'
+import { itemUomsApi } from '../../item-uom/api/itemUomApi'
 import { itemMasterApi } from '../api/itemMasterApi'
 import ItemMasterForm from '../components/ItemMasterForm'
 import { mapItemMasterToApi } from '../data/itemMasterApiMapper'
 import {
   loadAssetOwnerOptions,
   loadDepreciationMethodOptions,
+  loadItemAttributeOptions,
   loadItemCategoryOptions,
   loadItemSpecificationOptions,
   loadItemStoreOptions,
@@ -23,6 +24,8 @@ import {
   initialItemMasterValues,
   validateItemMaster,
   createDefaultSpecificationRow,
+  createDefaultAttributeRateRow,
+  createDefaultSalesRateRow,
 } from '../validation/itemMasterValidation'
 
 const listPath = '/item/item-master'
@@ -53,6 +56,7 @@ function ItemMasterCreate() {
   const [categoryOptions, setCategoryOptions] = useState([])
   const [storeOptions, setStoreOptions] = useState([])
   const [warehouseOptions, setWarehouseOptions] = useState([])
+  const [attributeOptions, setAttributeOptions] = useState([])
 
   // Ensure BG_ID and BU_ID are populated whenever session updates
   useEffect(() => {
@@ -67,11 +71,11 @@ function ItemMasterCreate() {
     }
   }, [sessionGroupId, sessionBuId, sessionGroupName, sessionBuName])
 
-  // Load UOM options from asset_uom
+  // Load UOM options from item_uom
   useEffect(() => {
     let active = true
     const effectiveBuId = sessionBuId || values.BU_ID || undefined
-    assetUnitsOfMeasureApi
+    itemUomsApi
       .list(effectiveBuId)
       .then((data) => {
         if (!active) return
@@ -105,6 +109,22 @@ function ItemMasterCreate() {
       active = false
     }
   }, [sessionBuId, values.BU_ID])
+
+  // Load active Item Attribute options (bg_id, bu_id wise)
+  useEffect(() => {
+    let active = true
+    const effectiveBuId = sessionBuId || values.BU_ID || undefined
+    const effectiveBgId = sessionGroupId || values.BG_ID || undefined
+    loadItemAttributeOptions(effectiveBuId, effectiveBgId)
+      .then((opts) => {
+        if (active) setAttributeOptions(opts)
+      })
+      .catch(() => {})
+
+    return () => {
+      active = false
+    }
+  }, [sessionBuId, sessionGroupId, values.BU_ID, values.BG_ID])
 
   // Load lookup options for Depreciation Method, Item Category, Item Store, and Item Warehouse
   useEffect(() => {
@@ -390,6 +410,116 @@ function ItemMasterCreate() {
     })
   }
 
+  const handleAttributeRateChange = (index, field, value) => {
+    setValues((prev) => {
+      const list =
+        Array.isArray(prev.ITEM_ATTRIBUTE_RATES) && prev.ITEM_ATTRIBUTE_RATES.length > 0
+          ? [...prev.ITEM_ATTRIBUTE_RATES]
+          : [createDefaultAttributeRateRow(0)]
+      if (!list[index]) {
+        list[index] = createDefaultAttributeRateRow(index)
+      }
+      list[index] = { ...list[index], [field]: value }
+      return { ...prev, ITEM_ATTRIBUTE_RATES: list }
+    })
+    if (errors[`ATTR_RATE_${index}`]) {
+      setErrors((prev) => {
+        const copy = { ...prev }
+        delete copy[`ATTR_RATE_${index}`]
+        return copy
+      })
+    }
+  }
+
+  const handleAddAttributeRate = () => {
+    setValues((prev) => ({
+      ...prev,
+      ITEM_ATTRIBUTE_RATES: [
+        ...(prev.ITEM_ATTRIBUTE_RATES || []),
+        createDefaultAttributeRateRow((prev.ITEM_ATTRIBUTE_RATES || []).length),
+      ],
+    }))
+  }
+
+  const handleRemoveAttributeRate = (index) => {
+    setValues((prev) => {
+      const list = (prev.ITEM_ATTRIBUTE_RATES || []).filter((_, i) => i !== index)
+      return {
+        ...prev,
+        ITEM_ATTRIBUTE_RATES: list.length > 0 ? list : [createDefaultAttributeRateRow(0)],
+      }
+    })
+  }
+
+  const handleReorderAttributeRates = (fromIndex, toIndex) => {
+    setValues((prev) => {
+      const list = [...(prev.ITEM_ATTRIBUTE_RATES || [])]
+      const [moved] = list.splice(fromIndex, 1)
+      list.splice(toIndex, 0, moved)
+      return { ...prev, ITEM_ATTRIBUTE_RATES: list }
+    })
+  }
+
+  const handleSalesRateChange = (index, field, value) => {
+    setValues((prev) => {
+      const list =
+        Array.isArray(prev.ITEM_SALES_RATES) && prev.ITEM_SALES_RATES.length > 0
+          ? [...prev.ITEM_SALES_RATES]
+          : [createDefaultSalesRateRow(0)]
+      if (!list[index]) {
+        list[index] = createDefaultSalesRateRow(index)
+      }
+      const updatedRow = { ...list[index], [field]: value }
+      list[index] = updatedRow
+
+      const errKey = `SALES_RATE_DATE_${index}`
+      if (field === 'FROM_DATE' || field === 'TO_DATE') {
+        const fromDate = String(updatedRow.FROM_DATE || '').trim()
+        const toDate = String(updatedRow.TO_DATE || '').trim()
+        setErrors((currErrs) => {
+          const nextErrs = { ...currErrs }
+          if (fromDate && toDate && fromDate > toDate) {
+            nextErrs[errKey] = 'From Date cannot be greater than To Date'
+          } else {
+            delete nextErrs[errKey]
+          }
+          return nextErrs
+        })
+      }
+
+      return { ...prev, ITEM_SALES_RATES: list }
+    })
+  }
+
+  const handleAddSalesRate = () => {
+    setValues((prev) => ({
+      ...prev,
+      ITEM_SALES_RATES: [
+        ...(prev.ITEM_SALES_RATES || []),
+        createDefaultSalesRateRow((prev.ITEM_SALES_RATES || []).length),
+      ],
+    }))
+  }
+
+  const handleRemoveSalesRate = (index) => {
+    setValues((prev) => {
+      const list = (prev.ITEM_SALES_RATES || []).filter((_, i) => i !== index)
+      return {
+        ...prev,
+        ITEM_SALES_RATES: list.length > 0 ? list : [createDefaultSalesRateRow(0)],
+      }
+    })
+  }
+
+  const handleReorderSalesRates = (fromIndex, toIndex) => {
+    setValues((prev) => {
+      const list = [...(prev.ITEM_SALES_RATES || [])]
+      const [moved] = list.splice(fromIndex, 1)
+      list.splice(toIndex, 0, moved)
+      return { ...prev, ITEM_SALES_RATES: list }
+    })
+  }
+
   const handleValidate = () => {
     const validation = validateItemMaster(values)
     if (!validation.isValid) {
@@ -435,6 +565,8 @@ function ItemMasterCreate() {
       UOM_ID: '',
       ITEM_SETS: [],
       ITEM_SPECIFICATIONS: [createDefaultSpecificationRow(0)],
+      ITEM_ATTRIBUTE_RATES: [createDefaultAttributeRateRow(0)],
+      ITEM_SALES_RATES: [createDefaultSalesRateRow(0)],
     })
     setErrors({})
   }
@@ -458,6 +590,7 @@ function ItemMasterCreate() {
         categoryOptions={categoryOptions}
         storeOptions={storeOptions}
         warehouseOptions={warehouseOptions}
+        attributeOptions={attributeOptions}
         submitting={submitting}
         readOnly={false}
         isEdit={false}
@@ -471,6 +604,14 @@ function ItemMasterCreate() {
         onAddSetRow={handleAddSetRow}
         onRemoveSetRow={handleRemoveSetRow}
         onReorderSetRows={handleReorderSetRows}
+        onAttributeRateChange={handleAttributeRateChange}
+        onAddAttributeRate={handleAddAttributeRate}
+        onRemoveAttributeRate={handleRemoveAttributeRate}
+        onReorderAttributeRates={handleReorderAttributeRates}
+        onSalesRateChange={handleSalesRateChange}
+        onAddSalesRate={handleAddSalesRate}
+        onRemoveSalesRate={handleRemoveSalesRate}
+        onReorderSalesRates={handleReorderSalesRates}
         onSubmit={handleSubmit}
         onReset={handleReset}
         onCancel={() => navigate(listPath)}

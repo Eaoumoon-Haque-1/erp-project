@@ -25,6 +25,7 @@ export const initialAssetMovementValues = {
   M_ALLOCATION_DATE: new Date().toISOString().split('T')[0],
 
   REMARKS: '',
+  ASSET_MOVEMENT_APV_STATUS: 'Draft',
   STATUS: '1',
 }
 

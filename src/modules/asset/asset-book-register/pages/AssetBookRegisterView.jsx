@@ -696,8 +696,11 @@ function AssetBookRegisterView() {
                   <th className={'px-3 py-2 text-left font-semibold border-r border-gray-500'}>
                     Duration
                   </th>
-                  <th className={'px-3 py-2 text-left font-semibold'}>
+                  <th className={'px-3 py-2 text-left font-semibold border-r border-gray-500'}>
                     Asset Status
+                  </th>
+                  <th className={'px-3 py-2 text-left font-semibold'}>
+                    Active Status
                   </th>
                 </tr>
               </thead>
@@ -705,44 +708,56 @@ function AssetBookRegisterView() {
                 {(!record.ALLOCATION_HISTORY || record.ALLOCATION_HISTORY.length === 0) ? (
                   <tr>
                     <td
-                      colSpan={8}
+                      colSpan={9}
                       className={'px-3 py-4 text-center text-gray-500 bg-gray-50/60'}
                     >
                       No allocation history found.
                     </td>
                   </tr>
                 ) : (
-                  record.ALLOCATION_HISTORY.map((row, index) => (
-                    <tr
-                      key={row.key || row.ID || index}
-                      className={'bg-white hover:bg-gray-50/70'}
-                    >
-                      <td className={'px-3 py-2 text-gray-800 border-r border-gray-200'}>
-                        {row.ALLOCATION_TYPE || '-'}
-                      </td>
-                      <td className={'px-3 py-2 text-gray-800 border-r border-gray-200 font-medium'}>
-                        {row.REFERENCE_NAME || '-'}
-                      </td>
-                      <td className={'px-3 py-2 text-gray-800 border-r border-gray-200'}>
-                        {row.USAGES_STATUS || '-'}
-                      </td>
-                      <td className={'px-3 py-2 text-gray-800 border-r border-gray-200'}>
-                        {row.ASSET_CONDITION || '-'}
-                      </td>
-                      <td className={'px-3 py-2 text-gray-800 border-r border-gray-200'}>
-                        {row.FROM_DATE || '-'}
-                      </td>
-                      <td className={'px-3 py-2 text-gray-800 border-r border-gray-200'}>
-                        {row.TO_DATE || '-'}
-                      </td>
-                      <td className={'px-3 py-2 text-gray-800 border-r border-gray-200'}>
-                        {row.DURATION || '-'}
-                      </td>
-                      <td className={'px-3 py-2 text-gray-800'}>
-                        {row.ASSET_STATUS || '-'}
-                      </td>
-                    </tr>
-                  ))
+                  record.ALLOCATION_HISTORY.map((row, index) => {
+                    const isActiveRow = String(row.STATUS ?? row.status ?? '1') === '1'
+                    return (
+                      <tr
+                        key={row.key || row.ID || index}
+                        className={'bg-white hover:bg-gray-50/70'}
+                      >
+                        <td className={'px-3 py-2 text-gray-800 border-r border-gray-200'}>
+                          {row.ALLOCATION_TYPE || '-'}
+                        </td>
+                        <td className={'px-3 py-2 text-gray-800 border-r border-gray-200 font-medium'}>
+                          {row.REFERENCE_NAME || '-'}
+                        </td>
+                        <td className={'px-3 py-2 text-gray-800 border-r border-gray-200'}>
+                          {row.USAGES_STATUS || '-'}
+                        </td>
+                        <td className={'px-3 py-2 text-gray-800 border-r border-gray-200'}>
+                          {row.ASSET_CONDITION || '-'}
+                        </td>
+                        <td className={'px-3 py-2 text-gray-800 border-r border-gray-200'}>
+                          {row.FROM_DATE || '-'}
+                        </td>
+                        <td className={'px-3 py-2 text-gray-800 border-r border-gray-200'}>
+                          {row.TO_DATE || '-'}
+                        </td>
+                        <td className={'px-3 py-2 text-gray-800 border-r border-gray-200'}>
+                          {row.DURATION || '-'}
+                        </td>
+                        <td className={'px-3 py-2 text-gray-800 border-r border-gray-200'}>
+                          {row.ASSET_STATUS || '-'}
+                        </td>
+                        <td className={'px-3 py-2'}>
+                          <span
+                            className={`inline-flex rounded-[4px] px-2 py-0.5 text-[11px] font-bold leading-none text-white ${
+                              isActiveRow ? 'bg-[#32c497]' : 'bg-[#fa5c70]'
+                            }`}
+                          >
+                            {isActiveRow ? 'Active' : 'Inactive'}
+                          </span>
+                        </td>
+                      </tr>
+                    )
+                  })
                 )}
               </tbody>
             </table>

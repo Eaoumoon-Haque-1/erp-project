@@ -5,6 +5,7 @@ import { getApiErrorMessage } from '../../../../api/errors'
 import useAuth from '../../../../auth/useAuth'
 import ListPage from '../../../../components/shared/ListPage'
 import ListRowActions from '../../../../components/shared/ListRowActions'
+import { confirmAction, showError, showSuccess } from '../../../../components/shared/actionAlerts'
 import { assetMovementApi } from '../api/assetMovementApi'
 import { mapAssetMovementFromApi } from '../data/assetMovementApiMapper'
 import {
@@ -29,6 +30,25 @@ const columns = [
   { key: 'M_ALLOCATION_TYPE', label: 'New Allocation Type', render: (val) => val || '-' },
   { key: 'M_ALLOCATION_REF_NAME', label: 'New Allocation Ref', render: (val) => val || '-' },
   { key: 'M_ALLOCATION_DATE', label: 'Movement Date', render: (val) => val || '-' },
+  {
+    key: 'ASSET_MOVEMENT_APV_STATUS',
+    label: 'Approval Status',
+    render: (value) => {
+      const label = value || 'Draft'
+      const normalized = String(label).trim().toLowerCase()
+      const badgeClass =
+        normalized === 'approved'
+          ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+          : normalized === 'rejected'
+            ? 'bg-rose-100 text-rose-800 border border-rose-200'
+            : 'bg-amber-100 text-amber-800 border border-amber-200'
+      return (
+        <span className={`inline-flex rounded px-2 py-0.5 text-xs font-semibold leading-none ${badgeClass}`}>
+          {label}
+        </span>
+      )
+    },
+  },
   {
     key: 'STATUS',
     label: 'Status',
@@ -137,6 +157,28 @@ function AssetMovementList() {
     }
   }
 
+  const handleApprove = async (row) => {
+    const confirmed = await confirmAction({
+      title: 'Approve Asset Movement?',
+      text: 'Do you want to approve this Asset Movement?',
+    })
+    if (!confirmed) return
+
+    try {
+      const updated = await assetMovementApi.approve(row.ID)
+      setRows((current) =>
+        current.map((item) =>
+          item.ID === row.ID ? mapAssetMovementFromApi(updated, references) : item,
+        ),
+      )
+      await showSuccess('Asset Movement approved successfully.')
+    } catch (error) {
+      const errMsg = getApiErrorMessage(error, 'Unable to approve Asset Movement.')
+      setMessage(errMsg)
+      await showError(errMsg)
+    }
+  }
+
   return (
     <ListPage
       title={'Asset Movement List'}
@@ -147,15 +189,35 @@ function AssetMovementList() {
       rows={rows}
       loading={loading}
       message={message}
-      renderActions={(row) => (
-        <ListRowActions
-          row={row}
-          onView={() => navigate(`${basePath}/${row.ID}/view`)}
-          onEdit={() => navigate(`${basePath}/${row.ID}/edit`)}
-          onDelete={handleDelete}
-          onStatusChange={handleStatusChange}
-        />
-      )}
+      renderActions={(row) => {
+        const isApproved =
+          String(row.ASSET_MOVEMENT_APV_STATUS || '').trim().toLowerCase() === 'approved'
+        return (
+          <div className={'inline-flex items-center gap-1'}>
+            <ListRowActions
+              row={row}
+              showUnavailable={false}
+              onView={() => navigate(`${basePath}/${row.ID}/view`)}
+              onEdit={isApproved ? undefined : () => navigate(`${basePath}/${row.ID}/edit`)}
+              onDelete={isApproved ? undefined : handleDelete}
+              onStatusChange={isApproved ? undefined : handleStatusChange}
+            />
+            {!isApproved && (
+              <button
+                type={'button'}
+                title={'Approve'}
+                aria-label={'Approve'}
+                onClick={() => handleApprove(row)}
+                className={
+                  'inline-flex h-6 items-center justify-center rounded px-2 py-[3px] text-xs font-semibold text-white bg-[#038b8d] shadow-sm transition hover:-translate-y-px hover:brightness-95 hover:shadow cursor-pointer'
+                }
+              >
+                Approve
+              </button>
+            )}
+          </div>
+        )
+      }}
     />
   )
 }

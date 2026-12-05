@@ -14,7 +14,11 @@
 import { useId, useState } from 'react'
 import SearchableMultiSelect from '../../../../components/shared/SearchableMultiSelect'
 import SearchableSelect from '../../../../components/shared/SearchableSelect'
-import { createDefaultSpecificationRow } from '../validation/itemMasterValidation'
+import {
+  createDefaultAttributeRateRow,
+  createDefaultSalesRateRow,
+  createDefaultSpecificationRow,
+} from '../validation/itemMasterValidation'
 import ItemSpecificationQuickModal from './ItemSpecificationQuickModal'
 import {
   assetNatureOptions,
@@ -68,6 +72,7 @@ function ItemMasterForm({
   categoryOptions = [],
   storeOptions = [],
   warehouseOptions = [],
+  attributeOptions = [],
   auditLog = null,
   submitting = false,
   readOnly = false,
@@ -82,6 +87,14 @@ function ItemMasterForm({
   onAddSetRow = () => { },
   onRemoveSetRow = () => { },
   onReorderSetRows = () => { },
+  onAttributeRateChange = () => { },
+  onAddAttributeRate = () => { },
+  onRemoveAttributeRate = () => { },
+  onReorderAttributeRates = () => { },
+  onSalesRateChange = () => { },
+  onAddSalesRate = () => { },
+  onRemoveSalesRate = () => { },
+  onReorderSalesRates = () => { },
   onSubmit = () => { },
   onReset,
   onEdit,
@@ -94,6 +107,10 @@ function ItemMasterForm({
   const [dragOverIndex, setDragOverIndex] = useState(null)
   const [draggedSetIndex, setDraggedSetIndex] = useState(null)
   const [dragOverSetIndex, setDragOverSetIndex] = useState(null)
+  const [draggedAttrIndex, setDraggedAttrIndex] = useState(null)
+  const [dragOverAttrIndex, setDragOverAttrIndex] = useState(null)
+  const [draggedSalesRateIndex, setDraggedSalesRateIndex] = useState(null)
+  const [dragOverSalesRateIndex, setDragOverSalesRateIndex] = useState(null)
 
   const isCheckedFlag = (val) => String(val) === '1' || String(val).toLowerCase() === 'yes'
 
@@ -105,6 +122,19 @@ function ItemMasterForm({
         : []
 
   const itemSets = Array.isArray(values.ITEM_SETS) ? values.ITEM_SETS : []
+  const itemAttributeRates =
+    Array.isArray(values.ITEM_ATTRIBUTE_RATES) && values.ITEM_ATTRIBUTE_RATES.length > 0
+      ? values.ITEM_ATTRIBUTE_RATES
+      : !readOnly
+        ? [createDefaultAttributeRateRow(0)]
+        : []
+
+  const itemSalesRates =
+    Array.isArray(values.ITEM_SALES_RATES) && values.ITEM_SALES_RATES.length > 0
+      ? values.ITEM_SALES_RATES
+      : !readOnly
+        ? [createDefaultSalesRateRow(0)]
+        : []
 
   const handleDrop = (targetIndex) => {
     if (draggedIndex === null || draggedIndex === targetIndex) {
@@ -126,6 +156,28 @@ function ItemMasterForm({
     onReorderSetRows(draggedSetIndex, targetIndex)
     setDraggedSetIndex(null)
     setDragOverSetIndex(null)
+  }
+
+  const handleAttrDrop = (targetIndex) => {
+    if (draggedAttrIndex === null || draggedAttrIndex === targetIndex) {
+      setDraggedAttrIndex(null)
+      setDragOverAttrIndex(null)
+      return
+    }
+    onReorderAttributeRates(draggedAttrIndex, targetIndex)
+    setDraggedAttrIndex(null)
+    setDragOverAttrIndex(null)
+  }
+
+  const handleSalesRateDrop = (targetIndex) => {
+    if (draggedSalesRateIndex === null || draggedSalesRateIndex === targetIndex) {
+      setDraggedSalesRateIndex(null)
+      setDragOverSalesRateIndex(null)
+      return
+    }
+    onReorderSalesRates(draggedSalesRateIndex, targetIndex)
+    setDraggedSalesRateIndex(null)
+    setDragOverSalesRateIndex(null)
   }
 
   const getAvailableSpecOptions = (rowIndex) => {
@@ -172,16 +224,16 @@ function ItemMasterForm({
     selectedStoreIds.length === 0
       ? []
       : warehouseOptions.filter((w) => {
-          const wStoreIds = Array.isArray(w.storeIds) ? w.storeIds : []
-          return wStoreIds.some((sid) => selectedStoreIds.includes(String(sid)))
-        })
+        const wStoreIds = Array.isArray(w.storeIds) ? w.storeIds : []
+        return wStoreIds.some((sid) => selectedStoreIds.includes(String(sid)))
+      })
 
   const effectiveActiveTab =
     (!isSetItem && activeTab === 'set') ||
-    (!isAssetItem && activeTab === 'asset') ||
-    (!isImportItem && activeTab === 'import') ||
-    (!showItemRateTab && activeTab === 'item_rate') ||
-    (!showItemAttributeTab && activeTab === 'item_attribute')
+      (!isAssetItem && activeTab === 'asset') ||
+      (!isImportItem && activeTab === 'import') ||
+      (!showItemRateTab && activeTab === 'item_rate') ||
+      (!showItemAttributeTab && activeTab === 'item_attribute')
       ? 'specification'
       : activeTab
 
@@ -189,8 +241,12 @@ function ItemMasterForm({
     { id: 'specification', label: 'Item Specification', count: itemSpecifications.length },
     ...(isSetItem ? [{ id: 'set', label: 'Item Set', count: itemSets.length }] : []),
     ...(isAssetItem ? [{ id: 'asset', label: 'Asset Management' }] : []),
-    ...(showItemRateTab ? [{ id: 'item_rate', label: 'Item Rate' }] : []),
-    ...(showItemAttributeTab ? [{ id: 'item_attribute', label: 'Item Attribute' }] : []),
+    ...(showItemRateTab
+      ? [{ id: 'item_rate', label: 'Item Rate', count: itemSalesRates.length }]
+      : []),
+    ...(showItemAttributeTab
+      ? [{ id: 'item_attribute', label: 'Item Attributes', count: itemAttributeRates.length }]
+      : []),
     ...(isImportItem ? [{ id: 'import', label: 'Import Management' }] : []),
     { id: 'inventory', label: 'Inventory Management' },
     { id: 'audit_log', label: 'Audit Log' },
@@ -233,7 +289,7 @@ function ItemMasterForm({
             <FieldError id={`${formId}-item-name-error`} message={errors.ITEM_NAME} />
           </div>
 
-          {/* 2. Item Unit (Optional Dropdown from asset_uom table) */}
+          {/* 2. Item Unit (Optional Dropdown from item_uom table) */}
           <div className={'md:col-span-2'}>
             <label className={'block text-xs font-semibold text-gray-700 mb-1'}>
               Item Unit
@@ -272,9 +328,8 @@ function ItemMasterForm({
 
         {/* Row 2: Controls Grid: Switches (All Optional) */}
         <div
-          className={`grid grid-cols-2 sm:grid-cols-3 ${
-            isSalesItem ? 'md:grid-cols-6' : 'md:grid-cols-5'
-          } gap-6 pt-1 items-start`}
+          className={`grid grid-cols-2 sm:grid-cols-3 ${isSalesItem ? 'md:grid-cols-6' : 'md:grid-cols-5'
+            } gap-6 pt-1 items-start`}
         >
           {/* 3. Is Asset ? (Default No) */}
           <div>
@@ -368,9 +423,11 @@ function ItemMasterForm({
                       role={'switch'}
                       name={'SALES_RATE_TYPE'}
                       checked={isAttributeWiseSalesRate}
-                      onChange={(e) =>
-                        onChange('SALES_RATE_TYPE', e.target.checked ? 'Attribute wise' : 'Item wise')
-                      }
+                      onChange={(e) => {
+                        const isAttrWise = e.target.checked
+                        onChange('SALES_RATE_TYPE', isAttrWise ? 'Attribute wise' : 'Item wise')
+                        setActiveTab(isAttrWise ? 'item_attribute' : 'item_rate')
+                      }}
                     />
                     <span className={'text-xs font-medium text-gray-700 select-none'}>
                       {salesRateType}
@@ -1182,29 +1239,521 @@ function ItemMasterForm({
           {/* Tab 3b: Item Rate (Visible when Is Sales Item = Yes & Sales Rate = Item wise) */}
           {showItemRateTab && effectiveActiveTab === 'item_rate' && (
             <div className={'space-y-4'}>
-              <div className={'flex items-center gap-2 pb-2 border-b border-gray-100'}>
-                <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
-                <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
-                  Item Rate
-                </h3>
+              <div className={'flex items-center justify-between pb-2 border-b border-gray-100'}>
+                <div className={'flex items-center gap-2'}>
+                  <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+                  <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
+                    Item Rate
+                  </h3>
+                  {!readOnly && (
+                    <span className={'text-xs text-gray-500 italic hidden sm:inline ml-2'}>
+                      Drag <span className={'font-bold text-teal-700 select-none'}>≡</span> to reorder rows
+                    </span>
+                  )}
+                </div>
+                {!readOnly && (
+                  <button
+                    type={'button'}
+                    onClick={onAddSalesRate}
+                    className={
+                      'inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded bg-[#038b8d] hover:bg-[#027577] text-white shadow-xs focus:outline-none transition-colors cursor-pointer'
+                    }
+                  >
+                    + Add More
+                  </button>
+                )}
               </div>
-              <div className={'p-6 text-center text-gray-500 bg-gray-50/60 rounded border border-gray-100 text-xs'}>
-                Item-wise sales rate configuration will appear here.
+
+              <div className={'overflow-x-auto border border-gray-200 rounded-md'}>
+                <table className={'min-w-full text-xs divide-y divide-gray-200'}>
+                  <thead className={'bg-[#038b8d] text-white font-semibold text-xs'}>
+                    <tr>
+                      {!readOnly && (
+                        <th className={'w-10 px-2 py-2 text-center select-none'} title={'Drag to reorder'}>
+                          ≡
+                        </th>
+                      )}
+                      <th className={'w-10 px-2 py-2 text-center'}>#</th>
+                      <th className={'min-w-[160px] px-2.5 py-2 text-center'}>From Date</th>
+                      <th className={'min-w-[160px] px-2.5 py-2 text-center'}>To Date</th>
+                      <th className={'min-w-[140px] px-2.5 py-2 text-center'}>Rate</th>
+                      <th className={'min-w-[110px] px-2.5 py-2 text-center'}>Is Active?</th>
+                      {!readOnly && <th className={'w-20 px-2 py-2 text-center'}>Action</th>}
+                    </tr>
+                  </thead>
+                  <tbody className={'divide-y divide-gray-100 bg-white'}>
+                    {itemSalesRates.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan={readOnly ? 5 : 7}
+                          className={'px-3 py-6 text-center text-gray-400 bg-gray-50/50'}
+                        >
+                          No item rates added yet.
+                          {!readOnly && ' Click "+ Add More" to add rates.'}
+                        </td>
+                      </tr>
+                    ) : (
+                      itemSalesRates.map((row, index) => {
+                        const isDragTarget = dragOverSalesRateIndex === index
+                        const isDragging = draggedSalesRateIndex === index
+                        const rowDateError = errors[`SALES_RATE_DATE_${index}`]
+
+                        return (
+                          <tr
+                            key={row._key || row.ID || index}
+                            onDragOver={(e) => {
+                              if (readOnly) return
+                              e.preventDefault()
+                              e.dataTransfer.dropEffect = 'move'
+                              if (dragOverSalesRateIndex !== index) setDragOverSalesRateIndex(index)
+                            }}
+                            onDragLeave={() => {
+                              if (readOnly) return
+                              if (dragOverSalesRateIndex === index) setDragOverSalesRateIndex(null)
+                            }}
+                            onDrop={(e) => {
+                              if (readOnly) return
+                              e.preventDefault()
+                              handleSalesRateDrop(index)
+                            }}
+                            className={[
+                              'transition-colors',
+                              isDragTarget
+                                ? 'bg-teal-50 border-t-2 border-teal-500'
+                                : index % 2 === 1
+                                  ? 'bg-gray-50/40'
+                                  : 'bg-white',
+                              isDragging ? 'opacity-40' : '',
+                            ].join(' ')}
+                          >
+                            {/* Drag Handle (≡) */}
+                            {!readOnly && (
+                              <td className={'px-2 py-1.5 text-center align-middle'}>
+                                <button
+                                  type={'button'}
+                                  draggable
+                                  onDragStart={(e) => {
+                                    e.dataTransfer.effectAllowed = 'move'
+                                    setDraggedSalesRateIndex(index)
+                                  }}
+                                  onDragEnd={() => {
+                                    setDraggedSalesRateIndex(null)
+                                    setDragOverSalesRateIndex(null)
+                                  }}
+                                  className={
+                                    'cursor-grab active:cursor-grabbing p-1 text-gray-400 hover:text-teal-700 hover:bg-gray-100 rounded text-base font-bold leading-none select-none transition-colors'
+                                  }
+                                  title={'Drag to reorder row'}
+                                  aria-label={`Drag rate row ${index + 1}`}
+                                >
+                                  ≡
+                                </button>
+                              </td>
+                            )}
+
+                            {/* # */}
+                            <td className={'px-2 py-1.5 text-center text-gray-500 font-mono text-[11px]'}>
+                              {index + 1}
+                            </td>
+
+                            {/* From Date (center aligned) */}
+                            <td className={'px-2.5 py-1.5 text-center align-top'}>
+                              {readOnly ? (
+                                <span className={'block text-center font-mono text-gray-800'}>
+                                  {row.FROM_DATE || '-'}
+                                </span>
+                              ) : (
+                                <div>
+                                  <input
+                                    type={'date'}
+                                    max={row.TO_DATE || undefined}
+                                    value={row.FROM_DATE || ''}
+                                    onChange={(e) =>
+                                      onSalesRateChange(index, 'FROM_DATE', e.target.value)
+                                    }
+                                    className={inputClass(rowDateError, false, 'text-center')}
+                                  />
+                                  <FieldError id={`sales-rate-date-err-${index}`} message={rowDateError} />
+                                </div>
+                              )}
+                            </td>
+
+                            {/* To Date (center aligned) */}
+                            <td className={'px-2.5 py-1.5 text-center align-top'}>
+                              {readOnly ? (
+                                <span className={'block text-center font-mono text-gray-800'}>
+                                  {row.TO_DATE || '-'}
+                                </span>
+                              ) : (
+                                <input
+                                  type={'date'}
+                                  min={row.FROM_DATE || undefined}
+                                  value={row.TO_DATE || ''}
+                                  onChange={(e) =>
+                                    onSalesRateChange(index, 'TO_DATE', e.target.value)
+                                  }
+                                  className={inputClass(rowDateError, false, 'text-center')}
+                                />
+                              )}
+                            </td>
+
+                            {/* Rate (right aligned) */}
+                            <td className={'px-2.5 py-1.5 text-right'}>
+                              {readOnly ? (
+                                <span className={'block text-right font-mono text-gray-800'}>
+                                  {row.RATE !== '' && row.RATE != null
+                                    ? Number(row.RATE).toFixed(2)
+                                    : '-'}
+                                </span>
+                              ) : (
+                                <input
+                                  type={'number'}
+                                  step={'0.01'}
+                                  min={'0'}
+                                  value={row.RATE ?? ''}
+                                  onChange={(e) =>
+                                    onSalesRateChange(index, 'RATE', e.target.value)
+                                  }
+                                  placeholder={'0.00'}
+                                  className={inputClass(false, false, 'text-right')}
+                                />
+                              )}
+                            </td>
+
+                            {/* Is Active? */}
+                            <td className={'px-2.5 py-1.5'}>
+                              <div className={'flex items-center justify-center'}>
+                                <label
+                                  className={`erp-switch-field justify-center !h-auto !w-auto !text-xs gap-2 ${
+                                    readOnly ? 'cursor-not-allowed opacity-90' : 'cursor-pointer'
+                                  }`}
+                                >
+                                  <input
+                                    id={`sales-rate-status-${index}`}
+                                    name={`SALES_RATE_STATUS_${index}`}
+                                    className={'erp-switch-control'}
+                                    type={'checkbox'}
+                                    role={'switch'}
+                                    checked={String(row.STATUS ?? '1') === '1'}
+                                    disabled={readOnly}
+                                    aria-label={`Rate row ${index + 1} status`}
+                                    onChange={(e) => {
+                                      if (readOnly) return
+                                      onSalesRateChange(
+                                        index,
+                                        'STATUS',
+                                        e.target.checked ? '1' : '0',
+                                      )
+                                    }}
+                                  />
+                                  <span className={'text-xs font-medium text-gray-700 select-none'}>
+                                    {String(row.STATUS ?? '1') === '1' ? 'Active' : 'Inactive'}
+                                  </span>
+                                </label>
+                              </div>
+                            </td>
+
+                            {/* Action */}
+                            {!readOnly && (
+                              <td className={'px-2 py-1.5 text-center'}>
+                                <button
+                                  type={'button'}
+                                  onClick={() => onRemoveSalesRate(index)}
+                                  className={
+                                    'px-2 py-0.5 text-[11px] font-medium text-rose-700 hover:text-rose-900 bg-rose-50 hover:bg-rose-100 rounded border border-rose-200 transition-colors cursor-pointer'
+                                  }
+                                >
+                                  Remove
+                                </button>
+                              </td>
+                            )}
+                          </tr>
+                        )
+                      })
+                    )}
+                  </tbody>
+                </table>
               </div>
             </div>
           )}
 
-          {/* Tab 3c: Item Attribute (Visible when Is Sales Item = Yes & Sales Rate = Attribute wise) */}
+          {/* Tab 3c: Item Attributes (Visible when Is Sales Item = Yes & Sales Rate = Attribute wise) */}
           {showItemAttributeTab && effectiveActiveTab === 'item_attribute' && (
             <div className={'space-y-4'}>
-              <div className={'flex items-center gap-2 pb-2 border-b border-gray-100'}>
-                <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
-                <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
-                  Item Attribute
-                </h3>
+              <div className={'flex items-center justify-between pb-2 border-b border-gray-100'}>
+                <div className={'flex items-center gap-2'}>
+                  <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+                  <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
+                    Item Attributes
+                  </h3>
+                  {!readOnly && (
+                    <span className={'text-xs text-gray-500 italic hidden sm:inline ml-2'}>
+                      Drag <span className={'font-bold text-teal-700 select-none'}>≡</span> to reorder rows
+                    </span>
+                  )}
+                </div>
+                {!readOnly && (
+                  <button
+                    type={'button'}
+                    onClick={onAddAttributeRate}
+                    className={
+                      'inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded bg-[#038b8d] hover:bg-[#027577] text-white shadow-xs focus:outline-none transition-colors cursor-pointer'
+                    }
+                  >
+                    + Add More
+                  </button>
+                )}
               </div>
-              <div className={'p-6 text-center text-gray-500 bg-gray-50/60 rounded border border-gray-100 text-xs'}>
-                Attribute-wise sales rate configuration will appear here.
+
+              <div className={'overflow-x-auto border border-gray-200 rounded-md'}>
+                <table className={'min-w-full text-xs divide-y divide-gray-200'}>
+                  <thead className={'bg-[#038b8d] text-white font-semibold text-xs'}>
+                    <tr>
+                      {!readOnly && (
+                        <th className={'w-10 px-2 py-2 text-center select-none'} title={'Drag to reorder'}>
+                          ≡
+                        </th>
+                      )}
+                      <th className={'w-10 px-2 py-2 text-center'}>#</th>
+                      <th className={'min-w-[200px] px-2.5 py-2 text-center'}>
+                        Attribute Name
+                      </th>
+                      <th className={'min-w-[110px] px-2.5 py-2 text-center'}>Price</th>
+                      <th className={'min-w-[120px] px-2.5 py-2 text-center'}>Opening Stock</th>
+                      <th className={'min-w-[140px] px-2.5 py-2 text-center'}>Opening Date</th>
+                      <th className={'min-w-[110px] px-2.5 py-2 text-center'}>Is Active?</th>
+                      {!readOnly && <th className={'w-20 px-2 py-2 text-center'}>Action</th>}
+                    </tr>
+                  </thead>
+                  <tbody className={'divide-y divide-gray-100 bg-white'}>
+                    {itemAttributeRates.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan={readOnly ? 6 : 8}
+                          className={'px-3 py-6 text-center text-gray-400 bg-gray-50/50'}
+                        >
+                          No item attributes added yet.
+                          {!readOnly && ' Click "+ Add More" to add attributes.'}
+                        </td>
+                      </tr>
+                    ) : (
+                      itemAttributeRates.map((row, index) => {
+                        const rowError = errors[`ATTR_RATE_${index}`]
+                        const attrIdStr = row.ATTRIBUTE_ID ? String(row.ATTRIBUTE_ID) : ''
+                        const selectedAttrOpt = attributeOptions.find(
+                          (opt) => String(opt.value) === attrIdStr,
+                        )
+                        const selectedAttrLabel =
+                          selectedAttrOpt?.label ||
+                          row.ATTRIBUTE_NAME ||
+                          '-'
+                        const isDragTarget = dragOverAttrIndex === index
+                        const isDragging = draggedAttrIndex === index
+
+                        return (
+                          <tr
+                            key={row._key || row.ID || index}
+                            onDragOver={(e) => {
+                              if (readOnly) return
+                              e.preventDefault()
+                              e.dataTransfer.dropEffect = 'move'
+                              if (dragOverAttrIndex !== index) setDragOverAttrIndex(index)
+                            }}
+                            onDragLeave={() => {
+                              if (readOnly) return
+                              if (dragOverAttrIndex === index) setDragOverAttrIndex(null)
+                            }}
+                            onDrop={(e) => {
+                              if (readOnly) return
+                              e.preventDefault()
+                              handleAttrDrop(index)
+                            }}
+                            className={[
+                              'transition-colors',
+                              isDragTarget
+                                ? 'bg-teal-50 border-t-2 border-teal-500'
+                                : index % 2 === 1
+                                  ? 'bg-gray-50/40'
+                                  : 'bg-white',
+                              isDragging ? 'opacity-40' : '',
+                            ].join(' ')}
+                          >
+                            {/* Drag Handle (≡) */}
+                            {!readOnly && (
+                              <td className={'px-2 py-1.5 text-center align-middle'}>
+                                <button
+                                  type={'button'}
+                                  draggable
+                                  onDragStart={(e) => {
+                                    e.dataTransfer.effectAllowed = 'move'
+                                    setDraggedAttrIndex(index)
+                                  }}
+                                  onDragEnd={() => {
+                                    setDraggedAttrIndex(null)
+                                    setDragOverAttrIndex(null)
+                                  }}
+                                  className={
+                                    'cursor-grab active:cursor-grabbing p-1 text-gray-400 hover:text-teal-700 hover:bg-gray-100 rounded text-base font-bold leading-none select-none transition-colors'
+                                  }
+                                  title={'Drag to reorder row'}
+                                  aria-label={`Drag attribute row ${index + 1}`}
+                                >
+                                  ≡
+                                </button>
+                              </td>
+                            )}
+
+                            {/* # */}
+                            <td className={'px-2 py-1.5 text-center text-gray-500 font-mono text-[11px]'}>
+                              {index + 1}
+                            </td>
+
+                            {/* Attribute Name (write-enabled searchable dropdown) */}
+                            <td className={'px-2.5 py-1.5'}>
+                              {readOnly ? (
+                                <span className={'font-semibold text-gray-800'}>
+                                  {selectedAttrLabel}
+                                </span>
+                              ) : (
+                                <div>
+                                  <SearchableSelect
+                                    id={`attr-rate-select-${index}`}
+                                    name={`ATTRIBUTE_ID_${index}`}
+                                    value={attrIdStr}
+                                    placeholder={'--Select/Write Attribute--'}
+                                    error={Boolean(rowError)}
+                                    inputClassName={'h-8'}
+                                    options={attributeOptions}
+                                    fallbackDisplay={row.ATTRIBUTE_NAME || selectedAttrOpt?.label || ''}
+                                    onChange={(nextVal) => {
+                                      const opt = attributeOptions.find(
+                                        (o) => String(o.value) === String(nextVal),
+                                      )
+                                      onAttributeRateChange(index, 'ATTRIBUTE_ID', nextVal || '')
+                                      onAttributeRateChange(index, 'ATTRIBUTE_NAME', opt ? opt.label : '')
+                                    }}
+                                  />
+                                  <FieldError id={`attr-rate-err-${index}`} message={rowError} />
+                                </div>
+                              )}
+                            </td>
+
+                            {/* Price (right aligned) */}
+                            <td className={'px-2.5 py-1.5 text-right'}>
+                              {readOnly ? (
+                                <span className={'block text-right font-mono text-gray-800'}>
+                                  {row.PRICE !== '' && row.PRICE != null
+                                    ? Number(row.PRICE).toFixed(2)
+                                    : '-'}
+                                </span>
+                              ) : (
+                                <input
+                                  type={'number'}
+                                  step={'0.01'}
+                                  min={'0'}
+                                  value={row.PRICE ?? ''}
+                                  onChange={(e) =>
+                                    onAttributeRateChange(index, 'PRICE', e.target.value)
+                                  }
+                                  placeholder={'0.00'}
+                                  className={inputClass(false, false, 'text-right')}
+                                />
+                              )}
+                            </td>
+
+                            {/* Opening Stock (right aligned) */}
+                            <td className={'px-2.5 py-1.5 text-right'}>
+                              {readOnly ? (
+                                <span className={'block text-right font-mono text-gray-800'}>
+                                  {row.OPENING_STOCK !== '' && row.OPENING_STOCK != null
+                                    ? Number(row.OPENING_STOCK).toFixed(2)
+                                    : '-'}
+                                </span>
+                              ) : (
+                                <input
+                                  type={'number'}
+                                  step={'0.01'}
+                                  min={'0'}
+                                  value={row.OPENING_STOCK ?? ''}
+                                  onChange={(e) =>
+                                    onAttributeRateChange(index, 'OPENING_STOCK', e.target.value)
+                                  }
+                                  placeholder={'0.00'}
+                                  className={inputClass(false, false, 'text-right')}
+                                />
+                              )}
+                            </td>
+
+                            {/* Opening Date (center aligned) */}
+                            <td className={'px-2.5 py-1.5 text-center'}>
+                              {readOnly ? (
+                                <span className={'block text-center font-mono text-gray-800'}>
+                                  {row.OPENING_DATE || '-'}
+                                </span>
+                              ) : (
+                                <input
+                                  type={'date'}
+                                  value={row.OPENING_DATE || ''}
+                                  onChange={(e) =>
+                                    onAttributeRateChange(index, 'OPENING_DATE', e.target.value)
+                                  }
+                                  className={inputClass(false, false, 'text-center')}
+                                />
+                              )}
+                            </td>
+
+                            {/* Is Active? */}
+                            <td className={'px-2.5 py-1.5'}>
+                              <div className={'flex items-center'}>
+                                <label
+                                  className={`erp-switch-field justify-center !h-auto !w-auto !text-xs gap-2 ${readOnly ? 'cursor-not-allowed opacity-90' : 'cursor-pointer'
+                                    }`}
+                                >
+                                  <input
+                                    id={`attr-rate-status-${index}`}
+                                    name={`ATTR_RATE_STATUS_${index}`}
+                                    className={'erp-switch-control'}
+                                    type={'checkbox'}
+                                    role={'switch'}
+                                    checked={String(row.STATUS ?? '1') === '1'}
+                                    disabled={readOnly}
+                                    aria-label={`Attribute row ${index + 1} status`}
+                                    onChange={(e) => {
+                                      if (readOnly) return
+                                      onAttributeRateChange(
+                                        index,
+                                        'STATUS',
+                                        e.target.checked ? '1' : '0',
+                                      )
+                                    }}
+                                  />
+                                  <span className={'text-xs font-medium text-gray-700 select-none'}>
+                                    {String(row.STATUS ?? '1') === '1' ? 'Active' : 'Inactive'}
+                                  </span>
+                                </label>
+                              </div>
+                            </td>
+
+                            {/* Action */}
+                            {!readOnly && (
+                              <td className={'px-2 py-1.5 text-center'}>
+                                <button
+                                  type={'button'}
+                                  onClick={() => onRemoveAttributeRate(index)}
+                                  className={
+                                    'px-2 py-0.5 text-[11px] font-medium text-rose-700 hover:text-rose-900 bg-rose-50 hover:bg-rose-100 rounded border border-rose-200 transition-colors cursor-pointer'
+                                  }
+                                >
+                                  Remove
+                                </button>
+                              </td>
+                            )}
+                          </tr>
+                        )
+                      })
+                    )}
+                  </tbody>
+                </table>
               </div>
             </div>
           )}

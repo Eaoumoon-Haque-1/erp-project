@@ -7,12 +7,12 @@ import { getApiErrorMessage } from '../../../../api/errors'
 import useAuth from '../../../../auth/useAuth'
 import FormPage from '../../../../components/shared/FormPage'
 import { showError, showSuccess } from '../../../../components/shared/actionAlerts'
-import { assetUnitsOfMeasureApi } from '../../../asset/asset-unit-of-measure/api/assetUnitOfMeasureApi'
+import { itemUomsApi } from '../../../item/item-uom/api/itemUomApi'
 import { businessUnitsApi } from '../../../super-admin/business-unit/api/businessUnitApi'
-import { itemAttributeApi } from '../../item-attribute/api/itemAttributeApi'
-import { itemBrandApi } from '../../item-brand/api/itemBrandApi'
-import { itemCategoryApi } from '../../item-category/api/itemCategoryApi'
-import { itemStoreApi } from '../../item-store/api/itemStoreApi'
+import { itemAttributeApi } from '../../../item/item-attribute/api/itemAttributeApi'
+import { itemBrandApi } from '../../../item/item-brand/api/itemBrandApi'
+import { itemCategoryApi } from '../../../item/item-category/api/itemCategoryApi'
+import { itemStoreApi } from '../../../item/item-store/api/itemStoreApi'
 import { itemApi } from '../api/itemApi'
 import ItemForm from '../components/ItemForm'
 import { mapItemToApi } from '../data/itemApiMapper'
@@ -79,7 +79,7 @@ function ItemCreate() {
       Promise.all([
         itemCategoryApi.list({ buId: sessionBuId, status: 1 }).catch(() => []),
         itemBrandApi.list({ buId: sessionBuId, status: 1 }).catch(() => []),
-        assetUnitsOfMeasureApi.list(sessionBuId).catch(() => []),
+        itemUomsApi.list(sessionBuId).catch(() => []),
         itemStoreApi.list({ buId: sessionBuId, status: 1 }).catch(() => []),
         itemAttributeApi.list({ buId: sessionBuId, status: 1 }).catch(() => []),
       ]).then(([cats, brands, uoms, stores, attrs]) => {

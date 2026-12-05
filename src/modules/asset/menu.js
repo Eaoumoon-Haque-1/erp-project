@@ -43,11 +43,6 @@ export const assetMenu = [
             key: 'location-master',
             path: '/asset/location-master',
           },
-          {
-            label: 'Unit of Measure (UOM)',
-            key: 'asset-unit-of-measure',
-            path: '/asset/asset-unit-of-measure',
-          },
         ],
       },
       {

@@ -77,10 +77,6 @@ import GatePassCreate from './gate-pass/pages/GatePassCreate'
 import GatePassEdit from './gate-pass/pages/GatePassEdit'
 import GatePassList from './gate-pass/pages/GatePassList'
 import GatePassView from './gate-pass/pages/GatePassView'
-import AssetUnitOfMeasureCreate from './asset-unit-of-measure/pages/AssetUnitOfMeasureCreate'
-import AssetUnitOfMeasureEdit from './asset-unit-of-measure/pages/AssetUnitOfMeasureEdit'
-import AssetUnitOfMeasureList from './asset-unit-of-measure/pages/AssetUnitOfMeasureList'
-import AssetUnitOfMeasureView from './asset-unit-of-measure/pages/AssetUnitOfMeasureView'
 
 export const assetRoutes = [
   { path: 'asset/asset-assign-to-employee', element: <AssetAssignEmployeeList /> },
@@ -166,8 +162,4 @@ export const assetRoutes = [
   { path: 'asset/gate-pass/create', element: <GatePassCreate /> },
   { path: 'asset/gate-pass/:gatePassId/view', element: <GatePassView /> },
   { path: 'asset/gate-pass/:gatePassId/edit', element: <GatePassEdit /> },
-  { path: 'asset/asset-unit-of-measure', element: <AssetUnitOfMeasureList /> },
-  { path: 'asset/asset-unit-of-measure/create', element: <AssetUnitOfMeasureCreate /> },
-  { path: 'asset/asset-unit-of-measure/:assetUnitOfMeasureId/view', element: <AssetUnitOfMeasureView /> },
-  { path: 'asset/asset-unit-of-measure/:assetUnitOfMeasureId/edit', element: <AssetUnitOfMeasureEdit /> },
 ]

@@ -4,6 +4,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { applyApiFormErrors, getApiErrorMessage } from '../../../../api/errors'
 import useAuth from '../../../../auth/useAuth'
 import FormPage from '../../../../components/shared/FormPage'
+import { confirmAction, showError, showSuccess } from '../../../../components/shared/actionAlerts'
 import { employeesApi } from '../../../hris/employee-information/api/employeeApi'
 import { usersApi } from '../../../super-admin/user/api/userApi'
 import { assetMovementApi } from '../api/assetMovementApi'
@@ -149,8 +150,12 @@ function AssetMovementEdit() {
     setErrors((current) => ({ ...current, [name]: undefined }))
   }
 
+  const isApproved =
+    String(values.ASSET_MOVEMENT_APV_STATUS || '').trim().toLowerCase() === 'approved'
+
   const handleSubmit = async (event) => {
     event.preventDefault()
+    if (isApproved) return
     const result = validateAssetMovement(values)
     setValues({ ...values, ...result.values })
     setErrors(result.errors)
@@ -179,6 +184,31 @@ function AssetMovementEdit() {
     }
   }
 
+  const handleApprove = async () => {
+    if (isApproved) return
+    const confirmed = await confirmAction({
+      title: 'Approve Asset Movement?',
+      text: 'Do you want to approve this Asset Movement?',
+    })
+    if (!confirmed) return
+
+    setSubmitting(true)
+    setMessage('')
+    try {
+      const updated = await assetMovementApi.approve(id)
+      const mapped = mapAssetMovementFromApi(updated, references)
+      setValues((current) => ({ ...current, ...mapped }))
+      setOriginalValues((current) => ({ ...current, ...mapped }))
+      await showSuccess('Asset Movement approved successfully.')
+    } catch (error) {
+      const errMsg = getApiErrorMessage(error, 'Unable to approve Asset Movement.')
+      setMessage(errMsg)
+      await showError(errMsg)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   const handleReset = () => {
     setValues(originalValues)
     setErrors({})
@@ -187,14 +217,14 @@ function AssetMovementEdit() {
 
   return (
     <FormPage
-      title={'Asset Movement Edit'}
+      title={isApproved ? 'Asset Movement (Approved)' : 'Asset Movement Edit'}
       listTo={listPath}
       backTo={listPath}
       backLabel={'Back to List'}
       createTo={`${listPath}/create`}
       createLabel={'Create New'}
       tableName={ASSET_MOVEMENT_TABLE}
-      submitLabel={'Update'}
+      submitLabel={isApproved ? '' : 'Update'}
       hideActions
       onSubmit={handleSubmit}
       onReset={handleReset}
@@ -206,8 +236,10 @@ function AssetMovementEdit() {
         errors={errors}
         references={references}
         auditLog={auditLog}
-        submitLabel={'Update'}
+        readOnly={isApproved}
+        submitLabel={isApproved ? '' : 'Update'}
         submitting={submitting}
+        onApprove={isApproved ? undefined : handleApprove}
         onChange={handleChange}
       />
     </FormPage>

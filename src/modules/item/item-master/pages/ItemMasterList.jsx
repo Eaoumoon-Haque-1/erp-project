@@ -9,7 +9,7 @@ import useAuth from '../../../../auth/useAuth'
 import ListPage from '../../../../components/shared/ListPage'
 import ListRowActions from '../../../../components/shared/ListRowActions'
 import { showError } from '../../../../components/shared/actionAlerts'
-import { assetUnitsOfMeasureApi } from '../../../asset/asset-unit-of-measure/api/assetUnitOfMeasureApi'
+import { itemUomsApi } from '../../item-uom/api/itemUomApi'
 import { itemMasterApi } from '../api/itemMasterApi'
 import { mapItemMasterFromApi, mapItemMasterToApi } from '../data/itemMasterApiMapper'
 
@@ -106,7 +106,7 @@ function ItemMasterList() {
 
     Promise.all([
       itemMasterApi.list(params),
-      assetUnitsOfMeasureApi.list(sessionBuId).catch(() => []),
+      itemUomsApi.list(sessionBuId).catch(() => []),
     ])
       .then(([data, uoms]) => {
         if (!active) return

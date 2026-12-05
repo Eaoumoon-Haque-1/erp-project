@@ -96,6 +96,7 @@ export function mapAssetMovementFromApi(
     M_ALLOCATION_DATE: apiData.mAllocationDate ?? apiData.mallocationDate ?? '',
 
     REMARKS: apiData.remarks || '',
+    ASSET_MOVEMENT_APV_STATUS: apiData.assetMovementApvStatus || 'Draft',
     STATUS: apiData.status != null ? String(apiData.status) : '1',
 
     CREATED_USER_ID: createdUserId,
@@ -137,6 +138,7 @@ export function mapAssetMovementToApi(formValues, context = {}) {
     mAllocationDate: formValues.M_ALLOCATION_DATE || null,
 
     remarks: (formValues.REMARKS || '').trim() || null,
+    assetMovementApvStatus: (formValues.ASSET_MOVEMENT_APV_STATUS || '').trim() || 'Draft',
     status: formValues.STATUS != null ? Number(formValues.STATUS) : 1,
   }
 }

@@ -7,7 +7,7 @@ import { getApiErrorMessage } from '../../../../api/errors'
 import useAuth from '../../../../auth/useAuth'
 import FormPage from '../../../../components/shared/FormPage'
 import { showError, showSuccess } from '../../../../components/shared/actionAlerts'
-import { assetUnitsOfMeasureApi } from '../../../asset/asset-unit-of-measure/api/assetUnitOfMeasureApi'
+import { itemUomsApi } from '../../item-uom/api/itemUomApi'
 import { employeesApi } from '../../../hris/employee-information/api/employeeApi'
 import { usersApi } from '../../../super-admin/user/api/userApi'
 import { itemMasterApi } from '../api/itemMasterApi'
@@ -16,6 +16,7 @@ import { mapItemMasterFromApi, mapItemMasterToApi } from '../data/itemMasterApiM
 import {
   loadAssetOwnerOptions,
   loadDepreciationMethodOptions,
+  loadItemAttributeOptions,
   loadItemCategoryOptions,
   loadItemSpecificationOptions,
   loadItemStoreOptions,
@@ -25,6 +26,8 @@ import {
   initialItemMasterValues,
   validateItemMaster,
   createDefaultSpecificationRow,
+  createDefaultAttributeRateRow,
+  createDefaultSalesRateRow,
 } from '../validation/itemMasterValidation'
 
 const listPath = '/item/item-master'
@@ -50,6 +53,7 @@ function ItemMasterEdit() {
   const [categoryOptions, setCategoryOptions] = useState([])
   const [storeOptions, setStoreOptions] = useState([])
   const [warehouseOptions, setWarehouseOptions] = useState([])
+  const [attributeOptions, setAttributeOptions] = useState([])
   const mapsRef = useRef({ userMap: new Map(), empMap: new Map() })
 
   useEffect(() => {
@@ -68,7 +72,7 @@ function ItemMasterEdit() {
       itemMasterApi.get(id),
       usersApi.list().catch(() => []),
       employeesApi.list().catch(() => []),
-      assetUnitsOfMeasureApi.list(sessionBuId).catch(() => []),
+      itemUomsApi.list(sessionBuId).catch(() => []),
       loadItemSpecificationOptions(sessionBuId).catch(() => []),
       itemMasterApi.list(itemFilterParams).catch(() => []),
       loadDepreciationMethodOptions(sessionBuId).catch(() => []),
@@ -76,8 +80,9 @@ function ItemMasterEdit() {
       loadItemCategoryOptions(sessionBuId).catch(() => []),
       loadItemStoreOptions(sessionBuId, sessionGroupId).catch(() => []),
       loadItemWarehouseOptions(sessionBuId, sessionGroupId).catch(() => []),
+      loadItemAttributeOptions(sessionBuId, sessionGroupId).catch(() => []),
     ])
-      .then(([record, users, employees, uoms, specs, items, deprMethods, assetOwners, categories, stores, warehouses]) => {
+      .then(([record, users, employees, uoms, specs, items, deprMethods, assetOwners, categories, stores, warehouses, attributes]) => {
         if (!active) return
         const userList = Array.isArray(users) ? users : users?.content || users?.data || []
         const userMap = new Map(
@@ -117,6 +122,7 @@ function ItemMasterEdit() {
         setCategoryOptions(Array.isArray(categories) ? categories : [])
         setStoreOptions(Array.isArray(stores) ? stores : [])
         setWarehouseOptions(Array.isArray(warehouses) ? warehouses : [])
+        setAttributeOptions(Array.isArray(attributes) ? attributes : [])
 
         const targetBgId = sessionGroupId || record?.bgId || effectiveBgId
         const targetBuId = sessionBuId || record?.buId || effectiveBuId
@@ -142,11 +148,21 @@ function ItemMasterEdit() {
           Array.isArray(mapped.ITEM_SPECIFICATIONS) && mapped.ITEM_SPECIFICATIONS.length > 0
             ? mapped.ITEM_SPECIFICATIONS
             : [createDefaultSpecificationRow(0)]
+        const mappedAttrRates =
+          Array.isArray(mapped.ITEM_ATTRIBUTE_RATES) && mapped.ITEM_ATTRIBUTE_RATES.length > 0
+            ? mapped.ITEM_ATTRIBUTE_RATES
+            : [createDefaultAttributeRateRow(0)]
+        const mappedSalesRates =
+          Array.isArray(mapped.ITEM_SALES_RATES) && mapped.ITEM_SALES_RATES.length > 0
+            ? mapped.ITEM_SALES_RATES
+            : [createDefaultSalesRateRow(0)]
         setValues({
           ...mapped,
           BG_ID: mapped.BG_ID || sessionGroupId || '1',
           BU_ID: mapped.BU_ID || sessionBuId || '1',
           ITEM_SPECIFICATIONS: mappedSpecs,
+          ITEM_ATTRIBUTE_RATES: mappedAttrRates,
+          ITEM_SALES_RATES: mappedSalesRates,
         })
         setAuditLog(mapped.AUDIT_LOG)
         setLoading(false)
@@ -379,6 +395,116 @@ function ItemMasterEdit() {
     })
   }
 
+  const handleAttributeRateChange = (index, field, value) => {
+    setValues((prev) => {
+      const list =
+        Array.isArray(prev.ITEM_ATTRIBUTE_RATES) && prev.ITEM_ATTRIBUTE_RATES.length > 0
+          ? [...prev.ITEM_ATTRIBUTE_RATES]
+          : [createDefaultAttributeRateRow(0)]
+      if (!list[index]) {
+        list[index] = createDefaultAttributeRateRow(index)
+      }
+      list[index] = { ...list[index], [field]: value }
+      return { ...prev, ITEM_ATTRIBUTE_RATES: list }
+    })
+    if (errors[`ATTR_RATE_${index}`]) {
+      setErrors((prev) => {
+        const copy = { ...prev }
+        delete copy[`ATTR_RATE_${index}`]
+        return copy
+      })
+    }
+  }
+
+  const handleAddAttributeRate = () => {
+    setValues((prev) => ({
+      ...prev,
+      ITEM_ATTRIBUTE_RATES: [
+        ...(prev.ITEM_ATTRIBUTE_RATES || []),
+        createDefaultAttributeRateRow((prev.ITEM_ATTRIBUTE_RATES || []).length),
+      ],
+    }))
+  }
+
+  const handleRemoveAttributeRate = (index) => {
+    setValues((prev) => {
+      const list = (prev.ITEM_ATTRIBUTE_RATES || []).filter((_, i) => i !== index)
+      return {
+        ...prev,
+        ITEM_ATTRIBUTE_RATES: list.length > 0 ? list : [createDefaultAttributeRateRow(0)],
+      }
+    })
+  }
+
+  const handleReorderAttributeRates = (fromIndex, toIndex) => {
+    setValues((prev) => {
+      const list = [...(prev.ITEM_ATTRIBUTE_RATES || [])]
+      const [moved] = list.splice(fromIndex, 1)
+      list.splice(toIndex, 0, moved)
+      return { ...prev, ITEM_ATTRIBUTE_RATES: list }
+    })
+  }
+
+  const handleSalesRateChange = (index, field, value) => {
+    setValues((prev) => {
+      const list =
+        Array.isArray(prev.ITEM_SALES_RATES) && prev.ITEM_SALES_RATES.length > 0
+          ? [...prev.ITEM_SALES_RATES]
+          : [createDefaultSalesRateRow(0)]
+      if (!list[index]) {
+        list[index] = createDefaultSalesRateRow(index)
+      }
+      const updatedRow = { ...list[index], [field]: value }
+      list[index] = updatedRow
+
+      const errKey = `SALES_RATE_DATE_${index}`
+      if (field === 'FROM_DATE' || field === 'TO_DATE') {
+        const fromDate = String(updatedRow.FROM_DATE || '').trim()
+        const toDate = String(updatedRow.TO_DATE || '').trim()
+        setErrors((currErrs) => {
+          const nextErrs = { ...currErrs }
+          if (fromDate && toDate && fromDate > toDate) {
+            nextErrs[errKey] = 'From Date cannot be greater than To Date'
+          } else {
+            delete nextErrs[errKey]
+          }
+          return nextErrs
+        })
+      }
+
+      return { ...prev, ITEM_SALES_RATES: list }
+    })
+  }
+
+  const handleAddSalesRate = () => {
+    setValues((prev) => ({
+      ...prev,
+      ITEM_SALES_RATES: [
+        ...(prev.ITEM_SALES_RATES || []),
+        createDefaultSalesRateRow((prev.ITEM_SALES_RATES || []).length),
+      ],
+    }))
+  }
+
+  const handleRemoveSalesRate = (index) => {
+    setValues((prev) => {
+      const list = (prev.ITEM_SALES_RATES || []).filter((_, i) => i !== index)
+      return {
+        ...prev,
+        ITEM_SALES_RATES: list.length > 0 ? list : [createDefaultSalesRateRow(0)],
+      }
+    })
+  }
+
+  const handleReorderSalesRates = (fromIndex, toIndex) => {
+    setValues((prev) => {
+      const list = [...(prev.ITEM_SALES_RATES || [])]
+      const [moved] = list.splice(fromIndex, 1)
+      list.splice(toIndex, 0, moved)
+      return { ...prev, ITEM_SALES_RATES: list }
+    })
+  }
+
   const handleValidate = () => {
     const validation = validateItemMaster(values)
     if (!validation.isValid) {
@@ -428,11 +554,21 @@ function ItemMasterEdit() {
         Array.isArray(mapped.ITEM_SPECIFICATIONS) && mapped.ITEM_SPECIFICATIONS.length > 0
           ? mapped.ITEM_SPECIFICATIONS
           : [createDefaultSpecificationRow(0)]
+      const attrRates =
+        Array.isArray(mapped.ITEM_ATTRIBUTE_RATES) && mapped.ITEM_ATTRIBUTE_RATES.length > 0
+          ? mapped.ITEM_ATTRIBUTE_RATES
+          : [createDefaultAttributeRateRow(0)]
+      const salesRates =
+        Array.isArray(mapped.ITEM_SALES_RATES) && mapped.ITEM_SALES_RATES.length > 0
+          ? mapped.ITEM_SALES_RATES
+          : [createDefaultSalesRateRow(0)]
       setValues({
         ...mapped,
         BG_ID: mapped.BG_ID || sessionGroupId || '1',
         BU_ID: mapped.BU_ID || sessionBuId || '1',
         ITEM_SPECIFICATIONS: specs,
+        ITEM_ATTRIBUTE_RATES: attrRates,
+        ITEM_SALES_RATES: salesRates,
       })
       setAuditLog(mapped.AUDIT_LOG)
     }
@@ -471,6 +607,7 @@ function ItemMasterEdit() {
         categoryOptions={categoryOptions}
         storeOptions={storeOptions}
         warehouseOptions={warehouseOptions}
+        attributeOptions={attributeOptions}
         auditLog={auditLog}
         submitting={submitting}
         readOnly={false}
@@ -485,6 +622,14 @@ function ItemMasterEdit() {
         onAddSetRow={handleAddSetRow}
         onRemoveSetRow={handleRemoveSetRow}
         onReorderSetRows={handleReorderSetRows}
+        onAttributeRateChange={handleAttributeRateChange}
+        onAddAttributeRate={handleAddAttributeRate}
+        onRemoveAttributeRate={handleRemoveAttributeRate}
+        onReorderAttributeRates={handleReorderAttributeRates}
+        onSalesRateChange={handleSalesRateChange}
+        onAddSalesRate={handleAddSalesRate}
+        onRemoveSalesRate={handleRemoveSalesRate}
+        onReorderSalesRates={handleReorderSalesRates}
         onSubmit={handleSubmit}
         onReset={handleReset}
         onCancel={() => navigate(listPath)}

@@ -23,4 +23,5 @@ export const assetMovementApi = {
         params: { status },
       }),
     ),
+  approve: (id) => unwrapApiResponse(apiClient.patch(`${resourcePath}/${id}/approve`)),
 }

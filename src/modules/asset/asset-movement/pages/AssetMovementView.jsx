@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { getApiErrorMessage } from '../../../../api/errors'
 import PageHeader from '../../../../components/shared/PageHeader'
+import { confirmAction, showError, showSuccess } from '../../../../components/shared/actionAlerts'
 import { employeesApi } from '../../../hris/employee-information/api/employeeApi'
 import { usersApi } from '../../../super-admin/user/api/userApi'
 import { assetMovementApi } from '../api/assetMovementApi'
@@ -108,6 +109,36 @@ function AssetMovementView() {
   if (!record) return null
 
   const newBlockLabels = getMovementBlockLabels(record.MOVEMENT_TYPE)
+  const isApproved =
+    String(record.ASSET_MOVEMENT_APV_STATUS || '').trim().toLowerCase() === 'approved'
+
+  const handleApprove = async () => {
+    const confirmed = await confirmAction({
+      title: 'Approve Asset Movement?',
+      text: 'Do you want to approve this Asset Movement?',
+    })
+    if (!confirmed) return
+    try {
+      const updated = await assetMovementApi.approve(id)
+      setRecord((current) => ({
+        ...current,
+        ASSET_MOVEMENT_APV_STATUS: updated.assetMovementApvStatus || 'Approved',
+      }))
+      await showSuccess('Asset Movement approved successfully.')
+    } catch (error) {
+      await showError(getApiErrorMessage(error, 'Unable to approve Asset Movement.'))
+    }
+  }
+
+  const headerActions = [
+    { label: 'Create New', to: `${listPath}/create`, variant: 'secondary' },
+    ...(!isApproved
+      ? [
+          { label: 'Edit', to: `${listPath}/${id}/edit`, variant: 'primary' },
+          { label: 'Approve', onClick: handleApprove, variant: 'primary' },
+        ]
+      : []),
+  ]
 
   return (
     <div className={'erp-list-page'}>
@@ -116,10 +147,7 @@ function AssetMovementView() {
         actionLabel={'Back to List'}
         actionTo={listPath}
         actionVariant={'secondary'}
-        actions={[
-          { label: 'Create New', to: `${listPath}/create`, variant: 'secondary' },
-          { label: 'Edit', to: `${listPath}/${id}/edit`, variant: 'primary' },
-        ]}
+        actions={headerActions}
       />
 
       <section className={'erp-form-card space-y-4'}>
@@ -131,7 +159,7 @@ function AssetMovementView() {
               Asset Movement
             </h3>
           </div>
-          <div className={'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs'}>
+          <div className={'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs'}>
             <div>
               <span className={'block text-gray-400 font-medium'}>Asset Name</span>
               <span className={'font-semibold text-teal-800 text-sm'}>
@@ -142,6 +170,18 @@ function AssetMovementView() {
               <span className={'block text-gray-400 font-medium'}>Movement Type</span>
               <span className={'font-semibold text-gray-800'}>
                 {record.MOVEMENT_TYPE || '-'}
+              </span>
+            </div>
+            <div>
+              <span className={'block text-gray-400 font-medium'}>Approval Status</span>
+              <span
+                className={`inline-flex mt-0.5 rounded px-2 py-0.5 text-xs font-semibold ${
+                  isApproved
+                    ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                    : 'bg-amber-100 text-amber-800 border border-amber-200'
+                }`}
+              >
+                {record.ASSET_MOVEMENT_APV_STATUS || 'Draft'}
               </span>
             </div>
             <div>

@@ -16,6 +16,30 @@ export function createDefaultSpecificationRow(index = 0) {
   }
 }
 
+export function createDefaultAttributeRateRow(index = 0) {
+  return {
+    _key: `attr-rate-default-${Date.now()}-${index}`,
+    ID: '',
+    ATTRIBUTE_ID: '',
+    ATTRIBUTE_NAME: '',
+    PRICE: '',
+    OPENING_STOCK: '',
+    OPENING_DATE: '',
+    STATUS: '1',
+  }
+}
+
+export function createDefaultSalesRateRow(index = 0) {
+  return {
+    _key: `sales-rate-default-${Date.now()}-${index}`,
+    ID: '',
+    FROM_DATE: '',
+    TO_DATE: '',
+    RATE: '',
+    STATUS: '1',
+  }
+}
+
 export const initialItemMasterValues = {
   BG_ID: '',
   BU_ID: '',
@@ -62,6 +86,8 @@ export const initialItemMasterValues = {
 
   ITEM_SPECIFICATIONS: [createDefaultSpecificationRow(0)],
   ITEM_SETS: [],
+  ITEM_ATTRIBUTE_RATES: [createDefaultAttributeRateRow(0)],
+  ITEM_SALES_RATES: [createDefaultSalesRateRow(0)],
 
   STATUS: '1',
 }
@@ -95,6 +121,34 @@ export function validateItemMaster(values) {
         } else {
           seenItemIds.add(itemId)
         }
+      }
+    })
+  }
+
+  // Duplicate attribute validation in Item Attributes (no field is mandatory)
+  const isSales = String(values.IS_SALES_ITEM) === '1' || String(values.IS_SALES_ITEM).toLowerCase() === 'yes'
+  const isAttrWise = String(values.SALES_RATE_TYPE || '').trim().toLowerCase() === 'attribute wise'
+  if (isSales && isAttrWise && Array.isArray(values.ITEM_ATTRIBUTE_RATES)) {
+    const seenAttrIds = new Set()
+    values.ITEM_ATTRIBUTE_RATES.forEach((row, idx) => {
+      const attrId = String(row.ATTRIBUTE_ID || '').trim()
+      if (attrId) {
+        if (seenAttrIds.has(attrId)) {
+          errors[`ATTR_RATE_${idx}`] = 'Duplicate attribute is not allowed'
+        } else {
+          seenAttrIds.add(attrId)
+        }
+      }
+    })
+  }
+
+  // Date range validation in Item Rate (From Date cannot be greater than To Date)
+  if (isSales && !isAttrWise && Array.isArray(values.ITEM_SALES_RATES)) {
+    values.ITEM_SALES_RATES.forEach((row, idx) => {
+      const fromDate = String(row.FROM_DATE || '').trim()
+      const toDate = String(row.TO_DATE || '').trim()
+      if (fromDate && toDate && fromDate > toDate) {
+        errors[`SALES_RATE_DATE_${idx}`] = 'From Date cannot be greater than To Date'
       }
     })
   }

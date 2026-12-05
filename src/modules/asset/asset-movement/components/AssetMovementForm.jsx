@@ -119,6 +119,8 @@ function AssetMovementForm({
   auditLog = null,
   submitLabel = '',
   submitting = false,
+  readOnly = false,
+  onApprove = null,
   onChange,
 }) {
   const {
@@ -129,6 +131,10 @@ function AssetMovementForm({
     conditionOptions = [],
     assetStatusOptions = [],
   } = references
+
+  const isApproved =
+    String(values.ASSET_MOVEMENT_APV_STATUS || '').trim().toLowerCase() === 'approved'
+  const isReadOnly = Boolean(readOnly || isApproved)
 
   const currentRefConfig = getAllocationRefConfig(values.P_ALLOCATION_TYPE, references)
   const newRefConfig = getAllocationRefConfig(values.M_ALLOCATION_TYPE, references)
@@ -159,16 +165,19 @@ function AssetMovementForm({
             <SearchableSelect
               id={'ASSET_BOOK_ID'}
               name={'ASSET_BOOK_ID'}
+              disabled={isReadOnly}
+              readOnly={isReadOnly}
               value={values.ASSET_BOOK_ID || ''}
               placeholder={'--Select Asset (Asset No: Asset Name)--'}
               error={Boolean(errors.ASSET_BOOK_ID)}
               inputClassName={'h-8'}
               options={assetOptions}
-              onChange={(nextValue) =>
+              onChange={(nextValue) => {
+                if (isReadOnly) return
                 onChange({
                   target: { name: 'ASSET_BOOK_ID', type: 'text', value: nextValue || '' },
                 })
-              }
+              }}
             />
             <FieldError id={'ASSET_BOOK_ID-error'} message={errors.ASSET_BOOK_ID} />
           </div>
@@ -184,7 +193,8 @@ function AssetMovementForm({
             <select
               id={'MOVEMENT_TYPE'}
               name={'MOVEMENT_TYPE'}
-              className={inputClass(errors.MOVEMENT_TYPE)}
+              disabled={isReadOnly}
+              className={inputClass(errors.MOVEMENT_TYPE, isReadOnly)}
               value={values.MOVEMENT_TYPE || ''}
               aria-invalid={Boolean(errors.MOVEMENT_TYPE)}
               aria-describedby={errors.MOVEMENT_TYPE ? 'MOVEMENT_TYPE-error' : undefined}
@@ -206,13 +216,14 @@ function AssetMovementForm({
               is active ?<span className={'text-rose-500 ml-0.5'}>*</span>
             </span>
             <div className={'flex items-center h-8'}>
-              <label className={'erp-switch-field cursor-pointer !h-8 !w-auto !text-xs gap-2'}>
+              <label className={`erp-switch-field !h-8 !w-auto !text-xs gap-2 ${isReadOnly ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'}`}>
                 <input
                   id={'MOVEMENT_STATUS'}
                   className={'erp-switch-control'}
                   type={'checkbox'}
                   role={'switch'}
                   name={'STATUS'}
+                  disabled={isReadOnly}
                   checked={String(values.STATUS ?? '1') === '1'}
                   onChange={onChange}
                 />
@@ -402,7 +413,8 @@ function AssetMovementForm({
               <select
                 id={'M_ALLOCATION_TYPE'}
                 name={'M_ALLOCATION_TYPE'}
-                className={inputClass(errors.M_ALLOCATION_TYPE)}
+                disabled={isReadOnly}
+                className={inputClass(errors.M_ALLOCATION_TYPE, isReadOnly)}
                 value={values.M_ALLOCATION_TYPE || 'Employee Based'}
                 aria-invalid={Boolean(errors.M_ALLOCATION_TYPE)}
                 aria-describedby={errors.M_ALLOCATION_TYPE ? 'M_ALLOCATION_TYPE-error' : undefined}
@@ -428,16 +440,19 @@ function AssetMovementForm({
               <SearchableSelect
                 id={'M_ALLOCATION_REF_ID'}
                 name={'M_ALLOCATION_REF_ID'}
+                disabled={isReadOnly}
+                readOnly={isReadOnly}
                 value={values.M_ALLOCATION_REF_ID || ''}
                 placeholder={newRefConfig.placeholder}
                 error={Boolean(errors.M_ALLOCATION_REF_ID)}
                 inputClassName={'h-8'}
                 options={newRefConfig.options}
-                onChange={(nextValue) =>
+                onChange={(nextValue) => {
+                  if (isReadOnly) return
                   onChange({
                     target: { name: 'M_ALLOCATION_REF_ID', type: 'text', value: nextValue || '' },
                   })
-                }
+                }}
               />
               <FieldError id={'M_ALLOCATION_REF_ID-error'} message={errors.M_ALLOCATION_REF_ID} />
             </div>
@@ -453,7 +468,8 @@ function AssetMovementForm({
               <select
                 id={'M_USAGE_STATUS'}
                 name={'M_USAGE_STATUS'}
-                className={inputClass(errors.M_USAGE_STATUS)}
+                disabled={isReadOnly}
+                className={inputClass(errors.M_USAGE_STATUS, isReadOnly)}
                 value={values.M_USAGE_STATUS || 'In Use'}
                 onChange={onChange}
               >
@@ -477,7 +493,8 @@ function AssetMovementForm({
               <select
                 id={'M_ASSET_CONDITION'}
                 name={'M_ASSET_CONDITION'}
-                className={inputClass(errors.M_ASSET_CONDITION)}
+                disabled={isReadOnly}
+                className={inputClass(errors.M_ASSET_CONDITION, isReadOnly)}
                 value={values.M_ASSET_CONDITION || 'New'}
                 onChange={onChange}
               >
@@ -501,7 +518,8 @@ function AssetMovementForm({
               <select
                 id={'M_ASSET_STATUS'}
                 name={'M_ASSET_STATUS'}
-                className={inputClass(errors.M_ASSET_STATUS)}
+                disabled={isReadOnly}
+                className={inputClass(errors.M_ASSET_STATUS, isReadOnly)}
                 value={values.M_ASSET_STATUS || 'In Stock'}
                 onChange={onChange}
               >
@@ -526,7 +544,9 @@ function AssetMovementForm({
                 id={'M_ALLOCATION_DATE'}
                 name={'M_ALLOCATION_DATE'}
                 type={'date'}
-                className={inputClass(errors.M_ALLOCATION_DATE)}
+                readOnly={isReadOnly}
+                disabled={isReadOnly}
+                className={inputClass(errors.M_ALLOCATION_DATE, isReadOnly)}
                 value={values.M_ALLOCATION_DATE || ''}
                 aria-invalid={Boolean(errors.M_ALLOCATION_DATE)}
                 aria-describedby={errors.M_ALLOCATION_DATE ? 'M_ALLOCATION_DATE-error' : undefined}
@@ -553,7 +573,9 @@ function AssetMovementForm({
             id={'REMARKS'}
             name={'REMARKS'}
             rows={2}
-            className={inputClass(errors.REMARKS, false, '!h-auto py-1.5')}
+            readOnly={isReadOnly}
+            disabled={isReadOnly}
+            className={inputClass(errors.REMARKS, isReadOnly, '!h-auto py-1.5')}
             value={values.REMARKS || ''}
             placeholder={'Enter remarks'}
             onChange={onChange}
@@ -561,22 +583,36 @@ function AssetMovementForm({
           <FieldError id={'REMARKS-error'} message={errors.REMARKS} />
         </div>
 
-        {submitLabel && (
+        {!isReadOnly && (submitLabel || onApprove) && (
           <div className={'flex items-center gap-2 pt-1'}>
-            <button
-              type={'reset'}
-              className={'secondary-button'}
-              disabled={submitting}
-            >
-              Reset
-            </button>
-            <button
-              type={'submit'}
-              className={'primary-button'}
-              disabled={submitting}
-            >
-              {submitting ? 'Saving...' : submitLabel}
-            </button>
+            {submitLabel && (
+              <>
+                <button
+                  type={'reset'}
+                  className={'secondary-button'}
+                  disabled={submitting}
+                >
+                  Reset
+                </button>
+                <button
+                  type={'submit'}
+                  className={'primary-button'}
+                  disabled={submitting}
+                >
+                  {submitting ? 'Saving...' : submitLabel}
+                </button>
+              </>
+            )}
+            {onApprove && (
+              <button
+                type={'button'}
+                className={'inline-flex h-8 items-center justify-center rounded px-3 text-xs font-semibold text-white bg-[#038b8d] shadow-sm transition hover:brightness-95 cursor-pointer disabled:opacity-50'}
+                disabled={submitting}
+                onClick={onApprove}
+              >
+                Approve
+              </button>
+            )}
           </div>
         )}
       </div>

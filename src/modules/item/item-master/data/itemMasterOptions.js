@@ -5,9 +5,10 @@
 import { assetLookupValuesApi } from '../../../asset/asset-lookup-value/api/assetLookupValueApi'
 import { departmentsApi } from '../../../hris/department/api/departmentApi'
 import { departmentGroupsApi } from '../../../hris/department-group/api/departmentGroupApi'
-import { itemCategoryApi } from '../../../inventory/item-category/api/itemCategoryApi'
-import { itemStoreApi } from '../../../inventory/item-store/api/itemStoreApi'
-import { itemWarehouseApi } from '../../../inventory/item-warehouse/api/itemWarehouseApi'
+import { itemCategoryApi } from '../../item-category/api/itemCategoryApi'
+import { itemStoreApi } from '../../item-store/api/itemStoreApi'
+import { itemWarehouseApi } from '../../item-warehouse/api/itemWarehouseApi'
+import { itemAttributeApi } from '../../item-attribute/api/itemAttributeApi'
 import { itemSpecificationApi } from '../../item-specification/api/itemSpecificationApi'
 
 export const depreciationFrequencyOptions = [
@@ -204,4 +205,28 @@ export async function loadItemSpecificationOptions(businessUnitId) {
     })
 
   return Array.from(optionsMap.values())
+}
+
+export async function loadItemAttributeOptions(businessUnitId, businessGroupId) {
+  try {
+    const params = { status: 1 }
+    if (businessUnitId) params.buId = businessUnitId
+    if (businessGroupId) params.bgId = businessGroupId
+    const res = await itemAttributeApi.list(params)
+    const list = Array.isArray(res) ? res : res?.content || res?.data || []
+    return list
+      .filter((a) => {
+        const isActive = String(a.status ?? a.STATUS ?? '1') === '1'
+        const matchBu = !businessUnitId || String(a.buId ?? a.bu_id ?? '') === String(businessUnitId)
+        const matchBg = !businessGroupId || String(a.bgId ?? a.bg_id ?? '') === String(businessGroupId)
+        return isActive && matchBu && matchBg
+      })
+      .map((a) => ({
+        value: String(a.id),
+        label: a.attributeName || a.name || String(a.id),
+        code: a.attributeCode || '',
+      }))
+  } catch {
+    return []
+  }
 }

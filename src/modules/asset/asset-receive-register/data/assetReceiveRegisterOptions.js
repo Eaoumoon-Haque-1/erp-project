@@ -5,7 +5,7 @@ import { assetSpecificationMapsApi } from '../../asset-specification-map/api/ass
 import { listCustodians } from '../../custodian/data/custodianStore'
 import { listLocationMasters } from '../../location-master/data/locationMasterStore'
 import { suppliersApi } from '../../../../api/supplier'
-import { listAssetUnitsOfMeasure } from '../../asset-unit-of-measure/data/assetUnitOfMeasureStore'
+import { itemUomsApi } from '../../../item/item-uom/api/itemUomApi'
 
 export const purchaseThroughOptions = [
   { value: 'DIRECT', label: 'Direct Purchase' },
@@ -27,14 +27,18 @@ export const warrantyOptions = [
 ]
 
 export async function getAssetReceiveReferences(businessUnitId) {
-  const [specificationRecords, supplierRecords] = await Promise.all([
+  const [specificationRecords, supplierRecords, uomRecords] = await Promise.all([
     assetSpecificationMapsApi.list({ businessUnitId }),
     suppliersApi.list(businessUnitId).catch(() => []),
+    itemUomsApi.list(businessUnitId).catch(() => []),
   ])
-  const uomOptions = listAssetUnitsOfMeasure()
-    .filter((record) => record.STATUS === '1')
-    .sort((left, right) => Number(left.SORT_ORDER || 0) - Number(right.SORT_ORDER || 0))
-    .map((record) => ({ value: record.ID, label: record.UNIT_NAME }))
+  const uomOptions = (uomRecords || [])
+    .filter((record) => String(record.status ?? record.STATUS ?? 1) === '1')
+    .sort((left, right) => Number(left.sortOrder ?? left.SORT_ORDER ?? 0) - Number(right.sortOrder ?? right.SORT_ORDER ?? 0))
+    .map((record) => ({
+      value: String(record.id ?? record.ID ?? ''),
+      label: record.unitName ?? record.UNIT_NAME ?? '',
+    }))
 
   return {
     employees: reportingOfficerOptions,

@@ -10,10 +10,10 @@ import useAuth from '../../../../auth/useAuth'
 import ListPage from '../../../../components/shared/ListPage'
 import ListRowActions from '../../../../components/shared/ListRowActions'
 import { showError } from '../../../../components/shared/actionAlerts'
-import { assetUnitsOfMeasureApi } from '../../../asset/asset-unit-of-measure/api/assetUnitOfMeasureApi'
-import { itemBrandApi } from '../../item-brand/api/itemBrandApi'
-import { itemCategoryApi } from '../../item-category/api/itemCategoryApi'
-import { itemStoreApi } from '../../item-store/api/itemStoreApi'
+import { itemUomsApi } from '../../../item/item-uom/api/itemUomApi'
+import { itemBrandApi } from '../../../item/item-brand/api/itemBrandApi'
+import { itemCategoryApi } from '../../../item/item-category/api/itemCategoryApi'
+import { itemStoreApi } from '../../../item/item-store/api/itemStoreApi'
 import { itemApi } from '../api/itemApi'
 import { mapItemFromApi, mapItemToApi } from '../data/itemApiMapper'
 
@@ -104,7 +104,7 @@ function ItemList() {
       itemApi.list({ buId: sessionBuId, bgId: sessionBgId || undefined }),
       itemCategoryApi.list({ buId: sessionBuId, status: 1 }).catch(() => []),
       itemBrandApi.list({ buId: sessionBuId, status: 1 }).catch(() => []),
-      assetUnitsOfMeasureApi.list(sessionBuId).catch(() => []),
+      itemUomsApi.list(sessionBuId).catch(() => []),
       itemStoreApi.list({ buId: sessionBuId, status: 1 }).catch(() => []),
     ])
       .then(([itemData, catData, brandData, uomData, storeData]) => {

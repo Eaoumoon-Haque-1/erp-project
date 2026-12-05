@@ -1,5 +1,5 @@
 /**
- * @file API client for Item Master (INV_ITEM and INV_ITEM_ATTRIBUTE_DTLS).
+ * @file API client for Item Master (INV_ITEM).
  * Maps to backend InvItemController at /api/v1/inv-items.
  */
 import apiClient from '../../../../api/client'

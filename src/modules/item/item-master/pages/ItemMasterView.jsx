@@ -6,7 +6,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { getApiErrorMessage } from '../../../../api/errors'
 import FormPage from '../../../../components/shared/FormPage'
 import { showError } from '../../../../components/shared/actionAlerts'
-import { assetUnitsOfMeasureApi } from '../../../asset/asset-unit-of-measure/api/assetUnitOfMeasureApi'
+import { itemUomsApi } from '../../item-uom/api/itemUomApi'
 import { employeesApi } from '../../../hris/employee-information/api/employeeApi'
 import { usersApi } from '../../../super-admin/user/api/userApi'
 import { itemMasterApi } from '../api/itemMasterApi'
@@ -15,6 +15,7 @@ import { mapItemMasterFromApi } from '../data/itemMasterApiMapper'
 import {
   loadAssetOwnerOptions,
   loadDepreciationMethodOptions,
+  loadItemAttributeOptions,
   loadItemCategoryOptions,
   loadItemSpecificationOptions,
   loadItemStoreOptions,
@@ -39,6 +40,7 @@ function ItemMasterView() {
   const [categoryOptions, setCategoryOptions] = useState([])
   const [storeOptions, setStoreOptions] = useState([])
   const [warehouseOptions, setWarehouseOptions] = useState([])
+  const [attributeOptions, setAttributeOptions] = useState([])
 
   useEffect(() => {
     let active = true
@@ -47,7 +49,7 @@ function ItemMasterView() {
       itemMasterApi.get(id),
       usersApi.list().catch(() => []),
       employeesApi.list().catch(() => []),
-      assetUnitsOfMeasureApi.list().catch(() => []),
+      itemUomsApi.list().catch(() => []),
       loadItemSpecificationOptions().catch(() => []),
       itemMasterApi.list().catch(() => []),
       loadDepreciationMethodOptions().catch(() => []),
@@ -55,8 +57,9 @@ function ItemMasterView() {
       loadItemCategoryOptions().catch(() => []),
       loadItemStoreOptions().catch(() => []),
       loadItemWarehouseOptions().catch(() => []),
+      loadItemAttributeOptions().catch(() => []),
     ])
-      .then(([record, users, employees, uoms, specs, items, deprMethods, assetOwners, categories, stores, warehouses]) => {
+      .then(([record, users, employees, uoms, specs, items, deprMethods, assetOwners, categories, stores, warehouses, attributes]) => {
         if (!active) return
         const userList = Array.isArray(users) ? users : users?.content || users?.data || []
         const userMap = new Map(
@@ -96,6 +99,7 @@ function ItemMasterView() {
         setCategoryOptions(Array.isArray(categories) ? categories : [])
         setStoreOptions(Array.isArray(stores) ? stores : [])
         setWarehouseOptions(Array.isArray(warehouses) ? warehouses : [])
+        setAttributeOptions(Array.isArray(attributes) ? attributes : [])
 
         const itemList = Array.isArray(items) ? items : items?.content || items?.data || []
         const itemOpts = itemList
@@ -155,6 +159,7 @@ function ItemMasterView() {
         categoryOptions={categoryOptions}
         storeOptions={storeOptions}
         warehouseOptions={warehouseOptions}
+        attributeOptions={attributeOptions}
         readOnly={true}
         isEdit={false}
         onEdit={() => navigate(`${listPath}/${id}/edit`)}

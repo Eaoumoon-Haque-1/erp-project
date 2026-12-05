@@ -11,7 +11,7 @@ import { depreciationCategoriesApi } from '../../depreciation-category/api/depre
 import { departmentsApi } from '../../../hris/department/api/departmentApi'
 import { departmentGroupsApi } from '../../../hris/department-group/api/departmentGroupApi'
 import { employeesApi } from '../../../hris/employee-information/api/employeeApi'
-import { itemStoreApi } from '../../../inventory/item-store/api/itemStoreApi'
+import { itemStoreApi } from '../../../item/item-store/api/itemStoreApi'
 import { assetLocationsApi } from '../../../../api/assetLocation'
 import { suppliersApi } from '../../../../api/supplier'
 import { readAuthSession } from '../../../../api/authStorage'

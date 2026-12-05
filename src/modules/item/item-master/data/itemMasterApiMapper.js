@@ -172,6 +172,33 @@ export function mapItemMasterFromApi(
         }))
       : [],
 
+    ITEM_ATTRIBUTE_RATES: Array.isArray(item.itemAttributeRates)
+      ? item.itemAttributeRates.map((a, idx) => ({
+          _key: `attr-rate-${a.id || idx}-${Date.now()}`,
+          ID: a.id != null ? String(a.id) : '',
+          ITEM_ID: a.itemId != null ? String(a.itemId) : '',
+          ATTRIBUTE_ID: a.attributeId != null ? String(a.attributeId) : '',
+          ATTRIBUTE_NAME: a.attributeName || '',
+          ATTRIBUTE_CODE: a.attributeCode || '',
+          PRICE: a.price != null ? String(a.price) : '',
+          OPENING_STOCK: a.openingStock != null ? String(a.openingStock) : '',
+          OPENING_DATE: a.openingDate || '',
+          STATUS: a.status != null ? String(a.status) : '1',
+        }))
+      : [],
+
+    ITEM_SALES_RATES: Array.isArray(item.itemSalesRates)
+      ? item.itemSalesRates.map((r, idx) => ({
+          _key: `sales-rate-${r.id || idx}-${Date.now()}`,
+          ID: r.id != null ? String(r.id) : '',
+          ITEM_ID: r.itemId != null ? String(r.itemId) : '',
+          FROM_DATE: r.fromDate || '',
+          TO_DATE: r.toDate || '',
+          RATE: r.rate != null ? String(r.rate) : '',
+          STATUS: r.status != null ? String(r.status) : '1',
+        }))
+      : [],
+
     STATUS: statusStr,
 
     CREATED_USER_ID: createdUserId !== '' ? String(createdUserId) : '',
@@ -275,6 +302,37 @@ export function mapItemMasterToApi(values, original = null) {
               itemId: toNum(s.ITEM_ID),
               sortOrder: s.SORT_ORDER != null ? Number(s.SORT_ORDER) : idx + 1,
               status: s.STATUS !== undefined && s.STATUS !== null ? Number(s.STATUS) : 1,
+            }))
+        : [],
+
+    itemAttributeRates:
+      isSales === 1 &&
+      String(values.SALES_RATE_TYPE || '').trim().toLowerCase() === 'attribute wise' &&
+      Array.isArray(values.ITEM_ATTRIBUTE_RATES)
+        ? values.ITEM_ATTRIBUTE_RATES
+            .filter((a) => a && a.ATTRIBUTE_ID)
+            .map((a) => ({
+              id: toNum(a.ID),
+              attributeId: toNum(a.ATTRIBUTE_ID),
+              price: toNum(a.PRICE),
+              openingStock: toNum(a.OPENING_STOCK),
+              openingDate: a.OPENING_DATE || null,
+              status: a.STATUS !== undefined && a.STATUS !== null ? Number(a.STATUS) : 1,
+            }))
+        : [],
+
+    itemSalesRates:
+      isSales === 1 &&
+      String(values.SALES_RATE_TYPE || 'Item wise').trim().toLowerCase() !== 'attribute wise' &&
+      Array.isArray(values.ITEM_SALES_RATES)
+        ? values.ITEM_SALES_RATES
+            .filter((r) => r && (r.FROM_DATE || r.TO_DATE || (r.RATE !== '' && r.RATE != null)))
+            .map((r) => ({
+              id: toNum(r.ID),
+              fromDate: r.FROM_DATE || null,
+              toDate: r.TO_DATE || null,
+              rate: toNum(r.RATE),
+              status: r.STATUS !== undefined && r.STATUS !== null ? Number(r.STATUS) : 1,
             }))
         : [],
 
