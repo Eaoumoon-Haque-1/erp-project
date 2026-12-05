@@ -175,6 +175,7 @@ function ItemCategoryEdit() {
     <FormPage
       title={`Edit Item Category: ${values.CATEGORY_NAME || ''}`}
       listTo={listPath}
+      actions={[{ label: 'Bulk Entry', to: `${listPath}/bulk-create`, variant: 'primary' }]}
       submitLabel={'Update'}
       hideActions
       onSubmit={handleSubmit}

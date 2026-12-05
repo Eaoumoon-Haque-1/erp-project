@@ -47,6 +47,13 @@ function getRefLabel(allocType) {
   return 'Employee Name'
 }
 
+function formatAssetNameDisplay(name, assetNo, fallback = '') {
+  const cleanName = String(name || '').trim()
+  const cleanNo = String(assetNo || '').trim()
+  if (cleanName) return cleanNo ? `${cleanName} (${cleanNo})` : cleanName
+  return cleanNo || fallback || '-'
+}
+
 function AssetMovementView() {
   const { id } = useParams()
   const navigate = useNavigate()
@@ -159,11 +166,11 @@ function AssetMovementView() {
               Asset Movement
             </h3>
           </div>
-          <div className={'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs'}>
+          <div className={'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs'}>
             <div>
               <span className={'block text-gray-400 font-medium'}>Asset Name</span>
               <span className={'font-semibold text-teal-800 text-sm'}>
-                {record.ASSET_DISPLAY || '-'}
+                {formatAssetNameDisplay(record.ASSET_ITEM_NAME, record.ASSET_NO, record.ASSET_DISPLAY)}
               </span>
             </div>
             <div>
@@ -182,12 +189,6 @@ function AssetMovementView() {
                 }`}
               >
                 {record.ASSET_MOVEMENT_APV_STATUS || 'Draft'}
-              </span>
-            </div>
-            <div>
-              <span className={'block text-gray-400 font-medium'}>Remarks</span>
-              <span className={'font-semibold text-gray-800'}>
-                {record.REMARKS || '-'}
               </span>
             </div>
           </div>
@@ -264,6 +265,19 @@ function AssetMovementView() {
               </div>
             </div>
           </div>
+        </div>
+
+        {/* Remarks Block */}
+        <div className={'bg-white p-4 rounded border border-gray-200 shadow-xs space-y-2'}>
+          <div className={'flex items-center gap-2 pb-2 border-b border-gray-100'}>
+            <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+            <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
+              Remarks
+            </h3>
+          </div>
+          <p className={'text-xs font-medium text-gray-800 whitespace-pre-wrap break-words'}>
+            {record.REMARKS || '-'}
+          </p>
         </div>
 
         {/* Audit Log Block */}

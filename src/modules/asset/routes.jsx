@@ -3,10 +3,6 @@ import AssetGroupCreate from './asset-group/pages/AssetGroupCreate'
 import AssetGroupEdit from './asset-group/pages/AssetGroupEdit'
 import AssetGroupList from './asset-group/pages/AssetGroupList'
 import AssetGroupView from './asset-group/pages/AssetGroupView'
-import AssetAssignEmployeeCreate from './asset-assign-employee/pages/AssetAssignEmployeeCreate'
-import AssetAssignEmployeeEdit from './asset-assign-employee/pages/AssetAssignEmployeeEdit'
-import AssetAssignEmployeeList from './asset-assign-employee/pages/AssetAssignEmployeeList'
-import AssetAssignEmployeeView from './asset-assign-employee/pages/AssetAssignEmployeeView'
 import AssetAuditCreate from './asset-audit/pages/AssetAuditCreate'
 import AssetAuditEdit from './asset-audit/pages/AssetAuditEdit'
 import AssetAuditList from './asset-audit/pages/AssetAuditList'
@@ -15,25 +11,14 @@ import AssetDisposalCreate from './asset-disposal-retirement/pages/AssetDisposal
 import AssetDisposalEdit from './asset-disposal-retirement/pages/AssetDisposalEdit'
 import AssetDisposalList from './asset-disposal-retirement/pages/AssetDisposalList'
 import AssetDisposalView from './asset-disposal-retirement/pages/AssetDisposalView'
-import AssetReturnEmployeeCreate from './asset-return-employee/pages/AssetReturnEmployeeCreate'
-import AssetReturnEmployeeEdit from './asset-return-employee/pages/AssetReturnEmployeeEdit'
-import AssetReturnEmployeeList from './asset-return-employee/pages/AssetReturnEmployeeList'
-import AssetReturnEmployeeView from './asset-return-employee/pages/AssetReturnEmployeeView'
 import AssetRepairCreate from './asset-repair/pages/AssetRepairCreate'
 import AssetRepairEdit from './asset-repair/pages/AssetRepairEdit'
 import AssetRepairList from './asset-repair/pages/AssetRepairList'
 import AssetRepairView from './asset-repair/pages/AssetRepairView'
-import AssetTransferCreate from './asset-transfer/pages/AssetTransferCreate'
-import AssetTransferEdit from './asset-transfer/pages/AssetTransferEdit'
-import AssetTransferList from './asset-transfer/pages/AssetTransferList'
-import AssetTransferView from './asset-transfer/pages/AssetTransferView'
 import AssetItemInformationCreate from './asset-item-information/pages/AssetItemInformationCreate'
 import AssetItemInformationEdit from './asset-item-information/pages/AssetItemInformationEdit'
 import AssetItemInformationList from './asset-item-information/pages/AssetItemInformationList'
 import AssetItemInformationView from './asset-item-information/pages/AssetItemInformationView'
-import AssetReceiveRegisterCreate from './asset-receive-register/pages/AssetReceiveRegisterCreate'
-import AssetReceiveRegisterEdit from './asset-receive-register/pages/AssetReceiveRegisterEdit'
-import AssetReceiveRegisterList from './asset-receive-register/pages/AssetReceiveRegisterList'
 import AssetBookRegisterCreate from './asset-book-register/pages/AssetBookRegisterCreate'
 import AssetBookRegisterEdit from './asset-book-register/pages/AssetBookRegisterEdit'
 import AssetBookRegisterList from './asset-book-register/pages/AssetBookRegisterList'
@@ -54,9 +39,6 @@ import AssetSpecificationMapCreate from './asset-specification-map/pages/AssetSp
 import AssetSpecificationMapEdit from './asset-specification-map/pages/AssetSpecificationMapEdit'
 import AssetSpecificationMapList from './asset-specification-map/pages/AssetSpecificationMapList'
 import AssetSpecificationMapView from './asset-specification-map/pages/AssetSpecificationMapView'
-import BulkAssetReceiveForSplitCreate from './bulk-asset-receive-for-split/pages/BulkAssetReceiveForSplitCreate'
-import BulkAssetReceiveForSplitEdit from './bulk-asset-receive-for-split/pages/BulkAssetReceiveForSplitEdit'
-import BulkAssetReceiveForSplitList from './bulk-asset-receive-for-split/pages/BulkAssetReceiveForSplitList'
 import CustodianCreate from './custodian/pages/CustodianCreate'
 import CustodianEdit from './custodian/pages/CustodianEdit'
 import CustodianList from './custodian/pages/CustodianList'
@@ -79,18 +61,6 @@ import GatePassList from './gate-pass/pages/GatePassList'
 import GatePassView from './gate-pass/pages/GatePassView'
 
 export const assetRoutes = [
-  { path: 'asset/asset-assign-to-employee', element: <AssetAssignEmployeeList /> },
-  { path: 'asset/asset-assign-to-employee/create', element: <AssetAssignEmployeeCreate /> },
-  { path: 'asset/asset-assign-to-employee/:assetAssignmentId/view', element: <AssetAssignEmployeeView /> },
-  { path: 'asset/asset-assign-to-employee/:assetAssignmentId/edit', element: <AssetAssignEmployeeEdit /> },
-  { path: 'asset/asset-return-from-employee', element: <AssetReturnEmployeeList /> },
-  { path: 'asset/asset-return-from-employee/create', element: <AssetReturnEmployeeCreate /> },
-  { path: 'asset/asset-return-from-employee/:assetReturnId/view', element: <AssetReturnEmployeeView /> },
-  { path: 'asset/asset-return-from-employee/:assetReturnId/edit', element: <AssetReturnEmployeeEdit /> },
-  { path: 'asset/asset-transfer', element: <AssetTransferList /> },
-  { path: 'asset/asset-transfer/create', element: <AssetTransferCreate /> },
-  { path: 'asset/asset-transfer/:assetTransferId/view', element: <AssetTransferView /> },
-  { path: 'asset/asset-transfer/:assetTransferId/edit', element: <AssetTransferEdit /> },
   { path: 'asset/maintenance-amc', element: <MaintenanceAmcList /> },
   { path: 'asset/maintenance-amc/create', element: <MaintenanceAmcCreate /> },
   { path: 'asset/maintenance-amc/:maintenanceId/view', element: <MaintenanceAmcView /> },
@@ -115,9 +85,6 @@ export const assetRoutes = [
   { path: 'asset/asset-item-information/create', element: <AssetItemInformationCreate /> },
   { path: 'asset/asset-item-information/:assetItemId/view', element: <AssetItemInformationView /> },
   { path: 'asset/asset-item-information/:assetItemId/edit', element: <AssetItemInformationEdit /> },
-  { path: 'asset/asset-receive-register', element: <AssetReceiveRegisterList /> },
-  { path: 'asset/asset-receive-register/create', element: <AssetReceiveRegisterCreate /> },
-  { path: 'asset/asset-receive-register/:assetReceiveId/edit', element: <AssetReceiveRegisterEdit /> },
   { path: 'asset/asset-book-register', element: <AssetBookRegisterList /> },
   { path: 'asset/asset-book-register/create', element: <AssetBookRegisterCreate /> },
   { path: 'asset/asset-book-register/:id/view', element: <AssetBookRegisterView /> },
@@ -126,13 +93,6 @@ export const assetRoutes = [
   { path: 'asset/asset-movement/create', element: <AssetMovementCreate /> },
   { path: 'asset/asset-movement/:id/view', element: <AssetMovementView /> },
   { path: 'asset/asset-movement/:id/edit', element: <AssetMovementEdit /> },
-  { path: 'asset/asset-receive-register/asset-book-register', element: <AssetBookRegisterList /> },
-  { path: 'asset/asset-receive-register/asset-book-register/create', element: <AssetBookRegisterCreate /> },
-  { path: 'asset/asset-receive-register/asset-book-register/:id/view', element: <AssetBookRegisterView /> },
-  { path: 'asset/asset-receive-register/asset-book-register/:id/edit', element: <AssetBookRegisterEdit /> },
-  { path: 'bulk-asset-receive-for-split', element: <BulkAssetReceiveForSplitList /> },
-  { path: 'asset/bulk-asset-receive-for-split/create', element: <BulkAssetReceiveForSplitCreate /> },
-  { path: 'asset/bulk-asset-receive-for-split/:bulkAssetReceiveId/edit', element: <BulkAssetReceiveForSplitEdit /> },
   { path: 'asset/asset-specification-map', element: <AssetSpecificationMapList /> },
   { path: 'asset/asset-specification-map/create', element: <AssetSpecificationMapCreate /> },
   { path: 'asset/asset-specification-map/:assetSpecificationMapId/view', element: <AssetSpecificationMapView /> },

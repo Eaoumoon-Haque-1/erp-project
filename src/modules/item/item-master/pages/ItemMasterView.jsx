@@ -16,6 +16,7 @@ import {
   loadAssetOwnerOptions,
   loadDepreciationMethodOptions,
   loadItemAttributeOptions,
+  loadItemBrandOptions,
   loadItemCategoryOptions,
   loadItemSpecificationOptions,
   loadItemStoreOptions,
@@ -38,6 +39,7 @@ function ItemMasterView() {
   const [deprMethodOptions, setDeprMethodOptions] = useState([])
   const [assetOwnerOptions, setAssetOwnerOptions] = useState([])
   const [categoryOptions, setCategoryOptions] = useState([])
+  const [brandOptions, setBrandOptions] = useState([])
   const [storeOptions, setStoreOptions] = useState([])
   const [warehouseOptions, setWarehouseOptions] = useState([])
   const [attributeOptions, setAttributeOptions] = useState([])
@@ -55,11 +57,12 @@ function ItemMasterView() {
       loadDepreciationMethodOptions().catch(() => []),
       loadAssetOwnerOptions().catch(() => []),
       loadItemCategoryOptions().catch(() => []),
+      loadItemBrandOptions().catch(() => []),
       loadItemStoreOptions().catch(() => []),
       loadItemWarehouseOptions().catch(() => []),
       loadItemAttributeOptions().catch(() => []),
     ])
-      .then(([record, users, employees, uoms, specs, items, deprMethods, assetOwners, categories, stores, warehouses, attributes]) => {
+      .then(([record, users, employees, uoms, specs, items, deprMethods, assetOwners, categories, brands, stores, warehouses, attributes]) => {
         if (!active) return
         const userList = Array.isArray(users) ? users : users?.content || users?.data || []
         const userMap = new Map(
@@ -97,6 +100,7 @@ function ItemMasterView() {
         setDeprMethodOptions(Array.isArray(deprMethods) ? deprMethods : [])
         setAssetOwnerOptions(Array.isArray(assetOwners) ? assetOwners : [])
         setCategoryOptions(Array.isArray(categories) ? categories : [])
+        setBrandOptions(Array.isArray(brands) ? brands : [])
         setStoreOptions(Array.isArray(stores) ? stores : [])
         setWarehouseOptions(Array.isArray(warehouses) ? warehouses : [])
         setAttributeOptions(Array.isArray(attributes) ? attributes : [])
@@ -157,6 +161,7 @@ function ItemMasterView() {
         deprMethodOptions={deprMethodOptions}
         assetOwnerOptions={assetOwnerOptions}
         categoryOptions={categoryOptions}
+        brandOptions={brandOptions}
         storeOptions={storeOptions}
         warehouseOptions={warehouseOptions}
         attributeOptions={attributeOptions}

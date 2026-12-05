@@ -37,7 +37,6 @@ function ItemSpecificationCreate() {
 
   const [errors, setErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
-  const [autoCode, setAutoCode] = useState('')
   const [autoSortOrder, setAutoSortOrder] = useState('1')
 
   // Ensure BG_ID and BU_ID are populated whenever session updates
@@ -53,7 +52,7 @@ function ItemSpecificationCreate() {
     }
   }, [sessionGroupId, sessionBuId, sessionGroupName, sessionBuName])
 
-  // Fetch the next available specification code and automatic sort order (+1 from previous)
+  // Fetch automatic sort order (+1 from previous)
   useEffect(() => {
     let active = true
     const effectiveBuId = sessionBuId || values.BU_ID || '1'
@@ -73,16 +72,9 @@ function ItemSpecificationCreate() {
 
       setAutoSortOrder(computedSortOrder)
 
-      const generatedCode = nextCodeRes?.specCode || ''
-      if (generatedCode) {
-        setAutoCode(generatedCode)
-      }
-
       setValues((prev) => ({
         ...prev,
         SORT_ORDER: prev.SORT_ORDER || computedSortOrder,
-        SPEC_CODE: prev.SPEC_CODE || generatedCode,
-        SPAC_CODE: prev.SPAC_CODE || generatedCode,
       }))
     })
 
@@ -144,8 +136,6 @@ function ItemSpecificationCreate() {
       BU_ID: sessionBuId || '1',
       GROUP_NAME: sessionGroupName,
       BUSINESS_UNIT: sessionBuName,
-      SPEC_CODE: autoCode,
-      SPAC_CODE: autoCode,
       SORT_ORDER: autoSortOrder,
     })
     setErrors({})
@@ -154,9 +144,10 @@ function ItemSpecificationCreate() {
   return (
     <FormPage
       title={'Create Item Specification'}
-      subtitle={'Define a new item specification with code and sort order'}
+      subtitle={'Define a new item specification and sort order'}
       backTo={listPath}
       backLabel={'Back to List'}
+      actions={[{ label: 'Bulk Entry', to: `${listPath}/bulk-create`, variant: 'primary' }]}
       hideActions={true}
     >
       <ItemSpecificationForm

@@ -15,6 +15,7 @@ import {
   loadAssetOwnerOptions,
   loadDepreciationMethodOptions,
   loadItemAttributeOptions,
+  loadItemBrandOptions,
   loadItemCategoryOptions,
   loadItemSpecificationOptions,
   loadItemStoreOptions,
@@ -54,6 +55,7 @@ function ItemMasterCreate() {
   const [deprMethodOptions, setDeprMethodOptions] = useState([])
   const [assetOwnerOptions, setAssetOwnerOptions] = useState([])
   const [categoryOptions, setCategoryOptions] = useState([])
+  const [brandOptions, setBrandOptions] = useState([])
   const [storeOptions, setStoreOptions] = useState([])
   const [warehouseOptions, setWarehouseOptions] = useState([])
   const [attributeOptions, setAttributeOptions] = useState([])
@@ -136,14 +138,16 @@ function ItemMasterCreate() {
       loadDepreciationMethodOptions(effectiveBuId),
       loadAssetOwnerOptions(effectiveBuId, effectiveBgId),
       loadItemCategoryOptions(effectiveBuId),
+      loadItemBrandOptions(effectiveBuId, effectiveBgId),
       loadItemStoreOptions(effectiveBuId, effectiveBgId),
       loadItemWarehouseOptions(effectiveBuId, effectiveBgId),
     ])
-      .then(([deprOpts, ownerOpts, catOpts, storeOpts, warehouseOpts]) => {
+      .then(([deprOpts, ownerOpts, catOpts, brandOpts, storeOpts, warehouseOpts]) => {
         if (!active) return
         setDeprMethodOptions(deprOpts)
         setAssetOwnerOptions(ownerOpts)
         setCategoryOptions(catOpts)
+        setBrandOptions(brandOpts)
         setStoreOptions(storeOpts)
         setWarehouseOptions(warehouseOpts)
       })
@@ -204,8 +208,6 @@ function ItemMasterCreate() {
         next.DEPRECIATION_RATE = ''
         next.DEPRECIATION_FREQUENCY = ''
         next.ASSET_NATURE = ''
-        next.ASSET_OWNER_ID = ''
-        next.ASSET_OWNER_NAME = ''
       }
       if (field === 'IS_SALES_ITEM') {
         if (String(value) !== '1') {
@@ -302,11 +304,7 @@ function ItemMasterCreate() {
 
     const newOpt = {
       value: String(newRecord.id),
-      label:
-        newRecord.specName ||
-        newRecord.name ||
-        (newRecord.specCode ? `${newRecord.specCode}` : String(newRecord.id)),
-      specCode: newRecord.specCode || '',
+      label: newRecord.specName || newRecord.name || String(newRecord.id),
       sortOrder: newRecord.sortOrder,
     }
 
@@ -588,6 +586,7 @@ function ItemMasterCreate() {
         deprMethodOptions={deprMethodOptions}
         assetOwnerOptions={assetOwnerOptions}
         categoryOptions={categoryOptions}
+        brandOptions={brandOptions}
         storeOptions={storeOptions}
         warehouseOptions={warehouseOptions}
         attributeOptions={attributeOptions}

@@ -112,6 +112,12 @@ export function mapItemMasterFromApi(
     IS_ASSET_ITEM: String(item.isAssetItem ?? '0'),
     IS_SALES_ITEM: String(item.isSalesItem ?? '0'),
     SALES_RATE_TYPE: item.salesRateType || 'Item wise',
+    SALES_WARRANTY: String(item.salesWarranty ?? '0'),
+    SALES_GUARANTEE: String(item.salesGuarantee ?? '0'),
+    WARRANTY_DAYS: item.warrantyDays || '',
+    WARRANTY_CRITERIA: item.warrantyCriteria || '',
+    GUARANTEE_DAYS: item.guaranteeDays || '',
+    GUARANTEE_CRITERIA: item.guaranteeCriteria || '',
     IS_IMPORT_ITEM: String(item.isImportItem ?? '0'),
     IS_SET_ITEM: String(item.isSetItem ?? '0'),
 
@@ -143,6 +149,8 @@ export function mapItemMasterFromApi(
 
     ITEM_CATEGORY_ID: item.itemCategoryId != null ? String(item.itemCategoryId) : '',
     ITEM_CATEGORY_NAME: item.itemCategoryName || '',
+    ITEM_BRAND_ID: item.itemBrandId != null ? String(item.itemBrandId) : '',
+    ITEM_BRAND_NAME: item.itemBrandName || '',
     ITEM_STORE_ID: item.itemStoreId != null ? String(item.itemStoreId) : '',
     ITEM_STORE_NAME: item.itemStoreName || '',
     ITEM_WAREHOUSE_ID: item.itemWarehouseId != null ? String(item.itemWarehouseId) : '',
@@ -240,6 +248,7 @@ export function mapItemMasterToApi(values, original = null) {
   const isAsset = toIntFlag(values.IS_ASSET_ITEM)
   const isSales = toIntFlag(values.IS_SALES_ITEM)
   const isImport = toIntFlag(values.IS_IMPORT_ITEM)
+  const isSet = toIntFlag(values.IS_SET_ITEM)
   const cleanStoreIds = String(values.ITEM_STORE_ID || '').trim() || null
   const cleanWarehouseIds = cleanStoreIds ? String(values.ITEM_WAREHOUSE_ID || '').trim() || null : null
 
@@ -251,6 +260,24 @@ export function mapItemMasterToApi(values, original = null) {
     isAssetItem: isAsset,
     isSalesItem: isSales,
     salesRateType: isSales === 1 ? (values.SALES_RATE_TYPE || 'Item wise') : null,
+    salesWarranty: isSales === 1 ? toIntFlag(values.SALES_WARRANTY) : 0,
+    salesGuarantee: isSales === 1 ? toIntFlag(values.SALES_GUARANTEE) : 0,
+    warrantyDays:
+      isSales === 1 && toIntFlag(values.SALES_WARRANTY) === 1
+        ? String(values.WARRANTY_DAYS || '').trim() || null
+        : null,
+    warrantyCriteria:
+      isSales === 1 && toIntFlag(values.SALES_WARRANTY) === 1
+        ? String(values.WARRANTY_CRITERIA || '').trim() || null
+        : null,
+    guaranteeDays:
+      isSales === 1 && toIntFlag(values.SALES_GUARANTEE) === 1
+        ? String(values.GUARANTEE_DAYS || '').trim() || null
+        : null,
+    guaranteeCriteria:
+      isSales === 1 && toIntFlag(values.SALES_GUARANTEE) === 1
+        ? String(values.GUARANTEE_CRITERIA || '').trim() || null
+        : null,
     isImportItem: isImport,
     isSetItem: toIntFlag(values.IS_SET_ITEM),
 
@@ -259,7 +286,7 @@ export function mapItemMasterToApi(values, original = null) {
     depreciationRate: isAsset === 1 ? toNum(values.DEPRECIATION_RATE) : null,
     depreciationFrequency: isAsset === 1 ? values.DEPRECIATION_FREQUENCY || null : null,
     assetNature: isAsset === 1 ? values.ASSET_NATURE || null : null,
-    assetOwnerId: isAsset === 1 ? toNum(values.ASSET_OWNER_ID) : null,
+    assetOwnerId: toNum(values.ASSET_OWNER_ID),
 
     hsCode: isImport === 1 ? values.HS_CODE || null : null,
     vatRatePer: isImport === 1 ? toNum(values.VAT_RATE_PER) : null,
@@ -279,19 +306,23 @@ export function mapItemMasterToApi(values, original = null) {
     isBarchTracking: toIntFlag(values.IS_BARCH_TRACKING),
 
     itemCategoryId: toNum(values.ITEM_CATEGORY_ID),
+    itemBrandId: toNum(values.ITEM_BRAND_ID),
     itemStoreId: cleanStoreIds,
     itemWarehouseId: cleanWarehouseIds,
 
-    itemSpecifications: Array.isArray(values.ITEM_SPECIFICATIONS)
-      ? values.ITEM_SPECIFICATIONS
-          .filter((s) => s && s.ITEM_SPEC_ID)
-          .map((s, idx) => ({
-            id: toNum(s.ID),
-            itemSpecId: toNum(s.ITEM_SPEC_ID),
-            sortOrder: s.SORT_ORDER != null ? Number(s.SORT_ORDER) : idx + 1,
-            status: s.STATUS !== undefined && s.STATUS !== null ? Number(s.STATUS) : 1,
-          }))
-      : [],
+    itemSpecifications:
+      isSet === 1
+        ? []
+        : Array.isArray(values.ITEM_SPECIFICATIONS)
+          ? values.ITEM_SPECIFICATIONS
+              .filter((s) => s && s.ITEM_SPEC_ID)
+              .map((s, idx) => ({
+                id: toNum(s.ID),
+                itemSpecId: toNum(s.ITEM_SPEC_ID),
+                sortOrder: s.SORT_ORDER != null ? Number(s.SORT_ORDER) : idx + 1,
+                status: s.STATUS !== undefined && s.STATUS !== null ? Number(s.STATUS) : 1,
+              }))
+          : [],
 
     itemSets:
       toIntFlag(values.IS_SET_ITEM) === 1 && Array.isArray(values.ITEM_SETS)

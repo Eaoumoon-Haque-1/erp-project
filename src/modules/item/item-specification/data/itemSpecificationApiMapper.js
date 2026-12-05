@@ -98,7 +98,6 @@ export function mapItemSpecificationFromApi(
   const createdApp = item.createdApp ?? item.createdFrom ?? item.CREATED_APP ?? '-'
   const updatedApp = item.updatedApp ?? item.updatedFrom ?? item.UPDATED_APP ?? '-'
   const statusStr = item.status !== undefined && item.status !== null ? String(item.status) : '1'
-  const code = item.specCode || item.spacCode || ''
 
   return {
     ID: item.id != null ? String(item.id) : '',
@@ -107,8 +106,6 @@ export function mapItemSpecificationFromApi(
     GROUP_NAME: item.groupName || item.businessGroupName || item.GROUP_NAME || '',
     BUSINESS_UNIT: item.businessUnitName || item.businessUnit || item.BUSINESS_UNIT || '',
     SPEC_NAME: item.specName || '',
-    SPEC_CODE: code,
-    SPAC_CODE: code,
     SORT_ORDER: item.sortOrder != null ? String(item.sortOrder) : '1',
     STATUS: statusStr,
 
@@ -145,7 +142,6 @@ export function mapItemSpecificationFromApi(
 }
 
 export function mapItemSpecificationToApi(values, original = null) {
-  const code = (values.SPEC_CODE || values.SPAC_CODE || '').trim() || null
   const sortOrderNum = values.SORT_ORDER !== '' && values.SORT_ORDER != null
     ? Number(values.SORT_ORDER)
     : null
@@ -154,8 +150,6 @@ export function mapItemSpecificationToApi(values, original = null) {
     bgId: values.BG_ID ? Number(values.BG_ID) : original?.bgId || null,
     buId: values.BU_ID ? Number(values.BU_ID) : original?.buId || null,
     specName: values.SPEC_NAME ? String(values.SPEC_NAME).trim() : '',
-    specCode: code,
-    spacCode: code,
     sortOrder: sortOrderNum,
     status: values.STATUS != null ? Number(values.STATUS) : 1,
   }

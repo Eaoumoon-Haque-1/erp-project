@@ -14,6 +14,7 @@ function SearchableSelect({
   readOnly = false,
   error = false,
   allowClear = true,
+  hidePlaceholderOption = false,
   fallbackDisplay = '',
   onChange = () => {},
   className = '',
@@ -262,18 +263,20 @@ function SearchableSelect({
               'bg-white border border-gray-200 rounded shadow-2xl overflow-y-auto divide-y divide-gray-100 text-xs'
             }
           >
-            <div
-              role={'option'}
-              aria-selected={!value}
-              className={`px-3 py-1.5 cursor-pointer transition-colors ${
-                !value
-                  ? 'bg-teal-50 text-teal-800 font-semibold'
-                  : 'text-gray-500 hover:bg-gray-50'
-              }`}
-              onClick={() => handleSelectOption('')}
-            >
-              {placeholder}
-            </div>
+            {!hidePlaceholderOption && (
+              <div
+                role={'option'}
+                aria-selected={!value}
+                className={`px-3 py-1.5 cursor-pointer transition-colors ${
+                  !value
+                    ? 'bg-teal-50 text-teal-800 font-semibold'
+                    : 'text-gray-500 hover:bg-gray-50'
+                }`}
+                onClick={() => handleSelectOption('')}
+              >
+                {placeholder}
+              </div>
+            )}
 
             {filteredOptions.length === 0 ? (
               <div className={'px-3 py-2 text-center text-gray-400 text-xs'}>

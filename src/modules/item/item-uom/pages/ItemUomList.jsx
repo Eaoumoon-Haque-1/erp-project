@@ -114,6 +114,7 @@ function ItemUomList() {
       createLabel={'New'}
       createTo={`${listPath}/create`}
       filters={filters}
+      hideFilterPlaceholderOptions
       columns={columns}
       rows={rows}
       loading={loading}

@@ -128,7 +128,10 @@ function AssetBookRegisterEdit() {
             ...(loadedReferences.itemOptions || []),
             {
               value: String(record.assetItemId),
-              label: mapped.ASSET_ITEM_NAME || `Item #${record.assetItemId}`,
+              label:
+                mapped.ASSET_ITEM_NAME && record.assetItemCode
+                  ? `${mapped.ASSET_ITEM_NAME} (${record.assetItemCode})`
+                  : mapped.ASSET_ITEM_NAME || `Item #${record.assetItemId}`,
               itemUnit: mapped.ASSET_UNIT || 'Piece',
               assetMajorCategoryId: mapped.ASSET_MAJOR_CATEGORY_ID || '',
               assetMajorCategoryName: mapped.ASSET_MAJOR_CATEGORY_NAME || '',

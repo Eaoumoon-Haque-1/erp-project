@@ -86,6 +86,7 @@ function ItemCategoryView() {
     <FormPage
       title={`Item Category: ${values.CATEGORY_NAME || ''}`}
       listTo={listPath}
+      actions={[{ label: 'Bulk Entry', to: `${listPath}/bulk-create`, variant: 'primary' }]}
       hideActions
     >
       <ItemCategoryForm

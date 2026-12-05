@@ -140,6 +140,7 @@ function ItemAttributeCreate() {
     <FormPage
       title={'New Item Attribute'}
       listTo={listPath}
+      actions={[{ label: 'Bulk Entry', to: `${listPath}/bulk-create`, variant: 'primary' }]}
       submitLabel={'Save'}
       hideActions
       onSubmit={handleSubmit}

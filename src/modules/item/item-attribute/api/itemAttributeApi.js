@@ -28,6 +28,13 @@ export const itemAttributeApi = {
     ),
 
   /**
+   * Creates multiple item attributes in a single ordered batch.
+   * @param {Array<object>} payload Ordered list of item attribute payloads
+   */
+  createBulk: (payload) =>
+    unwrapApiResponse(apiClient.post(`${RESOURCE_PATH}/bulk`, payload)),
+
+  /**
    * Generates the next sequential attribute code (e.g. ATTR-00001).
    * @param {number|string} buId Business Unit ID
    */

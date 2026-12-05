@@ -176,6 +176,7 @@ function ItemSpecificationEdit() {
       subtitle={`Editing specification: ${values.SPEC_NAME || id}`}
       backTo={listPath}
       backLabel={'Back to List'}
+      actions={[{ label: 'Bulk Entry', to: `${listPath}/bulk-create`, variant: 'primary' }]}
       hideActions={true}
     >
       <ItemSpecificationForm

@@ -175,6 +175,7 @@ function ItemAttributeEdit() {
     <FormPage
       title={`Edit Item Attribute: ${values.ATTRIBUTE_NAME || ''}`}
       listTo={listPath}
+      actions={[{ label: 'Bulk Entry', to: `${listPath}/bulk-create`, variant: 'primary' }]}
       submitLabel={'Update'}
       hideActions
       onSubmit={handleSubmit}

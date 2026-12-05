@@ -15,8 +15,36 @@ import {
 
 const basePath = '/asset/asset-movement'
 
+const formatAssetNameDisplay = (name, assetNo, fallback = '') => {
+  const cleanName = String(name || '').trim()
+  const cleanNo = String(assetNo || '').trim()
+  if (cleanName) return cleanNo ? `${cleanName} (${cleanNo})` : cleanName
+  return cleanNo || fallback || '-'
+}
+
+const normalizeIsoDate = (val) => {
+  const str = String(val || '').trim()
+  if (!str) return ''
+  const isoMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})/)
+  if (isoMatch) return `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`
+  const dmyMatch = str.match(/^(\d{2})[-/](\d{2})[-/](\d{4})/)
+  if (dmyMatch) return `${dmyMatch[3]}-${dmyMatch[2]}-${dmyMatch[1]}`
+  return ''
+}
+
+const formatDateDdMmYyyy = (val) => {
+  const iso = normalizeIsoDate(val)
+  if (!iso) return val ? String(val) : '-'
+  const [yyyy, mm, dd] = iso.split('-')
+  return `${dd}-${mm}-${yyyy}`
+}
+
 const columns = [
-  { key: 'ASSET_DISPLAY', label: 'Asset Name', render: (val) => val || '-' },
+  {
+    key: 'ASSET_DISPLAY',
+    label: 'Asset Name',
+    render: (_val, row) => formatAssetNameDisplay(row?.ASSET_ITEM_NAME, row?.ASSET_NO, row?.ASSET_DISPLAY),
+  },
   {
     key: 'MOVEMENT_TYPE',
     label: 'Movement Type',
@@ -26,10 +54,9 @@ const columns = [
       </span>
     ),
   },
-  { key: 'P_ALLOCATION_REF_NAME', label: 'Current Allocation', render: (val) => val || '-' },
-  { key: 'M_ALLOCATION_TYPE', label: 'New Allocation Type', render: (val) => val || '-' },
-  { key: 'M_ALLOCATION_REF_NAME', label: 'New Allocation Ref', render: (val) => val || '-' },
-  { key: 'M_ALLOCATION_DATE', label: 'Movement Date', render: (val) => val || '-' },
+  { key: 'P_ALLOCATION_REF_NAME', label: 'Movement From', render: (val) => val || '-' },
+  { key: 'M_ALLOCATION_REF_NAME', label: 'Movement To', render: (val) => val || '-' },
+  { key: 'M_ALLOCATION_DATE', label: 'Movement Date', render: (val) => formatDateDdMmYyyy(val) },
   {
     key: 'ASSET_MOVEMENT_APV_STATUS',
     label: 'Approval Status',
@@ -85,7 +112,19 @@ function AssetMovementList() {
       .then(([refs, records]) => {
         if (!active) return
         setReferences(refs)
-        setRows((records || []).map((r) => mapAssetMovementFromApi(r, refs)))
+        setRows(
+          (records || []).map((r) => {
+            const mapped = mapAssetMovementFromApi(r, refs)
+            return {
+              ...mapped,
+              ASSET_DISPLAY: formatAssetNameDisplay(
+                mapped.ASSET_ITEM_NAME,
+                mapped.ASSET_NO,
+                mapped.ASSET_DISPLAY,
+              ),
+            }
+          }),
+        )
       })
       .catch((error) => {
         if (active) setMessage(getApiErrorMessage(error, 'Unable to load Asset Movements.'))
@@ -98,17 +137,45 @@ function AssetMovementList() {
     }
   }, [sessionBusinessUnitId, sessionGroupId])
 
+  const assetNameOptions = useMemo(() => {
+    const optionMap = new Map()
+    ;(references.assetOptions || []).forEach((opt) => {
+      const id = String(opt.value || '').trim()
+      if (!id) return
+      const label = formatAssetNameDisplay(opt.assetName, opt.assetNo, opt.label)
+      optionMap.set(id, { value: id, label })
+    })
+    ;(rows || []).forEach((row) => {
+      const id = String(row.ASSET_BOOK_ID || '').trim()
+      if (!id || optionMap.has(id)) return
+      const label = formatAssetNameDisplay(row.ASSET_ITEM_NAME, row.ASSET_NO, row.ASSET_DISPLAY)
+      optionMap.set(id, { value: id, label })
+    })
+    return Array.from(optionMap.values()).sort((a, b) => a.label.localeCompare(b.label))
+  }, [references.assetOptions, rows])
+
   const filters = useMemo(
     () => [
       {
         key: 'ASSET_BOOK_ID',
         label: 'Filter by Asset Name',
-        placeholder: '--Select Asset--',
+        placeholder: '--Select/Write Asset Name--',
         searchable: true,
-        options: references.assetOptions || [],
+        options: assetNameOptions,
         matches: (row, value) => {
-          if (!value) return true
-          return String(row.ASSET_BOOK_ID) === String(value)
+          const q = String(value ?? '').trim().toLowerCase()
+          if (!q) return true
+          if (String(row.ASSET_BOOK_ID ?? '').trim().toLowerCase() === q) return true
+          const display = formatAssetNameDisplay(
+            row.ASSET_ITEM_NAME,
+            row.ASSET_NO,
+            row.ASSET_DISPLAY,
+          ).toLowerCase()
+          return (
+            display.includes(q) ||
+            String(row.ASSET_ITEM_NAME ?? '').toLowerCase().includes(q) ||
+            String(row.ASSET_NO ?? '').toLowerCase().includes(q)
+          )
         },
       },
       {
@@ -122,16 +189,82 @@ function AssetMovementList() {
         },
       },
       {
+        key: 'MOVEMENT_DATE_FROM',
+        label: 'Movement Date From',
+        render: ({ key, value, onChange, disabled, label }) => (
+          <div key={key} className={'flex items-center gap-1.5 min-w-0'}>
+            <span className={'text-xs font-semibold text-gray-600 whitespace-nowrap'}>From</span>
+            <input
+              type={'date'}
+              className={'erp-list-control min-w-0 flex-1'}
+              aria-label={label}
+              title={'Movement Date From'}
+              value={value}
+              disabled={disabled}
+              onChange={(event) => onChange(event.target.value)}
+            />
+          </div>
+        ),
+        matches: (row, value) => {
+          const fromDate = normalizeIsoDate(value)
+          if (!fromDate) return true
+          const rowDate = normalizeIsoDate(row.M_ALLOCATION_DATE)
+          if (!rowDate) return false
+          return rowDate >= fromDate
+        },
+      },
+      {
+        key: 'MOVEMENT_DATE_TO',
+        label: 'Movement Date To',
+        render: ({ key, value, onChange, disabled, label }) => (
+          <div key={key} className={'flex items-center gap-1.5 min-w-0'}>
+            <span className={'text-xs font-semibold text-gray-600 whitespace-nowrap'}>To</span>
+            <input
+              type={'date'}
+              className={'erp-list-control min-w-0 flex-1'}
+              aria-label={label}
+              title={'Movement Date To'}
+              value={value}
+              disabled={disabled}
+              onChange={(event) => onChange(event.target.value)}
+            />
+          </div>
+        ),
+        matches: (row, value) => {
+          const toDate = normalizeIsoDate(value)
+          if (!toDate) return true
+          const rowDate = normalizeIsoDate(row.M_ALLOCATION_DATE)
+          if (!rowDate) return false
+          return rowDate <= toDate
+        },
+      },
+      {
+        key: 'ASSET_MOVEMENT_APV_STATUS',
+        label: 'Filter by Approval Status',
+        placeholder: '--Select Approval Status--',
+        options: [
+          { label: 'Draft', value: 'Draft' },
+          { label: 'Approved', value: 'Approved' },
+        ],
+        matches: (row, value) => {
+          if (!value) return true
+          return (
+            String(row.ASSET_MOVEMENT_APV_STATUS || 'Draft').trim().toLowerCase() ===
+            String(value).trim().toLowerCase()
+          )
+        },
+      },
+      {
         key: 'STATUS',
-        label: 'Filter by Status',
-        placeholder: '--Search by Status--',
+        label: 'Filter by Active Status',
+        placeholder: '--Select Active Status--',
         options: [
           { label: 'Active', value: '1' },
           { label: 'Inactive', value: '0' },
         ],
       },
     ],
-    [references.assetOptions],
+    [assetNameOptions],
   )
 
   const handleDelete = async (row) => {
@@ -185,6 +318,7 @@ function AssetMovementList() {
       createLabel={'New'}
       createTo={`${basePath}/create`}
       filters={filters}
+      hideFilterPlaceholderOptions
       columns={columns}
       rows={rows}
       loading={loading}

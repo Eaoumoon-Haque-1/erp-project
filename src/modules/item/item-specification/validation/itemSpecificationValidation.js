@@ -13,8 +13,6 @@ export const initialItemSpecificationValues = {
   GROUP_NAME: '',
   BUSINESS_UNIT: '',
   SPEC_NAME: '',
-  SPEC_CODE: '',
-  SPAC_CODE: '',
   SORT_ORDER: '',
   STATUS: '1',
 }
@@ -26,24 +24,13 @@ export const initialItemSpecificationValues = {
  * @param {boolean} [options.isEdit=false] Whether currently editing
  * @returns {{isValid: boolean, errors: object}}
  */
-export function validateItemSpecification(values, { isEdit = false } = {}) {
+export function validateItemSpecification(values) {
   const errors = {}
 
   if (!values.SPEC_NAME || !String(values.SPEC_NAME).trim()) {
     errors.SPEC_NAME = 'Specification Name is required'
   } else if (String(values.SPEC_NAME).trim().length > 150) {
     errors.SPEC_NAME = 'Specification Name cannot exceed 150 characters'
-  }
-
-  const codeVal = values.SPEC_CODE || values.SPAC_CODE
-  if (isEdit) {
-    if (!codeVal || !String(codeVal).trim()) {
-      errors.SPEC_CODE = 'Specification Code is required'
-    } else if (String(codeVal).trim().length > 50) {
-      errors.SPEC_CODE = 'Specification Code cannot exceed 50 characters'
-    }
-  } else if (codeVal && String(codeVal).trim().length > 50) {
-    errors.SPEC_CODE = 'Specification Code cannot exceed 50 characters'
   }
 
   if (values.SORT_ORDER !== '' && values.SORT_ORDER != null) {

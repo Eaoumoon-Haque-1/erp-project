@@ -23,6 +23,9 @@ export const itemCategoryApi = {
       }),
     ),
 
+  createBulk: (payload) =>
+    unwrapApiResponse(apiClient.post(`${RESOURCE_PATH}/bulk`, payload)),
+
   getNextCode: (buId) =>
     unwrapApiResponse(
       apiClient.get(`${RESOURCE_PATH}/next-code`, {

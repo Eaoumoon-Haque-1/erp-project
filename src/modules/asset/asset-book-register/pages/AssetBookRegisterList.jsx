@@ -106,41 +106,119 @@ function AssetBookRegisterList() {
     }
   }, [sessionBusinessUnitId, effectiveGroupId])
 
+  const assetNoOptions = useMemo(() => {
+    const uniqueNos = Array.from(
+      new Set((rows || []).map((r) => String(r.ASSET_NO || '').trim()).filter(Boolean)),
+    ).sort((a, b) => a.localeCompare(b))
+    return uniqueNos.map((no) => ({ value: no, label: no }))
+  }, [rows])
+
+  const { enteredAssetItemOptions, enteredAssetItemMap } = useMemo(() => {
+    const labelById = new Map(
+      (references.itemOptions || []).map((opt) => [String(opt.value), opt.label]),
+    )
+    const optionMap = new Map()
+    ;(rows || []).forEach((row) => {
+      const itemId = String(row.ASSET_ITEM_ID || '').trim()
+      if (!itemId) return
+      const rowBgId = String(row.BG_ID || '').trim()
+      const rowBuId = String(row.BU_ID || '').trim()
+      if (effectiveGroupId && rowBgId && rowBgId !== String(effectiveGroupId)) return
+      if (sessionBusinessUnitId && rowBuId && rowBuId !== String(sessionBusinessUnitId)) return
+      if (!optionMap.has(itemId)) {
+        const masterRecord = references.itemMasterByIdMap?.get(itemId)
+        const rawName = String(masterRecord?.itemName || masterRecord?.item_name || '').trim()
+        const rawCode = String(masterRecord?.itemCode || masterRecord?.item_code || '').trim()
+        const formattedFromMaster = rawName
+          ? rawCode
+            ? `${rawName} (${rawCode})`
+            : rawName
+          : rawCode
+        const label =
+          labelById.get(itemId) ||
+          formattedFromMaster ||
+          row.ASSET_ITEM_NAME ||
+          `Item #${itemId}`
+        optionMap.set(itemId, {
+          value: itemId,
+          label,
+        })
+      }
+    })
+    const sorted = Array.from(optionMap.values()).sort((a, b) => a.label.localeCompare(b.label))
+    return { enteredAssetItemOptions: sorted, enteredAssetItemMap: optionMap }
+  }, [rows, references.itemOptions, references.itemMasterByIdMap, effectiveGroupId, sessionBusinessUnitId])
+
   const filters = useMemo(
     () => [
       {
+        key: 'ASSET_NO',
+        label: 'Filter by Asset No',
+        placeholder: '--Select/Write Asset No--',
+        searchable: true,
+        options: assetNoOptions,
+        matches: (row, value) => {
+          const q = String(value ?? '').trim().toLowerCase()
+          if (!q) return true
+          return String(row.ASSET_NO ?? '').toLowerCase().includes(q)
+        },
+      },
+      {
         key: 'ASSET_ITEM_ID',
         label: 'Filter by Asset Item',
-        placeholder: '--Select Asset Item--',
+        placeholder: '--Select/Write Asset Item--',
         searchable: true,
-        options: references.itemOptions || [],
+        options: enteredAssetItemOptions,
+        matches: (row, value) => {
+          const q = String(value ?? '').trim().toLowerCase()
+          if (!q) return true
+          const rowItemId = String(row.ASSET_ITEM_ID ?? '').trim()
+          if (rowItemId.toLowerCase() === q) return true
+          const opt = enteredAssetItemMap.get(rowItemId)
+          const display = String(opt?.label || row.ASSET_ITEM_NAME || '').toLowerCase()
+          return display.includes(q)
+        },
+      },
+      {
+        key: 'ALLOCATION_TYPE',
+        label: 'Filter by Allocation Type',
+        placeholder: '--Select Allocation Type--',
+        options: references.allocationTypeOptions || [],
         matches: (row, value) => {
           if (!value) return true
-          return String(row.ASSET_ITEM_ID) === String(value)
+          return (
+            String(row.ALLOCATION_TYPE || '').trim().toLowerCase() ===
+            String(value).trim().toLowerCase()
+          )
         },
       },
       {
         key: 'ALLOCATION_REF_ID',
-        label: 'Filter by Employee',
-        placeholder: '--Select Employee--',
+        label: 'Filter by Allocation Ref',
+        dependsOn: 'ALLOCATION_TYPE',
         searchable: true,
-        options: references.employeeOptions || [],
-        matches: (row, value) => {
-          if (!value) return true
-          return String(row.ALLOCATION_REF_ID) === String(value)
+        disabledPlaceholder: '--Select Allocation Type First--',
+        placeholder: (filterValues, disabled) => {
+          if (disabled) return '--Select Allocation Type First--'
+          const allocType = String(filterValues.ALLOCATION_TYPE || '').trim().toLowerCase()
+          if (allocType.includes('store')) return '--Select/Write Store--'
+          if (allocType.includes('location')) return '--Select/Write Location--'
+          if (allocType.includes('department')) return '--Select/Write Department--'
+          return '--Select/Write Employee--'
         },
-      },
-      {
-        key: 'IS_SET_ITEM',
-        label: 'Filter by Is Set Item ?',
-        placeholder: '--Is Set Item ?--',
-        options: [
-          { label: 'Yes', value: '1' },
-          { label: 'No', value: '0' },
-        ],
+        options: (filterValues) => {
+          const allocType = String(filterValues.ALLOCATION_TYPE || '').trim().toLowerCase()
+          if (!allocType) return []
+          if (allocType.includes('store')) return references.storeOptions || []
+          if (allocType.includes('location')) return references.locationOptions || []
+          if (allocType.includes('department')) return references.departmentOptions || []
+          return references.employeeOptions || []
+        },
         matches: (row, value) => {
-          if (!value) return true
-          return (Number(row.IS_SET_ITEM) === 1 ? '1' : '0') === String(value)
+          const q = String(value ?? '').trim().toLowerCase()
+          if (!q) return true
+          if (String(row.ALLOCATION_REF_ID ?? '').trim().toLowerCase() === q) return true
+          return String(row.ALLOCATION_REF_NAME ?? '').toLowerCase().includes(q)
         },
       },
       {
@@ -161,15 +239,24 @@ function AssetBookRegisterList() {
       },
       {
         key: 'STATUS',
-        label: 'Filter by Status',
-        placeholder: '--Search by Status--',
+        label: 'Filter by Active Status',
+        placeholder: '--Select Active Status--',
         options: [
           { label: 'Active', value: '1' },
           { label: 'Inactive', value: '0' },
         ],
       },
     ],
-    [references.itemOptions, references.employeeOptions],
+    [
+      assetNoOptions,
+      enteredAssetItemOptions,
+      enteredAssetItemMap,
+      references.allocationTypeOptions,
+      references.storeOptions,
+      references.locationOptions,
+      references.departmentOptions,
+      references.employeeOptions,
+    ],
   )
 
   const handleDelete = async (row) => {
@@ -227,6 +314,7 @@ function AssetBookRegisterList() {
       createLabel={'New'}
       createTo={`${basePath}/create`}
       filters={filters}
+      hideFilterPlaceholderOptions
       columns={columns}
       rows={rows}
       loading={loading}

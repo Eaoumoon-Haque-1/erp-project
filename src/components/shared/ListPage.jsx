@@ -148,18 +148,20 @@ function SearchableFilterSelect({ filter, value = '', disabled = false, onChange
             'absolute z-50 left-0 right-0 mt-1 bg-white border border-gray-200 rounded shadow-lg max-h-56 overflow-y-auto divide-y divide-gray-100 text-sm'
           }
         >
-          <div
-            role={'option'}
-            aria-selected={!value}
-            className={`px-3 py-1.5 cursor-pointer transition-colors ${
-              !value
-                ? 'bg-teal-50 text-teal-800 font-semibold'
-                : 'text-gray-500 hover:bg-gray-50'
-            }`}
-            onClick={() => handleSelectOption('')}
-          >
-            {filter.placeholder}
-          </div>
+          {!filter.hidePlaceholderOption && (
+            <div
+              role={'option'}
+              aria-selected={!value}
+              className={`px-3 py-1.5 cursor-pointer transition-colors ${
+                !value
+                  ? 'bg-teal-50 text-teal-800 font-semibold'
+                  : 'text-gray-500 hover:bg-gray-50'
+              }`}
+              onClick={() => handleSelectOption('')}
+            >
+              {filter.placeholder}
+            </div>
+          )}
 
           {filteredOptions.length === 0 ? (
             <div className={'px-3 py-2 text-center text-gray-400 text-xs'}>
@@ -227,6 +229,7 @@ function ListPage({
   rowKey = 'ID',
   renderActions,
   loading = false,
+  hideFilterPlaceholderOptions = false,
 }) {
   const [query, setQuery] = useState('')
   const [filterValues, setFilterValues] = useState({})
@@ -318,6 +321,10 @@ function ListPage({
                 ? (filter.disabledPlaceholder || '--Select Bank Name First--')
                 : filter.placeholder)
 
+            const hidePlaceholder = Boolean(
+              filter.hidePlaceholderOption || hideFilterPlaceholderOptions,
+            )
+
             return filter.render ? (
               filter.render({
                 key: filter.key,
@@ -330,7 +337,7 @@ function ListPage({
             ) : filter.searchable && filter.options && filter.matches && Array.isArray(options) ? (
               <SearchableFilterSelect
                 key={filter.key}
-                filter={{ ...filter, options, placeholder }}
+                filter={{ ...filter, options, placeholder, hidePlaceholderOption: hidePlaceholder }}
                 value={filterValues[filter.key] ?? ''}
                 disabled={disabled}
                 onChange={(val) => updateFilter(filter.key, val)}
@@ -354,7 +361,9 @@ function ListPage({
                 disabled={disabled}
                 onChange={(event) => updateFilter(filter.key, event.target.value)}
               >
-                <option value={''}>{placeholder}</option>
+                <option value={''} hidden={hidePlaceholder}>
+                  {placeholder}
+                </option>
                 {options.map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.label}

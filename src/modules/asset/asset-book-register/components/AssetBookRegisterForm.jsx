@@ -139,7 +139,8 @@ function AssetBookRegisterForm({
   const isAllocationReadOnly =
     String(values.ASSET_APPROVAL_STATUS || '').trim().toLowerCase() === 'approved'
 
-  const allocType = String(values.ALLOCATION_TYPE || 'Employee Based').trim().toLowerCase()
+  const allocType = String(values.ALLOCATION_TYPE || '').trim().toLowerCase()
+  const hasAllocType = Boolean(allocType)
   const isStoreAlloc = allocType.includes('store')
   const isLocationAlloc = allocType.includes('location')
   const isDepartmentAlloc = allocType.includes('department')
@@ -152,21 +153,25 @@ function AssetBookRegisterForm({
         ? 'Department Name'
         : 'Employee Name'
 
-  const allocRefPlaceholder = isStoreAlloc
-    ? '--Select Store--'
-    : isLocationAlloc
-      ? '--Select Location--'
-      : isDepartmentAlloc
-        ? '--Select Department--'
-        : '--Select Employee--'
+  const allocRefPlaceholder = !hasAllocType
+    ? '--Select Allocation Type First--'
+    : isStoreAlloc
+      ? '--Select Store--'
+      : isLocationAlloc
+        ? '--Select Location--'
+        : isDepartmentAlloc
+          ? '--Select Department--'
+          : '--Select Employee--'
 
-  const allocRefOptions = isStoreAlloc
-    ? storeOptions
-    : isLocationAlloc
-      ? locationOptions
-      : isDepartmentAlloc
-        ? departmentOptions
-        : employeeOptions
+  const allocRefOptions = !hasAllocType
+    ? []
+    : isStoreAlloc
+      ? storeOptions
+      : isLocationAlloc
+        ? locationOptions
+        : isDepartmentAlloc
+          ? departmentOptions
+          : employeeOptions
 
   const isGuaranteeEnabled =
     String(values.GUAR_COVERAGE ?? 'No').trim().toLowerCase() === 'yes' ||
@@ -361,7 +366,7 @@ function AssetBookRegisterForm({
               className={'block text-xs font-medium text-gray-700 mb-1'}
               htmlFor={'ASSET_NO'}
             >
-              Asset No
+              Asset No<span className={'text-rose-500 ml-0.5'}>*</span>
             </label>
             <input
               ref={assetNoRef}
@@ -387,7 +392,7 @@ function AssetBookRegisterForm({
             >
               Asset Item<span className={'text-rose-500 ml-0.5'}>*</span>
             </label>
-            <SearchableSelect
+            <SearchableSelect hidePlaceholderOption
               id={'ASSET_ITEM_ID'}
               name={'ASSET_ITEM_ID'}
               value={values.ASSET_ITEM_ID || ''}
@@ -499,7 +504,7 @@ function AssetBookRegisterForm({
                 className={[
                   'inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-t border-b-2 -mb-[1px] transition-colors cursor-pointer select-none',
                   isActive
-                    ? 'bg-white text-[#038b8d] border-[#038b8d] shadow-xs'
+                    ? 'bg-[var(--color-brand-primary)] text-white border-[var(--color-brand-primary)] shadow-xs'
                     : 'text-gray-600 hover:text-gray-900 border-transparent hover:bg-gray-100/70',
                 ].join(' ')}
               >
@@ -508,7 +513,7 @@ function AssetBookRegisterForm({
                   <span
                     className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
                       isActive
-                        ? 'bg-teal-100 text-[#038b8d]'
+                        ? 'bg-white/20 text-white'
                         : 'bg-gray-200 text-gray-600'
                     }`}
                   >
@@ -554,9 +559,10 @@ function AssetBookRegisterForm({
                     name={'ALLOCATION_TYPE'}
                     disabled={isAllocationReadOnly}
                     className={inputClass(errors.ALLOCATION_TYPE, isAllocationReadOnly)}
-                    value={values.ALLOCATION_TYPE || 'Employee Based'}
+                    value={values.ALLOCATION_TYPE || ''}
                     onChange={onChange}
                   >
+                    <option value={''} hidden>--Select Allocation Type--</option>
                     {allocationTypeOptions.map((opt) => (
                       <option key={opt.value} value={opt.value}>
                         {opt.label}
@@ -574,10 +580,10 @@ function AssetBookRegisterForm({
                   >
                     {allocRefLabel}
                   </label>
-                  <SearchableSelect
+                  <SearchableSelect hidePlaceholderOption
                     id={'ALLOCATION_REF_ID'}
                     name={'ALLOCATION_REF_ID'}
-                    disabled={isAllocationReadOnly}
+                    disabled={isAllocationReadOnly || !hasAllocType}
                     readOnly={isAllocationReadOnly}
                     value={values.ALLOCATION_REF_ID || ''}
                     placeholder={allocRefPlaceholder}
@@ -606,9 +612,10 @@ function AssetBookRegisterForm({
                     name={'USAGE_STATUS'}
                     disabled={isAllocationReadOnly}
                     className={inputClass(errors.USAGE_STATUS, isAllocationReadOnly)}
-                    value={values.USAGE_STATUS || 'In Use'}
+                    value={values.USAGE_STATUS || ''}
                     onChange={onChange}
                   >
+                    <option value={''} hidden>--Select Usages Status--</option>
                     {usageStatusOptions.map((opt) => (
                       <option key={opt.value} value={opt.value}>
                         {opt.label}
@@ -631,9 +638,10 @@ function AssetBookRegisterForm({
                     name={'ASSET_CONDITION'}
                     disabled={isAllocationReadOnly}
                     className={inputClass(errors.ASSET_CONDITION, isAllocationReadOnly)}
-                    value={values.ASSET_CONDITION || 'New'}
+                    value={values.ASSET_CONDITION || ''}
                     onChange={onChange}
                   >
+                    <option value={''} hidden>--Select Asset Condition--</option>
                     {conditionOptions.map((opt) => (
                       <option key={opt.value} value={opt.value}>
                         {opt.label}
@@ -656,9 +664,10 @@ function AssetBookRegisterForm({
                     name={'ASSET_STATUS'}
                     disabled={isAllocationReadOnly}
                     className={inputClass(errors.ASSET_STATUS, isAllocationReadOnly)}
-                    value={values.ASSET_STATUS || 'In Stock'}
+                    value={values.ASSET_STATUS || ''}
                     onChange={onChange}
                   >
+                    <option value={''} hidden>--Select Asset Status--</option>
                     {assetStatusOptions.map((opt) => (
                       <option key={opt.value} value={opt.value}>
                         {opt.label}
@@ -722,7 +731,7 @@ function AssetBookRegisterForm({
                     aria-describedby={errors.PURCHASE_THROUGH ? 'PURCHASE_THROUGH-error' : undefined}
                     onChange={onChange}
                   >
-                    <option value={''}>--Select Purchase Through--</option>
+                    <option value={''} hidden>--Select Purchase Through--</option>
                     {purchaseThroughOptions.map((opt) => (
                       <option key={opt.value} value={opt.value}>
                         {opt.label}
@@ -772,7 +781,7 @@ function AssetBookRegisterForm({
                     aria-describedby={errors.SUPPLIER_ID ? 'SUPPLIER_ID-error' : undefined}
                     onChange={onChange}
                   >
-                    <option value={''}>--Select Supplier--</option>
+                    <option value={''} hidden>--Select Supplier--</option>
                     {supplierOptions.map((opt) => (
                       <option key={opt.value} value={opt.value}>
                         {opt.label}
@@ -993,7 +1002,7 @@ function AssetBookRegisterForm({
                     value={values.WAR_PROVIDER_TYPE || ''}
                     onChange={onChange}
                   >
-                    <option value={''}>--Select Provider Type--</option>
+                    <option value={''} hidden>--Select Provider Type--</option>
                     {warrantyProviderTypeOptions.map((opt) => (
                       <option key={opt.value} value={opt.value}>
                         {opt.label}
@@ -1011,7 +1020,7 @@ function AssetBookRegisterForm({
                   >
                     Warranty Provider Name
                   </label>
-                  <SearchableSelect
+                  <SearchableSelect hidePlaceholderOption
                     id={'WAR_PROVIDER_SUPPLIER_ID'}
                     name={'WAR_PROVIDER_SUPPLIER_ID'}
                     disabled={!isWarrantyEnabled}
@@ -1245,7 +1254,7 @@ function AssetBookRegisterForm({
                     value={values.GUAR_PROVIDER_TYPE || ''}
                     onChange={onChange}
                   >
-                    <option value={''}>--Select Provider Type--</option>
+                    <option value={''} hidden>--Select Provider Type--</option>
                     {resolvedGuaranteeProviderOptions.map((opt) => (
                       <option key={opt.value} value={opt.value}>
                         {opt.label}
@@ -1263,7 +1272,7 @@ function AssetBookRegisterForm({
                   >
                     Guarantee Provider Name
                   </label>
-                  <SearchableSelect
+                  <SearchableSelect hidePlaceholderOption
                     id={'GUAR_PROVIDER_SUPPLIER_ID'}
                     name={'GUAR_PROVIDER_SUPPLIER_ID'}
                     disabled={!isGuaranteeEnabled}

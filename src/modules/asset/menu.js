@@ -50,11 +50,6 @@ export const assetMenu = [
         key: 'asset-register',
         children: [
           {
-            label: 'Asset Receive Register',
-            key: 'asset-receive-register',
-            path: '/asset/asset-receive-register',
-          },
-          {
             label: 'Asset Book Register',
             key: 'asset-book-register',
             path: '/asset/asset-book-register',
@@ -63,26 +58,6 @@ export const assetMenu = [
             label: 'Asset Movement',
             key: 'asset-movement',
             path: '/asset/asset-movement',
-          },
-          {
-            label: 'Bulk Asset Receive for Split',
-            key: 'bulk-asset-receive-for-split',
-            path: '/asset/bulk-asset-receive-for-split',
-          },
-          {
-            label: 'Asset Assign to Employee',
-            key: 'asset-assign-to-employee',
-            path: '/asset/asset-assign-to-employee',
-          },
-          {
-            label: 'Asset Return from Employee',
-            key: 'asset-return-from-employee',
-            path: '/asset/asset-return-from-employee',
-          },
-          {
-            label: 'Asset Transfer',
-            key: 'asset-transfer',
-            path: '/asset/asset-transfer',
           },
           {
             label: 'Maintenance / AMC',

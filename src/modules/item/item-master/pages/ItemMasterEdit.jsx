@@ -17,6 +17,7 @@ import {
   loadAssetOwnerOptions,
   loadDepreciationMethodOptions,
   loadItemAttributeOptions,
+  loadItemBrandOptions,
   loadItemCategoryOptions,
   loadItemSpecificationOptions,
   loadItemStoreOptions,
@@ -51,6 +52,7 @@ function ItemMasterEdit() {
   const [deprMethodOptions, setDeprMethodOptions] = useState([])
   const [assetOwnerOptions, setAssetOwnerOptions] = useState([])
   const [categoryOptions, setCategoryOptions] = useState([])
+  const [brandOptions, setBrandOptions] = useState([])
   const [storeOptions, setStoreOptions] = useState([])
   const [warehouseOptions, setWarehouseOptions] = useState([])
   const [attributeOptions, setAttributeOptions] = useState([])
@@ -78,11 +80,12 @@ function ItemMasterEdit() {
       loadDepreciationMethodOptions(sessionBuId).catch(() => []),
       loadAssetOwnerOptions(sessionBuId, sessionGroupId).catch(() => []),
       loadItemCategoryOptions(sessionBuId).catch(() => []),
+      loadItemBrandOptions(sessionBuId, sessionGroupId).catch(() => []),
       loadItemStoreOptions(sessionBuId, sessionGroupId).catch(() => []),
       loadItemWarehouseOptions(sessionBuId, sessionGroupId).catch(() => []),
       loadItemAttributeOptions(sessionBuId, sessionGroupId).catch(() => []),
     ])
-      .then(([record, users, employees, uoms, specs, items, deprMethods, assetOwners, categories, stores, warehouses, attributes]) => {
+      .then(([record, users, employees, uoms, specs, items, deprMethods, assetOwners, categories, brands, stores, warehouses, attributes]) => {
         if (!active) return
         const userList = Array.isArray(users) ? users : users?.content || users?.data || []
         const userMap = new Map(
@@ -120,6 +123,7 @@ function ItemMasterEdit() {
         setDeprMethodOptions(Array.isArray(deprMethods) ? deprMethods : [])
         setAssetOwnerOptions(Array.isArray(assetOwners) ? assetOwners : [])
         setCategoryOptions(Array.isArray(categories) ? categories : [])
+        setBrandOptions(Array.isArray(brands) ? brands : [])
         setStoreOptions(Array.isArray(stores) ? stores : [])
         setWarehouseOptions(Array.isArray(warehouses) ? warehouses : [])
         setAttributeOptions(Array.isArray(attributes) ? attributes : [])
@@ -189,8 +193,6 @@ function ItemMasterEdit() {
         next.DEPRECIATION_RATE = ''
         next.DEPRECIATION_FREQUENCY = ''
         next.ASSET_NATURE = ''
-        next.ASSET_OWNER_ID = ''
-        next.ASSET_OWNER_NAME = ''
       }
       if (field === 'IS_SALES_ITEM') {
         if (String(value) !== '1') {
@@ -287,11 +289,7 @@ function ItemMasterEdit() {
 
     const newOpt = {
       value: String(newRecord.id),
-      label:
-        newRecord.specName ||
-        newRecord.name ||
-        (newRecord.specCode ? `${newRecord.specCode}` : String(newRecord.id)),
-      specCode: newRecord.specCode || '',
+      label: newRecord.specName || newRecord.name || String(newRecord.id),
       sortOrder: newRecord.sortOrder,
     }
 
@@ -605,6 +603,7 @@ function ItemMasterEdit() {
         deprMethodOptions={deprMethodOptions}
         assetOwnerOptions={assetOwnerOptions}
         categoryOptions={categoryOptions}
+        brandOptions={brandOptions}
         storeOptions={storeOptions}
         warehouseOptions={warehouseOptions}
         attributeOptions={attributeOptions}

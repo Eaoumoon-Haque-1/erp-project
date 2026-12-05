@@ -13,7 +13,7 @@ export const itemSpecificationApi = {
 
   /**
    * Retrieves all item specifications with optional filtering.
-   * @param {object} [params={}] Filter params (bgId, buId, specName, specCode, status)
+   * @param {object} [params={}] Filter params (bgId, buId, specName, status)
    */
   list: (params = {}) =>
     unwrapApiResponse(
@@ -28,7 +28,14 @@ export const itemSpecificationApi = {
     ),
 
   /**
-   * Generates the next sequential specification code (e.g. SPEC-00001).
+   * Creates multiple item specifications in a single ordered batch.
+   * @param {Array<object>} payload Ordered list of item specification payloads
+   */
+  createBulk: (payload) =>
+    unwrapApiResponse(apiClient.post(`${RESOURCE_PATH}/bulk`, payload)),
+
+  /**
+   * Retrieves the next sort order for item specifications.
    * @param {number|string} buId Business Unit ID
    */
   getNextCode: (buId) =>

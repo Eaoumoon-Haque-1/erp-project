@@ -144,7 +144,7 @@ export function mapAssetBookRegisterFromApi(
       deptOpt?.label ||
       (apiData.assetOwnerId ? `Department #${apiData.assetOwnerId}` : ''),
 
-    ALLOCATION_TYPE: apiData.allocationType || 'Employee Based',
+    ALLOCATION_TYPE: apiData.allocationType || '',
     ALLOCATION_REF_ID: apiData.allocationRefId ? String(apiData.allocationRefId) : '',
     ALLOCATION_REF_NAME: (() => {
       const refId = String(apiData.allocationRefId ?? '')
@@ -166,9 +166,9 @@ export function mapAssetBookRegisterFromApi(
       return emp?.label || empOpt?.label || empMap.get(refId) || `Employee #${refId}`
     })(),
 
-    USAGE_STATUS: apiData.usageStatus || 'In Use',
-    ASSET_CONDITION: apiData.assetCondition || 'New',
-    ASSET_STATUS: apiData.assetStatus || 'In Stock',
+    USAGE_STATUS: apiData.usageStatus || '',
+    ASSET_CONDITION: apiData.assetCondition || '',
+    ASSET_STATUS: apiData.assetStatus || '',
     ALLOCATION_DATE: apiData.allocationDate || '',
 
     PURCHASE_THROUGH: apiData.purchaseThrough || '',
@@ -401,13 +401,13 @@ export function mapAssetBookRegisterToApi(formValues, context = {}) {
       : null,
     assetOwnerId: formValues.ASSET_OWNER_ID ? Number(formValues.ASSET_OWNER_ID) : null,
 
-    allocationType: formValues.ALLOCATION_TYPE || 'Employee Based',
+    allocationType: (formValues.ALLOCATION_TYPE || '').trim() || null,
     allocationRefId: formValues.ALLOCATION_REF_ID
       ? Number(formValues.ALLOCATION_REF_ID)
       : null,
-    usageStatus: formValues.USAGE_STATUS || 'In Use',
-    assetCondition: formValues.ASSET_CONDITION || 'New',
-    assetStatus: formValues.ASSET_STATUS || 'In Stock',
+    usageStatus: (formValues.USAGE_STATUS || '').trim() || null,
+    assetCondition: (formValues.ASSET_CONDITION || '').trim() || null,
+    assetStatus: (formValues.ASSET_STATUS || '').trim() || null,
     allocationDate: formValues.ALLOCATION_DATE || null,
 
     purchaseThrough: (formValues.PURCHASE_THROUGH || '').trim() || null,

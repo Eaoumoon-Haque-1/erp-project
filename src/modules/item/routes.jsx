@@ -1,6 +1,7 @@
 /**
  * @file Route definitions for the Item module.
  */
+import ItemSpecificationBulkCreate from './item-specification/pages/ItemSpecificationBulkCreate'
 import ItemSpecificationCreate from './item-specification/pages/ItemSpecificationCreate'
 import ItemSpecificationEdit from './item-specification/pages/ItemSpecificationEdit'
 import ItemSpecificationList from './item-specification/pages/ItemSpecificationList'
@@ -9,6 +10,7 @@ import ItemMasterCreate from './item-master/pages/ItemMasterCreate'
 import ItemMasterEdit from './item-master/pages/ItemMasterEdit'
 import ItemMasterList from './item-master/pages/ItemMasterList'
 import ItemMasterView from './item-master/pages/ItemMasterView'
+import ItemAttributeBulkCreate from './item-attribute/pages/ItemAttributeBulkCreate'
 import ItemAttributeCreate from './item-attribute/pages/ItemAttributeCreate'
 import ItemAttributeEdit from './item-attribute/pages/ItemAttributeEdit'
 import ItemAttributeList from './item-attribute/pages/ItemAttributeList'
@@ -17,6 +19,7 @@ import ItemUomCreate from './item-uom/pages/ItemUomCreate'
 import ItemUomEdit from './item-uom/pages/ItemUomEdit'
 import ItemUomList from './item-uom/pages/ItemUomList'
 import ItemUomView from './item-uom/pages/ItemUomView'
+import ItemCategoryBulkCreate from './item-category/pages/ItemCategoryBulkCreate'
 import ItemCategoryCreate from './item-category/pages/ItemCategoryCreate'
 import ItemCategoryEdit from './item-category/pages/ItemCategoryEdit'
 import ItemCategoryList from './item-category/pages/ItemCategoryList'
@@ -42,6 +45,10 @@ export const itemRoutes = [
   {
     path: 'item/item-specification/create',
     element: <ItemSpecificationCreate />,
+  },
+  {
+    path: 'item/item-specification/bulk-create',
+    element: <ItemSpecificationBulkCreate />,
   },
   {
     path: 'item/item-specification/:id/edit',
@@ -76,6 +83,10 @@ export const itemRoutes = [
     element: <ItemAttributeCreate />,
   },
   {
+    path: 'item/item-attribute/bulk-create',
+    element: <ItemAttributeBulkCreate />,
+  },
+  {
     path: 'item/item-attribute/:id/edit',
     element: <ItemAttributeEdit />,
   },
@@ -106,6 +117,10 @@ export const itemRoutes = [
   {
     path: 'item/item-category/create',
     element: <ItemCategoryCreate />,
+  },
+  {
+    path: 'item/item-category/bulk-create',
+    element: <ItemCategoryBulkCreate />,
   },
   {
     path: 'item/item-category/:id/edit',

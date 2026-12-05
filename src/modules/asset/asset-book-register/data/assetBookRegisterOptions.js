@@ -189,11 +189,18 @@ export async function loadAssetBookRegisterReferences(buId, bgId) {
 
   const activeRawItemMasters = itemMastersList.filter((r) => {
     const isActive = String(r.status ?? r.STATUS ?? 1) === '1'
+    const rawAssetFlag = String(
+      r.isAssetItem ?? r.is_asset_item ?? r.IS_ASSET_ITEM ?? '',
+    )
+      .trim()
+      .toLowerCase()
+    const isAssetItem =
+      rawAssetFlag === '1' || rawAssetFlag === 'yes' || rawAssetFlag === 'true'
     const itemBgId = String(r.bgId ?? r.bg_id ?? r.BG_ID ?? '')
     const itemBuId = String(r.buId ?? r.bu_id ?? r.BU_ID ?? '')
     const matchesBg = effectiveBgId ? itemBgId === String(effectiveBgId) : true
     const matchesBu = effectiveBuId ? itemBuId === String(effectiveBuId) : true
-    return isActive && matchesBg && matchesBu
+    return isActive && isAssetItem && matchesBg && matchesBu
   })
 
   // Index all item masters (including fallback) so child items are always resolvable
@@ -305,7 +312,9 @@ export async function loadAssetBookRegisterReferences(buId, bgId) {
   // Dropdown options derived from item_master table
   const itemMasterOptions = activeRawItemMasters.map((r) => {
     const id = String(r.id ?? r.ID ?? '')
-    const name = r.itemName || r.item_name || ''
+    const name = String(r.itemName || r.item_name || '').trim()
+    const itemCode = String(r.itemCode || r.item_code || '').trim()
+    const displayLabel = name ? (itemCode ? `${name} (${itemCode})` : name) : itemCode || id
     const isSet =
       String(r.isSetItem ?? r.is_set_item ?? '').toLowerCase() === '1' ||
       String(r.isSetItem ?? r.is_set_item ?? '').toLowerCase() === 'yes' ||
@@ -321,9 +330,10 @@ export async function loadAssetBookRegisterReferences(buId, bgId) {
     const assetOwnerId =
       (r.assetOwnerId ?? r.asset_owner_id) != null && String(r.assetOwnerId ?? r.asset_owner_id) !== ''
         ? String(r.assetOwnerId ?? r.asset_owner_id)
-        : category?.assetOwnerId || ''
-    const assetOwnerName =
-      r.assetOwnerName || (assetOwnerId ? departmentNameMap.get(assetOwnerId) || '' : '')
+        : ''
+    const assetOwnerName = assetOwnerId
+      ? r.assetOwnerName || departmentNameMap.get(assetOwnerId) || ''
+      : ''
 
     const depriMethodId = depriciationMethodId || category?.depriMethodId || (category ? category.id : '')
     const depriMethodName =
@@ -515,7 +525,8 @@ export async function loadAssetBookRegisterReferences(buId, bgId) {
 
     return {
       value: id,
-      label: name || id,
+      label: displayLabel,
+      itemCode,
       isSetItem: isSet ? 1 : 0,
       itemUnit,
       assetMajorCategoryId,
@@ -620,8 +631,8 @@ export async function loadAssetBookRegisterReferences(buId, bgId) {
     }
   })
 
-  // When item_master records are available, use itemMasterOptions; otherwise fallback to legacy options
-  const itemOptions = itemMasterOptions.length > 0 ? itemMasterOptions : legacyItemOptions
+  // Asset Item dropdown strictly uses active asset items from item_master (bg_id & bu_id scoped)
+  const itemOptions = itemMasterOptions
 
   const categoryOptions = categoryList
     .filter((r) => String(r.status ?? 1) === '1')

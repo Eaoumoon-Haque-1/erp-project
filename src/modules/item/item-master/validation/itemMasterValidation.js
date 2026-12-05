@@ -50,6 +50,12 @@ export const initialItemMasterValues = {
   IS_ASSET_ITEM: '0',
   IS_SALES_ITEM: '0',
   SALES_RATE_TYPE: 'Item wise',
+  SALES_WARRANTY: '0',
+  SALES_GUARANTEE: '0',
+  WARRANTY_DAYS: '',
+  WARRANTY_CRITERIA: '',
+  GUARANTEE_DAYS: '',
+  GUARANTEE_CRITERIA: '',
   IS_IMPORT_ITEM: '0',
   IS_SET_ITEM: '0',
 
@@ -79,6 +85,8 @@ export const initialItemMasterValues = {
   IS_BARCH_TRACKING: '0',
 
   ITEM_CATEGORY_ID: '',
+  ITEM_BRAND_ID: '',
+  ITEM_BRAND_NAME: '',
   ITEM_STORE_ID: '',
   ITEM_STORE_NAME: '',
   ITEM_WAREHOUSE_ID: '',
@@ -105,6 +113,14 @@ export function validateItemMaster(values) {
     errors.ITEM_NAME = 'Item Name is required'
   } else if (String(values.ITEM_NAME).trim().length > 255) {
     errors.ITEM_NAME = 'Item Name cannot exceed 255 characters'
+  }
+
+  if (!values.UOM_ID || !String(values.UOM_ID).trim()) {
+    errors.UOM_ID = 'Item Unit is required'
+  }
+
+  if (!values.ASSET_OWNER_ID || !String(values.ASSET_OWNER_ID).trim()) {
+    errors.ASSET_OWNER_ID = 'Asset Owner is required'
   }
 
   // Duplicate item validation in Item Set
@@ -151,6 +167,26 @@ export function validateItemMaster(values) {
         errors[`SALES_RATE_DATE_${idx}`] = 'From Date cannot be greater than To Date'
       }
     })
+  }
+
+  // Sales Warranty / Guarantee criteria word limit validation (max 1000 words)
+  const countWords = (text) => {
+    const trimmed = String(text || '').trim()
+    return trimmed ? trimmed.split(/\s+/).length : 0
+  }
+  const isSalesWarranty =
+    isSales &&
+    (String(values.SALES_WARRANTY) === '1' ||
+      String(values.SALES_WARRANTY).toLowerCase() === 'yes')
+  if (isSalesWarranty && countWords(values.WARRANTY_CRITERIA) > 1000) {
+    errors.WARRANTY_CRITERIA = 'Warranty Criteria cannot exceed 1000 words'
+  }
+  const isSalesGuarantee =
+    isSales &&
+    (String(values.SALES_GUARANTEE) === '1' ||
+      String(values.SALES_GUARANTEE).toLowerCase() === 'yes')
+  if (isSalesGuarantee && countWords(values.GUARANTEE_CRITERIA) > 1000) {
+    errors.GUARANTEE_CRITERIA = 'Guarantee Criteria cannot exceed 1000 words'
   }
 
   return {

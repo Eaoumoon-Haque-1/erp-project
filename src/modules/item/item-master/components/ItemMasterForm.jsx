@@ -70,6 +70,7 @@ function ItemMasterForm({
   deprMethodOptions = [],
   assetOwnerOptions = [],
   categoryOptions = [],
+  brandOptions = [],
   storeOptions = [],
   warehouseOptions = [],
   attributeOptions = [],
@@ -205,7 +206,16 @@ function ItemMasterForm({
   const isSetItem = isCheckedFlag(values.IS_SET_ITEM)
   const isAssetItem = isCheckedFlag(values.IS_ASSET_ITEM)
   const isSalesItem = isCheckedFlag(values.IS_SALES_ITEM)
+  const isSalesWarranty = isSalesItem && isCheckedFlag(values.SALES_WARRANTY)
+  const isSalesGuarantee = isSalesItem && isCheckedFlag(values.SALES_GUARANTEE)
   const isImportItem = isCheckedFlag(values.IS_IMPORT_ITEM)
+
+  const countWords = (text) => {
+    const trimmed = String(text || '').trim()
+    return trimmed ? trimmed.split(/\s+/).length : 0
+  }
+  const warrantyCriteriaWordCount = countWords(values.WARRANTY_CRITERIA)
+  const guaranteeCriteriaWordCount = countWords(values.GUARANTEE_CRITERIA)
 
   const salesRateType =
     String(values.SALES_RATE_TYPE || 'Item wise').trim().toLowerCase() === 'attribute wise'
@@ -229,16 +239,19 @@ function ItemMasterForm({
       })
 
   const effectiveActiveTab =
-    (!isSetItem && activeTab === 'set') ||
+    (isSetItem && activeTab === 'specification') ||
+      (!isSetItem && activeTab === 'set') ||
       (!isAssetItem && activeTab === 'asset') ||
       (!isImportItem && activeTab === 'import') ||
       (!showItemRateTab && activeTab === 'item_rate') ||
-      (!showItemAttributeTab && activeTab === 'item_attribute')
-      ? 'specification'
+      (!showItemAttributeTab && activeTab === 'item_attribute') ||
+      (!isSalesWarranty && activeTab === 'sales_warranty') ||
+      (!isSalesGuarantee && activeTab === 'sales_guarantee')
+      ? (isSetItem ? 'set' : 'specification')
       : activeTab
 
   const tabs = [
-    { id: 'specification', label: 'Item Specification', count: itemSpecifications.length },
+    ...(!isSetItem ? [{ id: 'specification', label: 'Item Specification', count: itemSpecifications.length }] : []),
     ...(isSetItem ? [{ id: 'set', label: 'Item Set', count: itemSets.length }] : []),
     ...(isAssetItem ? [{ id: 'asset', label: 'Asset Management' }] : []),
     ...(showItemRateTab
@@ -247,6 +260,8 @@ function ItemMasterForm({
     ...(showItemAttributeTab
       ? [{ id: 'item_attribute', label: 'Item Attributes', count: itemAttributeRates.length }]
       : []),
+    ...(isSalesWarranty ? [{ id: 'sales_warranty', label: 'Sales Warranty' }] : []),
+    ...(isSalesGuarantee ? [{ id: 'sales_guarantee', label: 'Sales Guarantee' }] : []),
     ...(isImportItem ? [{ id: 'import', label: 'Import Management' }] : []),
     { id: 'inventory', label: 'Inventory Management' },
     { id: 'audit_log', label: 'Audit Log' },
@@ -263,10 +278,10 @@ function ItemMasterForm({
           </h3>
         </div>
 
-        {/* Row 1: Item Name & Item Unit */}
-        <div className={'grid grid-cols-1 md:grid-cols-5 gap-6 items-start'}>
-          {/* 1. Item Name (ONLY mandatory field) */}
-          <div className={'md:col-span-2'}>
+        {/* Row 1: Item Name, Item Unit & Asset Owner */}
+        <div className={'grid grid-cols-1 md:grid-cols-3 gap-4 items-start'}>
+          {/* 1. Item Name */}
+          <div>
             <label className={'block text-xs font-semibold text-gray-700 mb-1'}>
               Item Name <span className={'text-rose-500 font-bold ml-0.5'}>*</span>
             </label>
@@ -289,10 +304,10 @@ function ItemMasterForm({
             <FieldError id={`${formId}-item-name-error`} message={errors.ITEM_NAME} />
           </div>
 
-          {/* 2. Item Unit (Optional Dropdown from item_uom table) */}
-          <div className={'md:col-span-2'}>
+          {/* 2. Item Unit (Mandatory Dropdown from item_uom table) */}
+          <div>
             <label className={'block text-xs font-semibold text-gray-700 mb-1'}>
-              Item Unit
+              Item Unit <span className={'text-rose-500 font-bold ml-0.5'}>*</span>
             </label>
             {readOnly ? (
               <div className={'h-8 px-2.5 py-1 bg-gray-100 text-gray-700 rounded text-xs flex items-center border border-gray-200'}>
@@ -301,11 +316,12 @@ function ItemMasterForm({
                   '-'}
               </div>
             ) : (
-              <SearchableSelect
+              <SearchableSelect hidePlaceholderOption
                 id={`${formId}-uom-id`}
                 name={'UOM_ID'}
                 value={String(values.UOM_ID || '')}
-                placeholder={'--Select Unit (Optional)--'}
+                placeholder={'--Select Unit--'}
+                error={Boolean(errors.UOM_ID)}
                 inputClassName={'h-8'}
                 options={uomOptions}
                 fallbackDisplay={values.UOM_NAME || ''}
@@ -320,17 +336,50 @@ function ItemMasterForm({
                 }}
               />
             )}
+            <FieldError id={`${formId}-uom-id-error`} message={errors.UOM_ID} />
           </div>
 
-          {/* Column 5 is left intentionally empty to match the reference image layout */}
-          <div className={'hidden md:block'} />
+          {/* 3. Asset Owner (Mandatory Dropdown from HR_DEPT_GROUP active, bg_id & bu_id wise -> DEPT_ID) */}
+          <div>
+            <label
+              htmlFor={`${formId}-asset-owner`}
+              className={'block text-xs font-semibold text-gray-700 mb-1'}
+            >
+              Asset Owner <span className={'text-rose-500 font-bold ml-0.5'}>*</span>
+            </label>
+            {readOnly ? (
+              <div className={'h-8 px-2.5 py-1 bg-gray-100 text-gray-700 rounded text-xs flex items-center border border-gray-200 font-medium'}>
+                {values.ASSET_OWNER_NAME ||
+                  assetOwnerOptions.find((o) => String(o.value) === String(values.ASSET_OWNER_ID))?.label ||
+                  '-'}
+              </div>
+            ) : (
+              <SearchableSelect hidePlaceholderOption
+                id={`${formId}-asset-owner`}
+                name={'ASSET_OWNER_ID'}
+                value={String(values.ASSET_OWNER_ID || '')}
+                placeholder={'--Select Asset Owner--'}
+                error={Boolean(errors.ASSET_OWNER_ID)}
+                inputClassName={'h-8'}
+                options={assetOwnerOptions}
+                fallbackDisplay={values.ASSET_OWNER_NAME || ''}
+                onChange={(val) => {
+                  onChange('ASSET_OWNER_ID', val || '')
+                  const opt = assetOwnerOptions.find((o) => String(o.value) === String(val))
+                  if (opt) {
+                    onChange('ASSET_OWNER_NAME', opt.label)
+                  } else if (!val) {
+                    onChange('ASSET_OWNER_NAME', '')
+                  }
+                }}
+              />
+            )}
+            <FieldError id={`${formId}-asset-owner-error`} message={errors.ASSET_OWNER_ID} />
+          </div>
         </div>
 
         {/* Row 2: Controls Grid: Switches (All Optional) */}
-        <div
-          className={`grid grid-cols-2 sm:grid-cols-3 ${isSalesItem ? 'md:grid-cols-6' : 'md:grid-cols-5'
-            } gap-6 pt-1 items-start`}
-        >
+        <div className={'flex flex-wrap gap-x-6 gap-y-4 pt-1 items-start'}>
           {/* 3. Is Asset ? (Default No) */}
           <div>
             <span className={'block text-xs font-semibold text-gray-700 mb-1'}>
@@ -399,7 +448,91 @@ function ItemMasterForm({
             )}
           </div>
 
-          {/* 4b. Sales Rate (Visible only when Is Sales Item ? == Yes; Item wise / Attribute wise) */}
+          {/* 4b. Sales Warranty (Visible only when Is Sales Item ? == Yes; Default No) */}
+          {isSalesItem && (
+            <div>
+              <span className={'block text-xs font-semibold text-gray-700 mb-1'}>
+                Sales Warranty
+              </span>
+              {readOnly ? (
+                <span
+                  className={`inline-flex items-center px-2.5 py-0.5 rounded text-xs font-semibold ${isCheckedFlag(values.SALES_WARRANTY)
+                    ? 'bg-teal-50 text-teal-700 border border-teal-200'
+                    : 'bg-gray-100 text-gray-600 border border-gray-200'
+                    }`}
+                >
+                  {isCheckedFlag(values.SALES_WARRANTY) ? 'Yes' : 'No'}
+                </span>
+              ) : (
+                <div className={'flex items-center h-8'}>
+                  <label className={'erp-switch-field cursor-pointer !h-8 !w-auto !text-xs gap-2 flex items-center'}>
+                    <input
+                      id={`${formId}-sales-warranty`}
+                      className={'erp-switch-control'}
+                      type={'checkbox'}
+                      role={'switch'}
+                      name={'SALES_WARRANTY'}
+                      checked={isCheckedFlag(values.SALES_WARRANTY)}
+                      onChange={(e) => {
+                        const checked = e.target.checked
+                        onChange('SALES_WARRANTY', checked ? '1' : '0')
+                        if (checked) {
+                          setActiveTab('sales_warranty')
+                        }
+                      }}
+                    />
+                    <span className={'text-xs font-medium text-gray-700 select-none'}>
+                      {isCheckedFlag(values.SALES_WARRANTY) ? 'Yes' : 'No'}
+                    </span>
+                  </label>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* 4c. Sales Guarantee (Visible only when Is Sales Item ? == Yes; Default No) */}
+          {isSalesItem && (
+            <div>
+              <span className={'block text-xs font-semibold text-gray-700 mb-1'}>
+                Sales Guarantee
+              </span>
+              {readOnly ? (
+                <span
+                  className={`inline-flex items-center px-2.5 py-0.5 rounded text-xs font-semibold ${isCheckedFlag(values.SALES_GUARANTEE)
+                    ? 'bg-teal-50 text-teal-700 border border-teal-200'
+                    : 'bg-gray-100 text-gray-600 border border-gray-200'
+                    }`}
+                >
+                  {isCheckedFlag(values.SALES_GUARANTEE) ? 'Yes' : 'No'}
+                </span>
+              ) : (
+                <div className={'flex items-center h-8'}>
+                  <label className={'erp-switch-field cursor-pointer !h-8 !w-auto !text-xs gap-2 flex items-center'}>
+                    <input
+                      id={`${formId}-sales-guarantee`}
+                      className={'erp-switch-control'}
+                      type={'checkbox'}
+                      role={'switch'}
+                      name={'SALES_GUARANTEE'}
+                      checked={isCheckedFlag(values.SALES_GUARANTEE)}
+                      onChange={(e) => {
+                        const checked = e.target.checked
+                        onChange('SALES_GUARANTEE', checked ? '1' : '0')
+                        if (checked) {
+                          setActiveTab('sales_guarantee')
+                        }
+                      }}
+                    />
+                    <span className={'text-xs font-medium text-gray-700 select-none'}>
+                      {isCheckedFlag(values.SALES_GUARANTEE) ? 'Yes' : 'No'}
+                    </span>
+                  </label>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* 4d. Sales Rate (Visible only when Is Sales Item ? == Yes; Item wise / Attribute wise) */}
           {isSalesItem && (
             <div>
               <span className={'block text-xs font-semibold text-gray-700 mb-1'}>
@@ -562,7 +695,7 @@ function ItemMasterForm({
                 className={[
                   'inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-t border-b-2 -mb-[1px] transition-colors cursor-pointer select-none',
                   isActive
-                    ? 'bg-white text-[#038b8d] border-[#038b8d] shadow-xs'
+                    ? 'bg-[#038b8d] text-white border-[#038b8d] shadow-xs'
                     : 'text-gray-600 hover:text-gray-900 border-transparent hover:bg-gray-100/70',
                 ].join(' ')}
               >
@@ -570,7 +703,7 @@ function ItemMasterForm({
                 {tab.count !== undefined && tab.count > 0 && (
                   <span
                     className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${isActive
-                      ? 'bg-teal-100 text-[#038b8d]'
+                      ? 'bg-white/20 text-white'
                       : 'bg-gray-200 text-gray-600'
                       }`}
                   >
@@ -585,7 +718,7 @@ function ItemMasterForm({
         {/* Tab Body */}
         <div className={'p-5'}>
           {/* Tab 1: Item Specification */}
-          {effectiveActiveTab === 'specification' && (
+          {!isSetItem && effectiveActiveTab === 'specification' && (
             <div className={'space-y-4'}>
               <div className={'flex items-center justify-between pb-2 border-b border-gray-100'}>
                 <div className={'flex items-center gap-2'}>
@@ -714,7 +847,7 @@ function ItemMasterForm({
                                 </span>
                               ) : (
                                 <div>
-                                  <SearchableSelect
+                                  <SearchableSelect hidePlaceholderOption
                                     id={`item-spec-${index}`}
                                     name={`SPECIFICATION_${index}`}
                                     value={specIdStr}
@@ -955,7 +1088,7 @@ function ItemMasterForm({
                                 </span>
                               ) : (
                                 <div>
-                                  <SearchableSelect
+                                  <SearchableSelect hidePlaceholderOption
                                     id={`item-set-${index}`}
                                     name={`SET_ITEM_${index}`}
                                     value={itemIdStr}
@@ -1077,7 +1210,7 @@ function ItemMasterForm({
                         '-'}
                     </div>
                   ) : (
-                    <SearchableSelect
+                    <SearchableSelect hidePlaceholderOption
                       id={`${formId}-depr-method`}
                       name={'DEPRICIATION_METHOD_ID'}
                       value={String(values.DEPRICIATION_METHOD_ID || '')}
@@ -1156,7 +1289,7 @@ function ItemMasterForm({
                       {values.DEPRECIATION_FREQUENCY || '-'}
                     </div>
                   ) : (
-                    <SearchableSelect
+                    <SearchableSelect hidePlaceholderOption
                       id={`${formId}-depr-freq`}
                       name={'DEPRECIATION_FREQUENCY'}
                       value={values.DEPRECIATION_FREQUENCY || ''}
@@ -1170,7 +1303,7 @@ function ItemMasterForm({
                 </div>
               </div>
 
-              {/* Row 2: Asset Nature, Asset Owner */}
+              {/* Row 2: Asset Nature */}
               <div className={'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4'}>
                 <div>
                   <label
@@ -1184,7 +1317,7 @@ function ItemMasterForm({
                       {values.ASSET_NATURE || '-'}
                     </div>
                   ) : (
-                    <SearchableSelect
+                    <SearchableSelect hidePlaceholderOption
                       id={`${formId}-asset-nature`}
                       name={'ASSET_NATURE'}
                       value={values.ASSET_NATURE || ''}
@@ -1193,42 +1326,6 @@ function ItemMasterForm({
                       options={assetNatureOptions}
                       fallbackDisplay={values.ASSET_NATURE || ''}
                       onChange={(val) => onChange('ASSET_NATURE', val || '')}
-                    />
-                  )}
-                </div>
-
-                {/* Asset Owner (from HR_DEPT_GROUP active, bg_id & bu_id wise -> DEPT_ID) */}
-                <div>
-                  <label
-                    htmlFor={`${formId}-asset-owner`}
-                    className={'block text-xs font-semibold text-gray-700 mb-1'}
-                  >
-                    Asset Owner
-                  </label>
-                  {readOnly ? (
-                    <div className={'h-8 px-2.5 py-1 bg-gray-100 text-gray-700 rounded text-xs flex items-center border border-gray-200 font-medium'}>
-                      {values.ASSET_OWNER_NAME ||
-                        assetOwnerOptions.find((o) => String(o.value) === String(values.ASSET_OWNER_ID))?.label ||
-                        '-'}
-                    </div>
-                  ) : (
-                    <SearchableSelect
-                      id={`${formId}-asset-owner`}
-                      name={'ASSET_OWNER_ID'}
-                      value={String(values.ASSET_OWNER_ID || '')}
-                      placeholder={'--Select Asset Owner--'}
-                      inputClassName={'h-8'}
-                      options={assetOwnerOptions}
-                      fallbackDisplay={values.ASSET_OWNER_NAME || ''}
-                      onChange={(val) => {
-                        onChange('ASSET_OWNER_ID', val || '')
-                        const opt = assetOwnerOptions.find((o) => String(o.value) === String(val))
-                        if (opt) {
-                          onChange('ASSET_OWNER_NAME', opt.label)
-                        } else if (!val) {
-                          onChange('ASSET_OWNER_NAME', '')
-                        }
-                      }}
                     />
                   )}
                 </div>
@@ -1424,9 +1521,8 @@ function ItemMasterForm({
                             <td className={'px-2.5 py-1.5'}>
                               <div className={'flex items-center justify-center'}>
                                 <label
-                                  className={`erp-switch-field justify-center !h-auto !w-auto !text-xs gap-2 ${
-                                    readOnly ? 'cursor-not-allowed opacity-90' : 'cursor-pointer'
-                                  }`}
+                                  className={`erp-switch-field justify-center !h-auto !w-auto !text-xs gap-2 ${readOnly ? 'cursor-not-allowed opacity-90' : 'cursor-pointer'
+                                    }`}
                                 >
                                   <input
                                     id={`sales-rate-status-${index}`}
@@ -1616,7 +1712,7 @@ function ItemMasterForm({
                                 </span>
                               ) : (
                                 <div>
-                                  <SearchableSelect
+                                  <SearchableSelect hidePlaceholderOption
                                     id={`attr-rate-select-${index}`}
                                     name={`ATTRIBUTE_ID_${index}`}
                                     value={attrIdStr}
@@ -1934,6 +2030,160 @@ function ItemMasterForm({
             </div>
           )}
 
+          {/* Sales Warranty Tab */}
+          {effectiveActiveTab === 'sales_warranty' && isSalesWarranty && (
+            <div className={'space-y-4'}>
+              <div className={'flex items-center gap-2 pb-2 border-b border-gray-100'}>
+                <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+                <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
+                  Sales Warranty
+                </h3>
+              </div>
+
+              <div className={'grid grid-cols-1 md:grid-cols-3 gap-4'}>
+                <div>
+                  <label
+                    htmlFor={`${formId}-warranty-days`}
+                    className={'block text-xs font-semibold text-gray-700 mb-1'}
+                  >
+                    Warranty Days
+                  </label>
+                  <input
+                    id={`${formId}-warranty-days`}
+                    name={'WARRANTY_DAYS'}
+                    type={'text'}
+                    maxLength={100}
+                    readOnly={readOnly}
+                    value={values.WARRANTY_DAYS ?? ''}
+                    onChange={(e) => onChange('WARRANTY_DAYS', e.target.value)}
+                    placeholder={'Enter Warranty Days (e.g. 365)'}
+                    className={inputClass(errors.WARRANTY_DAYS, readOnly)}
+                  />
+                  <FieldError id={`${formId}-warranty-days-error`} message={errors.WARRANTY_DAYS} />
+                </div>
+              </div>
+
+              <div>
+                <div className={'flex items-center justify-between mb-1'}>
+                  <label
+                    htmlFor={`${formId}-warranty-criteria`}
+                    className={'block text-xs font-semibold text-gray-700'}
+                  >
+                    Warranty Criteria
+                  </label>
+                  <span
+                    className={`text-[11px] font-medium ${
+                      warrantyCriteriaWordCount > 1000 ? 'text-rose-600' : 'text-gray-400'
+                    }`}
+                  >
+                    {warrantyCriteriaWordCount} / 1000 words
+                  </span>
+                </div>
+                <textarea
+                  id={`${formId}-warranty-criteria`}
+                  name={'WARRANTY_CRITERIA'}
+                  rows={6}
+                  readOnly={readOnly}
+                  value={values.WARRANTY_CRITERIA ?? ''}
+                  onChange={(e) => {
+                    const nextVal = e.target.value
+                    const words = nextVal.trim() ? nextVal.trim().split(/\s+/) : []
+                    if (words.length <= 1000 || nextVal.length < String(values.WARRANTY_CRITERIA || '').length) {
+                      onChange('WARRANTY_CRITERIA', nextVal)
+                    }
+                  }}
+                  placeholder={'Enter Warranty Criteria (up to 1000 words)'}
+                  className={[
+                    'w-full px-2.5 py-2 border rounded text-xs text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-teal-500 focus:border-teal-500 transition-colors resize-y',
+                    readOnly ? 'bg-gray-100 text-gray-700 cursor-not-allowed' : 'bg-white',
+                    errors.WARRANTY_CRITERIA ? 'border-rose-500 bg-rose-50/20' : 'border-gray-300',
+                  ].join(' ')}
+                />
+                <FieldError
+                  id={`${formId}-warranty-criteria-error`}
+                  message={errors.WARRANTY_CRITERIA}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Sales Guarantee Tab */}
+          {effectiveActiveTab === 'sales_guarantee' && isSalesGuarantee && (
+            <div className={'space-y-4'}>
+              <div className={'flex items-center gap-2 pb-2 border-b border-gray-100'}>
+                <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+                <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
+                  Sales Guarantee
+                </h3>
+              </div>
+
+              <div className={'grid grid-cols-1 md:grid-cols-3 gap-4'}>
+                <div>
+                  <label
+                    htmlFor={`${formId}-guarantee-days`}
+                    className={'block text-xs font-semibold text-gray-700 mb-1'}
+                  >
+                    Guarantee Days
+                  </label>
+                  <input
+                    id={`${formId}-guarantee-days`}
+                    name={'GUARANTEE_DAYS'}
+                    type={'text'}
+                    maxLength={100}
+                    readOnly={readOnly}
+                    value={values.GUARANTEE_DAYS ?? ''}
+                    onChange={(e) => onChange('GUARANTEE_DAYS', e.target.value)}
+                    placeholder={'Enter Guarantee Days (e.g. 365)'}
+                    className={inputClass(errors.GUARANTEE_DAYS, readOnly)}
+                  />
+                  <FieldError id={`${formId}-guarantee-days-error`} message={errors.GUARANTEE_DAYS} />
+                </div>
+              </div>
+
+              <div>
+                <div className={'flex items-center justify-between mb-1'}>
+                  <label
+                    htmlFor={`${formId}-guarantee-criteria`}
+                    className={'block text-xs font-semibold text-gray-700'}
+                  >
+                    Guarantee Criteria
+                  </label>
+                  <span
+                    className={`text-[11px] font-medium ${
+                      guaranteeCriteriaWordCount > 1000 ? 'text-rose-600' : 'text-gray-400'
+                    }`}
+                  >
+                    {guaranteeCriteriaWordCount} / 1000 words
+                  </span>
+                </div>
+                <textarea
+                  id={`${formId}-guarantee-criteria`}
+                  name={'GUARANTEE_CRITERIA'}
+                  rows={6}
+                  readOnly={readOnly}
+                  value={values.GUARANTEE_CRITERIA ?? ''}
+                  onChange={(e) => {
+                    const nextVal = e.target.value
+                    const words = nextVal.trim() ? nextVal.trim().split(/\s+/) : []
+                    if (words.length <= 1000 || nextVal.length < String(values.GUARANTEE_CRITERIA || '').length) {
+                      onChange('GUARANTEE_CRITERIA', nextVal)
+                    }
+                  }}
+                  placeholder={'Enter Guarantee Criteria (up to 1000 words)'}
+                  className={[
+                    'w-full px-2.5 py-2 border rounded text-xs text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-teal-500 focus:border-teal-500 transition-colors resize-y',
+                    readOnly ? 'bg-gray-100 text-gray-700 cursor-not-allowed' : 'bg-white',
+                    errors.GUARANTEE_CRITERIA ? 'border-rose-500 bg-rose-50/20' : 'border-gray-300',
+                  ].join(' ')}
+                />
+                <FieldError
+                  id={`${formId}-guarantee-criteria-error`}
+                  message={errors.GUARANTEE_CRITERIA}
+                />
+              </div>
+            </div>
+          )}
+
           {/* Tab 5: Inventory Management */}
           {effectiveActiveTab === 'inventory' && (
             <div className={'space-y-4'}>
@@ -1944,9 +2194,9 @@ function ItemMasterForm({
                 </h3>
               </div>
 
-              {/* Row 1: Item Code, Opening Date, Opening Qty, Opening Stock Value */}
+              {/* Inventory Management Fields: Item Code, Item Category, Item Brand, then remaining fields */}
               <div className={'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4'}>
-                {/* Item Code */}
+                {/* 1. Item Code */}
                 <div>
                   <label
                     htmlFor={`${formId}-item-code`}
@@ -1972,7 +2222,79 @@ function ItemMasterForm({
                   )}
                 </div>
 
-                {/* Opening Date */}
+                {/* 2. Item Category */}
+                <div>
+                  <label
+                    htmlFor={`${formId}-item-category`}
+                    className={'block text-xs font-semibold text-gray-700 mb-1'}
+                  >
+                    Item Category
+                  </label>
+                  {readOnly ? (
+                    <div className={'h-8 px-2.5 py-1 bg-gray-100 text-gray-700 rounded text-xs flex items-center border border-gray-200 font-medium'}>
+                      {values.ITEM_CATEGORY_NAME ||
+                        categoryOptions.find((o) => String(o.value) === String(values.ITEM_CATEGORY_ID))?.label ||
+                        '-'}
+                    </div>
+                  ) : (
+                    <SearchableSelect hidePlaceholderOption
+                      id={`${formId}-item-category`}
+                      name={'ITEM_CATEGORY_ID'}
+                      value={String(values.ITEM_CATEGORY_ID || '')}
+                      placeholder={'--Select Item Category--'}
+                      inputClassName={'h-8'}
+                      options={categoryOptions}
+                      fallbackDisplay={values.ITEM_CATEGORY_NAME || ''}
+                      onChange={(val) => {
+                        onChange('ITEM_CATEGORY_ID', val || '')
+                        const opt = categoryOptions.find((o) => String(o.value) === String(val))
+                        if (opt) {
+                          onChange('ITEM_CATEGORY_NAME', opt.label)
+                        } else if (!val) {
+                          onChange('ITEM_CATEGORY_NAME', '')
+                        }
+                      }}
+                    />
+                  )}
+                </div>
+
+                {/* 3. Item Brand (Write-enabled Dropdown from item_brand: Active, bg_id & bu_id wise, alphabetically sorted) */}
+                <div>
+                  <label
+                    htmlFor={`${formId}-item-brand`}
+                    className={'block text-xs font-semibold text-gray-700 mb-1'}
+                  >
+                    Item Brand
+                  </label>
+                  {readOnly ? (
+                    <div className={'h-8 px-2.5 py-1 bg-gray-100 text-gray-700 rounded text-xs flex items-center border border-gray-200 font-medium'}>
+                      {values.ITEM_BRAND_NAME ||
+                        brandOptions.find((o) => String(o.value) === String(values.ITEM_BRAND_ID))?.label ||
+                        '-'}
+                    </div>
+                  ) : (
+                    <SearchableSelect hidePlaceholderOption
+                      id={`${formId}-item-brand`}
+                      name={'ITEM_BRAND_ID'}
+                      value={String(values.ITEM_BRAND_ID || '')}
+                      placeholder={'--Select Item Brand--'}
+                      inputClassName={'h-8'}
+                      options={brandOptions}
+                      fallbackDisplay={values.ITEM_BRAND_NAME || ''}
+                      onChange={(val) => {
+                        onChange('ITEM_BRAND_ID', val || '')
+                        const opt = brandOptions.find((o) => String(o.value) === String(val))
+                        if (opt) {
+                          onChange('ITEM_BRAND_NAME', opt.label)
+                        } else if (!val) {
+                          onChange('ITEM_BRAND_NAME', '')
+                        }
+                      }}
+                    />
+                  )}
+                </div>
+
+                {/* 4. Opening Date */}
                 <div>
                   <label
                     htmlFor={`${formId}-opening-date`}
@@ -1991,7 +2313,7 @@ function ItemMasterForm({
                   />
                 </div>
 
-                {/* Opening Qty */}
+                {/* 5. Opening Qty */}
                 <div>
                   <label
                     htmlFor={`${formId}-opening-qty`}
@@ -2013,7 +2335,7 @@ function ItemMasterForm({
                   />
                 </div>
 
-                {/* Opening Stock Value */}
+                {/* 6. Opening Stock Value */}
                 <div>
                   <label
                     htmlFor={`${formId}-opening-stock-val`}
@@ -2034,11 +2356,8 @@ function ItemMasterForm({
                     className={inputClass(errors.OPENING_STOCK_VALUE, readOnly)}
                   />
                 </div>
-              </div>
 
-              {/* Row 2: Minimum Stock Level, Maximum Stock Level, Reorder Level, Batch Tracking */}
-              <div className={'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4'}>
-                {/* Minimum Stock Level */}
+                {/* 7. Minimum Stock Level */}
                 <div>
                   <label
                     htmlFor={`${formId}-min-stock`}
@@ -2060,7 +2379,7 @@ function ItemMasterForm({
                   />
                 </div>
 
-                {/* Maximum Stock Level */}
+                {/* 8. Maximum Stock Level */}
                 <div>
                   <label
                     htmlFor={`${formId}-max-stock`}
@@ -2082,7 +2401,7 @@ function ItemMasterForm({
                   />
                 </div>
 
-                {/* Reorder Level */}
+                {/* 9. Reorder Level */}
                 <div>
                   <label
                     htmlFor={`${formId}-reorder-level`}
@@ -2104,7 +2423,7 @@ function ItemMasterForm({
                   />
                 </div>
 
-                {/* Batch Tracking */}
+                {/* 10. Batch Tracking */}
                 <div>
                   <span className={'block text-xs font-semibold text-gray-700 mb-1'}>
                     Batch Tracking
@@ -2137,47 +2456,8 @@ function ItemMasterForm({
                     </div>
                   )}
                 </div>
-              </div>
 
-              {/* Row 3: Item Category, Item Store */}
-              <div className={'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4'}>
-                {/* Item Category */}
-                <div>
-                  <label
-                    htmlFor={`${formId}-item-category`}
-                    className={'block text-xs font-semibold text-gray-700 mb-1'}
-                  >
-                    Item Category
-                  </label>
-                  {readOnly ? (
-                    <div className={'h-8 px-2.5 py-1 bg-gray-100 text-gray-700 rounded text-xs flex items-center border border-gray-200 font-medium'}>
-                      {values.ITEM_CATEGORY_NAME ||
-                        categoryOptions.find((o) => String(o.value) === String(values.ITEM_CATEGORY_ID))?.label ||
-                        '-'}
-                    </div>
-                  ) : (
-                    <SearchableSelect
-                      id={`${formId}-item-category`}
-                      name={'ITEM_CATEGORY_ID'}
-                      value={String(values.ITEM_CATEGORY_ID || '')}
-                      placeholder={'--Select Item Category--'}
-                      inputClassName={'h-8'}
-                      options={categoryOptions}
-                      fallbackDisplay={values.ITEM_CATEGORY_NAME || ''}
-                      onChange={(val) => {
-                        onChange('ITEM_CATEGORY_ID', val || '')
-                        const opt = categoryOptions.find((o) => String(o.value) === String(val))
-                        if (opt) {
-                          onChange('ITEM_CATEGORY_NAME', opt.label)
-                        } else if (!val) {
-                          onChange('ITEM_CATEGORY_NAME', '')
-                        }
-                      }}
-                    />
-                  )}
-                </div>
-
-                {/* Item Store (Multiselect) */}
+                {/* 11. Item Store (Multiselect) */}
                 <div>
                   <label
                     htmlFor={`${formId}-item-store`}
@@ -2226,7 +2506,7 @@ function ItemMasterForm({
                   />
                 </div>
 
-                {/* Item Warehouse (Multiselect, filtered by selected Item Store) */}
+                {/* 12. Item Warehouse (Multiselect, filtered by selected Item Store) */}
                 <div>
                   <label
                     htmlFor={`${formId}-item-warehouse`}

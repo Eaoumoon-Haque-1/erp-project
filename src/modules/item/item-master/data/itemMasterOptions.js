@@ -5,6 +5,7 @@
 import { assetLookupValuesApi } from '../../../asset/asset-lookup-value/api/assetLookupValueApi'
 import { departmentsApi } from '../../../hris/department/api/departmentApi'
 import { departmentGroupsApi } from '../../../hris/department-group/api/departmentGroupApi'
+import { itemBrandApi } from '../../item-brand/api/itemBrandApi'
 import { itemCategoryApi } from '../../item-category/api/itemCategoryApi'
 import { itemStoreApi } from '../../item-store/api/itemStoreApi'
 import { itemWarehouseApi } from '../../item-warehouse/api/itemWarehouseApi'
@@ -48,6 +49,30 @@ export async function loadItemCategoryOptions(businessUnitId) {
         value: String(c.id),
         label: c.categoryName || c.name || String(c.id),
       }))
+  } catch {
+    return []
+  }
+}
+
+export async function loadItemBrandOptions(businessUnitId, businessGroupId) {
+  try {
+    const params = { status: 1 }
+    if (businessUnitId) params.buId = businessUnitId
+    if (businessGroupId) params.bgId = businessGroupId
+    const res = await itemBrandApi.list(params)
+    const list = Array.isArray(res) ? res : res?.content || res?.data || []
+    return list
+      .filter((b) => {
+        const isActive = String(b.status ?? '1') === '1'
+        const matchesBg = !businessGroupId || String(b.bgId) === String(businessGroupId)
+        const matchesBu = !businessUnitId || String(b.buId) === String(businessUnitId)
+        return isActive && matchesBg && matchesBu
+      })
+      .map((b) => ({
+        value: String(b.id),
+        label: b.brandName || b.name || String(b.id),
+      }))
+      .sort((a, b) => a.label.localeCompare(b.label))
   } catch {
     return []
   }
@@ -193,12 +218,11 @@ export async function loadItemSpecificationOptions(businessUnitId) {
     .filter((s) => String(s.status ?? '1') !== '0')
     .forEach((s) => {
       const specId = String(s.id)
-      const label = s.specName || s.name || (s.specCode ? `${s.specCode}` : specId)
+      const label = s.specName || s.name || specId
       if (!optionsMap.has(specId)) {
         optionsMap.set(specId, {
           value: specId,
           label: label,
-          specCode: s.specCode || '',
           sortOrder: s.sortOrder,
         })
       }

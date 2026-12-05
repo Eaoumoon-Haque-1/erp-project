@@ -2,7 +2,6 @@
  * @file Controlled Item Specification Form.
  * Layout:
  * - Specification Name (required text input)
- * - Specification Code (text input, auto-generated placeholder or manual code)
  * - Sort Order (numeric text input)
  * - Is Active? (Active / Inactive switch)
  * - Action buttons: Save, Update, Reset, Back to List
@@ -87,33 +86,6 @@ function ItemSpecificationForm({
             />
           )}
           <FieldError id={`${formId}-sname-err`} message={errors.SPEC_NAME} />
-        </div>
-
-        {/* Specification Code */}
-        <div>
-          <label className={'block text-xs font-semibold text-gray-700 mb-1'}>
-            Specification Code
-          </label>
-          {readOnly ? (
-            <input
-              type={'text'}
-              value={values.SPEC_CODE || values.SPAC_CODE || '-'}
-              readOnly
-              className={inputClass(null, true)}
-            />
-          ) : (
-            <input
-              type={'text'}
-              value={values.SPEC_CODE || values.SPAC_CODE || ''}
-              onChange={(e) => {
-                onChange('SPEC_CODE', e.target.value)
-                onChange('SPAC_CODE', e.target.value)
-              }}
-              placeholder={isEdit ? 'Enter specification code' : 'Auto Generated if left blank (e.g. SPEC-00001)'}
-              className={inputClass(errors.SPEC_CODE, false)}
-            />
-          )}
-          <FieldError id={`${formId}-scode-err`} message={errors.SPEC_CODE} />
         </div>
 
         {/* Sort Order */}

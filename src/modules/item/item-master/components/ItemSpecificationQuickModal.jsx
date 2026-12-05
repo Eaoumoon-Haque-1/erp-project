@@ -38,10 +38,9 @@ function ItemSpecificationQuickModal({
   }))
   const [errors, setErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
-  const [autoCode, setAutoCode] = useState('')
   const inputRef = useRef(null)
 
-  // Reset and fetch next code when modal opens
+  // Reset and fetch next sort order when modal opens
   useEffect(() => {
     if (!open) return
     const effectiveBgId = String(bgId || sessionGroupId || '1').trim()
@@ -54,25 +53,20 @@ function ItemSpecificationQuickModal({
       STATUS: '1',
     })
     setErrors({})
-    setAutoCode('')
 
     let active = true
     itemSpecificationApi
       .getNextCode(effectiveBuId)
       .then((res) => {
         if (!active) return
-        const nextCode = res?.specCode || ''
         const nextSortOrder = res?.nextSortOrder != null ? String(res.nextSortOrder) : '1'
-        setAutoCode(nextCode)
         setValues((prev) => ({
           ...prev,
-          SPEC_CODE: prev.SPEC_CODE || nextCode,
-          SPAC_CODE: prev.SPAC_CODE || nextCode,
           SORT_ORDER: prev.SORT_ORDER || nextSortOrder,
         }))
       })
       .catch((err) => {
-        console.warn('Could not auto-fetch next specification code:', err)
+        console.warn('Could not auto-fetch next specification sort order:', err)
       })
 
     const timer = setTimeout(() => {
@@ -117,7 +111,6 @@ function ItemSpecificationQuickModal({
     const effectiveBgId = String(values.BG_ID || bgId || sessionGroupId || '1').trim()
     const effectiveBuId = String(values.BU_ID || buId || sessionBuId || '1').trim()
 
-    const code = (values.SPEC_CODE || values.SPAC_CODE || autoCode || '').trim() || null
     const sortOrderNum =
       values.SORT_ORDER !== '' && values.SORT_ORDER != null
         ? Number(values.SORT_ORDER)
@@ -127,8 +120,6 @@ function ItemSpecificationQuickModal({
       bgId: Number(effectiveBgId),
       buId: Number(effectiveBuId),
       specName: String(values.SPEC_NAME).trim(),
-      specCode: code,
-      spacCode: code,
       sortOrder: sortOrderNum,
       status: values.STATUS != null ? Number(values.STATUS) : 1,
     }
@@ -177,27 +168,6 @@ function ItemSpecificationQuickModal({
             }`}
           />
           <FieldError message={errors.SPEC_NAME} />
-        </div>
-
-        {/* Specification Code */}
-        <div>
-          <label className={'block text-xs font-semibold text-gray-700 mb-1'}>
-            Specification Code
-          </label>
-          <input
-            type={'text'}
-            value={values.SPEC_CODE || ''}
-            onChange={(e) => {
-              handleChange('SPEC_CODE', e.target.value)
-              handleChange('SPAC_CODE', e.target.value)
-            }}
-            onKeyDown={handleKeyDown}
-            placeholder={autoCode ? `Auto: ${autoCode}` : 'Auto-generated if left blank'}
-            className={`w-full h-8 px-2.5 py-1 border rounded text-xs text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-teal-500 focus:border-teal-500 transition-colors ${
-              errors.SPEC_CODE ? 'border-rose-500 bg-rose-50/20' : 'border-gray-300 bg-white'
-            }`}
-          />
-          <FieldError message={errors.SPEC_CODE} />
         </div>
 
         {/* Sort Order */}

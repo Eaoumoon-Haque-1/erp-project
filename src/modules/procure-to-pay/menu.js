@@ -7,14 +7,7 @@ export const procureToPayMenu = [
       {
         label: 'Procurement Settings',
         key: 'procurement-settings',
-        children: [
-          {
-            label: 'Item Information',
-            key: 'item',
-            path: '/procure-to-pay/procurement-settings/item',
-            aliases: ['/inventory/item'],
-          },
-        ],
+        children: [],
       },
     ],
   },

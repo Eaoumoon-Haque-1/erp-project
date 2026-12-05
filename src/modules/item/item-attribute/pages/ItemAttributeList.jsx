@@ -174,8 +174,10 @@ function ItemAttributeList() {
       title={'Item Attribute'}
       createLabel={'Create New'}
       createTo={createPath}
+      actions={[{ label: 'Bulk Entry', to: `${listPath}/bulk-create`, variant: 'primary' }]}
       loading={loading}
       filters={filters}
+      hideFilterPlaceholderOptions
       columns={columns}
       rows={rows}
       renderActions={(row) => (

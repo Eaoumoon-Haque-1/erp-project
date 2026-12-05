@@ -15,12 +15,12 @@ export const initialAssetBookRegisterValues = {
   ASSET_OWNER_ID: '',
   ASSET_OWNER_NAME: '',
 
-  ALLOCATION_TYPE: 'Employee Based',
+  ALLOCATION_TYPE: '',
   ALLOCATION_REF_ID: '',
-  USAGE_STATUS: 'In Use',
-  ASSET_CONDITION: 'New',
-  ASSET_STATUS: 'In Stock',
-  ALLOCATION_DATE: new Date().toISOString().split('T')[0],
+  USAGE_STATUS: '',
+  ASSET_CONDITION: '',
+  ASSET_STATUS: '',
+  ALLOCATION_DATE: '',
 
   PURCHASE_THROUGH: '',
   PURCHASE_ORDER_NO: '',
@@ -80,7 +80,9 @@ export function validateAssetBookRegister(values, existingRecords = [], selfId =
   }
 
   const assetNo = String(values.ASSET_NO || '').trim()
-  if (assetNo && existingRecords.length > 0) {
+  if (!assetNo) {
+    errors.ASSET_NO = 'Asset No is required.'
+  } else if (existingRecords.length > 0) {
     const isDuplicate = existingRecords.some(
       (r) =>
         String(r.ID) !== String(selfId) &&

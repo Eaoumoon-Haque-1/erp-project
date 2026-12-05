@@ -214,6 +214,7 @@ function ItemStoreList() {
       createTo={createPath}
       loading={loading}
       filters={filters}
+      hideFilterPlaceholderOptions
       columns={columns}
       rows={rows}
       renderActions={(row) => (

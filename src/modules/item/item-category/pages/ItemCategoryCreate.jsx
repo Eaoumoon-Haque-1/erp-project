@@ -140,6 +140,7 @@ function ItemCategoryCreate() {
     <FormPage
       title={'New Item Category'}
       listTo={listPath}
+      actions={[{ label: 'Bulk Entry', to: `${listPath}/bulk-create`, variant: 'primary' }]}
       submitLabel={'Save'}
       hideActions
       onSubmit={handleSubmit}

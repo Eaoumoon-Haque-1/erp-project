@@ -162,7 +162,7 @@ function AssetMovementForm({
             >
               Asset Name<span className={'text-rose-500 ml-0.5'}>*</span>
             </label>
-            <SearchableSelect
+            <SearchableSelect hidePlaceholderOption
               id={'ASSET_BOOK_ID'}
               name={'ASSET_BOOK_ID'}
               disabled={isReadOnly}
@@ -200,7 +200,7 @@ function AssetMovementForm({
               aria-describedby={errors.MOVEMENT_TYPE ? 'MOVEMENT_TYPE-error' : undefined}
               onChange={onChange}
             >
-              <option value={''}>--Select Movement Type--</option>
+              <option value={''} hidden>--Select Movement Type--</option>
               {movementTypeOptions.map((opt) => (
                 <option key={opt.value} value={opt.value}>
                   {opt.label}
@@ -283,7 +283,7 @@ function AssetMovementForm({
               >
                 {currentRefConfig.label}
               </label>
-              <SearchableSelect
+              <SearchableSelect hidePlaceholderOption
                 id={'P_ALLOCATION_REF_ID'}
                 name={'P_ALLOCATION_REF_ID'}
                 disabled
@@ -437,7 +437,7 @@ function AssetMovementForm({
               >
                 {newRefConfig.label}
               </label>
-              <SearchableSelect
+              <SearchableSelect hidePlaceholderOption
                 id={'M_ALLOCATION_REF_ID'}
                 name={'M_ALLOCATION_REF_ID'}
                 disabled={isReadOnly}

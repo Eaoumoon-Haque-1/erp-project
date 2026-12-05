@@ -14,17 +14,9 @@ import { mapItemSpecificationFromApi, mapItemSpecificationToApi } from '../data/
 
 const listPath = '/item/item-specification'
 const createPath = `${listPath}/create`
+const bulkCreatePath = `${listPath}/bulk-create`
 
 const columns = [
-  {
-    key: 'SPEC_CODE',
-    label: 'Specification Code',
-    render: (value) => (
-      <span className={'font-mono font-semibold text-teal-800 bg-teal-50 px-2 py-0.5 rounded'}>
-        {value || '-'}
-      </span>
-    ),
-  },
   {
     key: 'SPEC_NAME',
     label: 'Specification Name',
@@ -72,7 +64,12 @@ function ItemSpecificationList() {
       .list(params)
       .then((data) => {
         if (!active) return
-        setRows(Array.isArray(data) ? data.map((d) => mapItemSpecificationFromApi(d)) : [])
+        const mapped = Array.isArray(data)
+          ? data
+              .map((d) => mapItemSpecificationFromApi(d))
+              .sort((a, b) => Number(b.ID || 0) - Number(a.ID || 0))
+          : []
+        setRows(mapped)
       })
       .catch((err) => {
         if (!active) return
@@ -121,11 +118,6 @@ function ItemSpecificationList() {
     return names.map((name) => ({ value: name, label: name }))
   }, [rows])
 
-  const specCodeOptions = useMemo(() => {
-    const codes = Array.from(new Set(rows.map((r) => r.SPEC_CODE).filter(Boolean))).sort()
-    return codes.map((code) => ({ value: code, label: code }))
-  }, [rows])
-
   const filters = useMemo(
     () => [
       {
@@ -133,6 +125,7 @@ function ItemSpecificationList() {
         label: 'Search by Specification Name',
         placeholder: '--Select/Write Specification Name--',
         searchable: true,
+        hidePlaceholderOption: true,
         options: specNameOptions,
         matches: (row, value) => {
           const q = String(value ?? '').trim().toLowerCase()
@@ -141,24 +134,10 @@ function ItemSpecificationList() {
         },
       },
       {
-        key: 'SPEC_CODE',
-        label: 'Search by Specification Code',
-        placeholder: '--Select/Write Specification Code--',
-        searchable: true,
-        options: specCodeOptions,
-        matches: (row, value) => {
-          const q = String(value ?? '').trim().toLowerCase()
-          if (!q) return true
-          return (
-            String(row.SPEC_CODE ?? '').toLowerCase().includes(q) ||
-            String(row.SPAC_CODE ?? '').toLowerCase().includes(q)
-          )
-        },
-      },
-      {
         key: 'STATUS',
         label: 'Status',
         placeholder: '--Select Status--',
+        hidePlaceholderOption: true,
         options: [
           { value: '1', label: 'Active' },
           { value: '0', label: 'Inactive' },
@@ -169,7 +148,7 @@ function ItemSpecificationList() {
         },
       },
     ],
-    [specNameOptions, specCodeOptions],
+    [specNameOptions],
   )
 
   return (
@@ -177,6 +156,7 @@ function ItemSpecificationList() {
       title={'Item Specification'}
       createLabel={'Create New'}
       createTo={createPath}
+      actions={[{ label: 'Bulk Entry', to: bulkCreatePath, variant: 'primary' }]}
       loading={loading}
       filters={filters}
       columns={columns}

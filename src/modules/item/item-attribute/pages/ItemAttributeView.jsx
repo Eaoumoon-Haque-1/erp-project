@@ -86,6 +86,7 @@ function ItemAttributeView() {
     <FormPage
       title={`Item Attribute: ${values.ATTRIBUTE_NAME || ''}`}
       listTo={listPath}
+      actions={[{ label: 'Bulk Entry', to: `${listPath}/bulk-create`, variant: 'primary' }]}
       hideActions
     >
       <ItemAttributeForm
