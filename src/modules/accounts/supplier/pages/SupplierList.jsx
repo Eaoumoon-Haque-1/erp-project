@@ -212,6 +212,9 @@ function SupplierList() {
 
   return (
     <ListPage
+      defaultPageSize={10}
+      showPageSizeSelector
+      showTotalCount
       title={'Supplier Information'}
       createLabel={'New Supplier'}
       createTo={createPath}

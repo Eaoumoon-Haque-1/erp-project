@@ -230,11 +230,15 @@ function ListPage({
   renderActions,
   loading = false,
   hideFilterPlaceholderOptions = false,
+  defaultPageSize = 50,
+  showPageSizeSelector = false,
+  pageSizeOptions = [10, 25, 50, 100],
+  showTotalCount = false,
 }) {
   const [query, setQuery] = useState('')
   const [filterValues, setFilterValues] = useState({})
   const [currentPage, setCurrentPage] = useState(1)
-  const pageSize = 50
+  const [pageSize, setPageSize] = useState(defaultPageSize)
 
   // One memoized pass applies both global search and feature-specific filters.
   // Search reads raw row values; use column.render only for display formatting.
@@ -261,11 +265,15 @@ function ListPage({
     })
   }, [columns, filterValues, filters, query, rows])
 
-  const pageCount = Math.max(1, Math.ceil(filteredRows.length / pageSize))
+  const effectivePageSize =
+    pageSize === 'all' ? Math.max(1, filteredRows.length) : Number(pageSize) || 10
+  const pageCount = Math.max(1, Math.ceil(filteredRows.length / effectivePageSize))
   // Clamp the active page because filtering can reduce the number of pages.
   const safePage = Math.min(currentPage, pageCount)
-  const startIndex = (safePage - 1) * pageSize
-  const visibleRows = filteredRows.slice(startIndex, startIndex + pageSize)
+  const startIndex = (safePage - 1) * effectivePageSize
+  const visibleRows = filteredRows.slice(startIndex, startIndex + effectivePageSize)
+  const showingFrom = filteredRows.length === 0 ? 0 : startIndex + 1
+  const showingTo = Math.min(startIndex + visibleRows.length, filteredRows.length)
 
   const updateFilter = (key, value) => {
     setFilterValues((current) => {
@@ -390,19 +398,56 @@ function ListPage({
       )}
 
       <div>
-        <div className={'erp-list-search-row'}>
-          <input
-            type={'search'}
-            className={'erp-list-control'}
-            placeholder={'Search....'}
-            aria-label={'Search records'}
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value)
-              setCurrentPage(1)
-            }}
-          />
-        </div>
+        {showPageSizeSelector ? (
+          <div className={'flex flex-wrap items-center justify-between gap-3 mb-2'}>
+            <input
+              type={'search'}
+              className={'erp-list-control !w-full sm:!w-64'}
+              placeholder={'Search....'}
+              aria-label={'Search records'}
+              value={query}
+              onChange={(event) => {
+                setQuery(event.target.value)
+                setCurrentPage(1)
+              }}
+            />
+            <div className={'flex items-center gap-2 text-xs text-gray-700 ml-auto'}>
+              <span className={'font-medium'}>Show</span>
+              <select
+                aria-label={'Rows per page'}
+                className={'erp-list-control !w-auto min-w-[70px]'}
+                value={String(pageSize)}
+                onChange={(event) => {
+                  const next = event.target.value
+                  setPageSize(next === 'all' ? 'all' : Number(next))
+                  setCurrentPage(1)
+                }}
+              >
+                {pageSizeOptions.map((size) => (
+                  <option key={size} value={String(size)}>
+                    {size}
+                  </option>
+                ))}
+                <option value={'all'}>All</option>
+              </select>
+              <span className={'font-medium'}>entries</span>
+            </div>
+          </div>
+        ) : (
+          <div className={'erp-list-search-row'}>
+            <input
+              type={'search'}
+              className={'erp-list-control'}
+              placeholder={'Search....'}
+              aria-label={'Search records'}
+              value={query}
+              onChange={(event) => {
+                setQuery(event.target.value)
+                setCurrentPage(1)
+              }}
+            />
+          </div>
+        )}
 
         <div className={'erp-table-wrap'}>
           {/* The wrapper owns horizontal overflow for genuinely wide tables. */}
@@ -461,7 +506,23 @@ function ListPage({
       </div>
       </section>
 
-        <div className={'flex justify-end'}>
+        <div
+          className={
+            showTotalCount
+              ? 'flex flex-wrap items-center justify-between gap-3'
+              : 'flex justify-end'
+          }
+        >
+          {showTotalCount && (
+            <div className={'text-xs font-medium text-gray-600'}>
+              Total Data: <span className={'font-bold text-gray-900'}>{filteredRows.length}</span>
+              {filteredRows.length > 0 && (
+                <span className={'ml-2 text-gray-500'}>
+                  (Showing {showingFrom} to {showingTo} of {filteredRows.length})
+                </span>
+              )}
+            </div>
+          )}
           <div className={'erp-pagination'}>
           <button
             type={'button'}

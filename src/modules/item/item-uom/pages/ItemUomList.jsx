@@ -115,6 +115,9 @@ function ItemUomList() {
       createTo={`${listPath}/create`}
       filters={filters}
       hideFilterPlaceholderOptions
+      defaultPageSize={10}
+      showPageSizeSelector
+      showTotalCount
       columns={columns}
       rows={rows}
       loading={loading}

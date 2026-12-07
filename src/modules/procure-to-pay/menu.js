@@ -5,6 +5,11 @@ export const procureToPayMenu = [
     key: 'procure-to-pay',
     children: [
       {
+        label: 'Purchase Requisition',
+        key: 'purchase-requisition',
+        path: '/procure-to-pay/purchase-requisition',
+      },
+      {
         label: 'Procurement Settings',
         key: 'procurement-settings',
         children: [],

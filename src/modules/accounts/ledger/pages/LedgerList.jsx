@@ -233,6 +233,9 @@ function LedgerList() {
 
   return (
     <ListPage
+      defaultPageSize={10}
+      showPageSizeSelector
+      showTotalCount
       title={'Accounts Ledger'}
       loading={loading}
       filters={filters}

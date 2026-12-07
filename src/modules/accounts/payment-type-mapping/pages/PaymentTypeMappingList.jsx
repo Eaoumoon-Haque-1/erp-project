@@ -321,6 +321,9 @@ function PaymentTypeMappingList() {
 
   return (
     <ListPage
+      defaultPageSize={10}
+      showPageSizeSelector
+      showTotalCount
       title={'Payment Type and Payment Through Mapping List'}
       createLabel={'New Mapping'}
       createTo={createPath}

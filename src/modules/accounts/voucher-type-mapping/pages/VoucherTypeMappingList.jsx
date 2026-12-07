@@ -350,6 +350,9 @@ function VoucherTypeMappingList() {
 
   return (
     <ListPage
+      defaultPageSize={10}
+      showPageSizeSelector
+      showTotalCount
       title={'Voucher and Payment Type Mapping List'}
       createLabel={'New Mapping'}
       createTo={createPath}

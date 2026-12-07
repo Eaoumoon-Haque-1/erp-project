@@ -278,8 +278,8 @@ function ItemMasterForm({
           </h3>
         </div>
 
-        {/* Row 1: Item Name, Item Unit & Asset Owner */}
-        <div className={'grid grid-cols-1 md:grid-cols-3 gap-4 items-start'}>
+        {/* Row 1: Item Name, Item Unit, Item Store & Asset Owner (Asset Owner shown only when Is Asset ? == Yes) */}
+        <div className={`grid grid-cols-1 ${isAssetItem ? 'md:grid-cols-4' : 'md:grid-cols-3'} gap-4 items-start`}>
           {/* 1. Item Name */}
           <div>
             <label className={'block text-xs font-semibold text-gray-700 mb-1'}>
@@ -339,43 +339,96 @@ function ItemMasterForm({
             <FieldError id={`${formId}-uom-id-error`} message={errors.UOM_ID} />
           </div>
 
-          {/* 3. Asset Owner (Mandatory Dropdown from HR_DEPT_GROUP active, bg_id & bu_id wise -> DEPT_ID) */}
+          {/* 3. Item Store (Mandatory Multiselect) */}
           <div>
             <label
-              htmlFor={`${formId}-asset-owner`}
+              htmlFor={`${formId}-item-store`}
               className={'block text-xs font-semibold text-gray-700 mb-1'}
             >
-              Asset Owner <span className={'text-rose-500 font-bold ml-0.5'}>*</span>
+              Item Store <span className={'text-rose-500 font-bold ml-0.5'}>*</span>
             </label>
-            {readOnly ? (
-              <div className={'h-8 px-2.5 py-1 bg-gray-100 text-gray-700 rounded text-xs flex items-center border border-gray-200 font-medium'}>
-                {values.ASSET_OWNER_NAME ||
-                  assetOwnerOptions.find((o) => String(o.value) === String(values.ASSET_OWNER_ID))?.label ||
-                  '-'}
-              </div>
-            ) : (
-              <SearchableSelect hidePlaceholderOption
-                id={`${formId}-asset-owner`}
-                name={'ASSET_OWNER_ID'}
-                value={String(values.ASSET_OWNER_ID || '')}
-                placeholder={'--Select Asset Owner--'}
-                error={Boolean(errors.ASSET_OWNER_ID)}
-                inputClassName={'h-8'}
-                options={assetOwnerOptions}
-                fallbackDisplay={values.ASSET_OWNER_NAME || ''}
-                onChange={(val) => {
-                  onChange('ASSET_OWNER_ID', val || '')
-                  const opt = assetOwnerOptions.find((o) => String(o.value) === String(val))
-                  if (opt) {
-                    onChange('ASSET_OWNER_NAME', opt.label)
-                  } else if (!val) {
-                    onChange('ASSET_OWNER_NAME', '')
-                  }
-                }}
-              />
-            )}
-            <FieldError id={`${formId}-asset-owner-error`} message={errors.ASSET_OWNER_ID} />
+            <SearchableMultiSelect
+              id={`${formId}-item-store`}
+              name={'ITEM_STORE_ID'}
+              value={String(values.ITEM_STORE_ID || '')}
+              placeholder={'--Select Item Store--'}
+              error={Boolean(errors.ITEM_STORE_ID)}
+              readOnly={readOnly}
+              options={storeOptions}
+              fallbackDisplay={values.ITEM_STORE_NAME || ''}
+              onChange={(commaSeparated, nextStoreIds) => {
+                onChange('ITEM_STORE_ID', commaSeparated || '')
+                const selectedLabels = (nextStoreIds || [])
+                  .map((sid) => storeOptions.find((o) => String(o.value) === String(sid))?.label)
+                  .filter(Boolean)
+                onChange('ITEM_STORE_NAME', selectedLabels.join(', '))
+
+                // Filter existing selected warehouses to keep only those belonging to selected stores
+                if (!nextStoreIds || nextStoreIds.length === 0) {
+                  onChange('ITEM_WAREHOUSE_ID', '')
+                  onChange('ITEM_WAREHOUSE_NAME', '')
+                } else {
+                  const validWarehouseIds = new Set(
+                    warehouseOptions
+                      .filter((w) =>
+                        (w.storeIds || []).some((sid) => nextStoreIds.includes(String(sid))),
+                      )
+                      .map((w) => String(w.value)),
+                  )
+                  const keptWarehouses = String(values.ITEM_WAREHOUSE_ID || '')
+                    .split(',')
+                    .map((x) => x.trim())
+                    .filter((wid) => wid && validWarehouseIds.has(wid))
+                  onChange('ITEM_WAREHOUSE_ID', keptWarehouses.join(','))
+                  const keptLabels = keptWarehouses
+                    .map((wid) => warehouseOptions.find((o) => String(o.value) === wid)?.label)
+                    .filter(Boolean)
+                  onChange('ITEM_WAREHOUSE_NAME', keptLabels.join(', '))
+                }
+              }}
+            />
+            <FieldError id={`${formId}-item-store-error`} message={errors.ITEM_STORE_ID} />
           </div>
+
+          {/* 4. Asset Owner (Shown & Mandatory only when Is Asset ? == Yes) */}
+          {isAssetItem && (
+            <div>
+              <label
+                htmlFor={`${formId}-asset-owner`}
+                className={'block text-xs font-semibold text-gray-700 mb-1'}
+              >
+                Asset Owner <span className={'text-rose-500 font-bold ml-0.5'}>*</span>
+              </label>
+              {readOnly ? (
+                <div className={'h-8 px-2.5 py-1 bg-gray-100 text-gray-700 rounded text-xs flex items-center border border-gray-200 font-medium'}>
+                  {values.ASSET_OWNER_NAME ||
+                    assetOwnerOptions.find((o) => String(o.value) === String(values.ASSET_OWNER_ID))?.label ||
+                    '-'}
+                </div>
+              ) : (
+                <SearchableSelect hidePlaceholderOption
+                  id={`${formId}-asset-owner`}
+                  name={'ASSET_OWNER_ID'}
+                  value={String(values.ASSET_OWNER_ID || '')}
+                  placeholder={'--Select Asset Owner--'}
+                  error={Boolean(errors.ASSET_OWNER_ID)}
+                  inputClassName={'h-8'}
+                  options={assetOwnerOptions}
+                  fallbackDisplay={values.ASSET_OWNER_NAME || ''}
+                  onChange={(val) => {
+                    onChange('ASSET_OWNER_ID', val || '')
+                    const opt = assetOwnerOptions.find((o) => String(o.value) === String(val))
+                    if (opt) {
+                      onChange('ASSET_OWNER_NAME', opt.label)
+                    } else if (!val) {
+                      onChange('ASSET_OWNER_NAME', '')
+                    }
+                  }}
+                />
+              )}
+              <FieldError id={`${formId}-asset-owner-error`} message={errors.ASSET_OWNER_ID} />
+            </div>
+          )}
         </div>
 
         {/* Row 2: Controls Grid: Switches (All Optional) */}
@@ -2457,56 +2510,7 @@ function ItemMasterForm({
                   )}
                 </div>
 
-                {/* 11. Item Store (Multiselect) */}
-                <div>
-                  <label
-                    htmlFor={`${formId}-item-store`}
-                    className={'block text-xs font-semibold text-gray-700 mb-1'}
-                  >
-                    Item Store
-                  </label>
-                  <SearchableMultiSelect
-                    id={`${formId}-item-store`}
-                    name={'ITEM_STORE_ID'}
-                    value={String(values.ITEM_STORE_ID || '')}
-                    placeholder={'--Select Item Store--'}
-                    readOnly={readOnly}
-                    options={storeOptions}
-                    fallbackDisplay={values.ITEM_STORE_NAME || ''}
-                    onChange={(commaSeparated, nextStoreIds) => {
-                      onChange('ITEM_STORE_ID', commaSeparated || '')
-                      const selectedLabels = (nextStoreIds || [])
-                        .map((sid) => storeOptions.find((o) => String(o.value) === String(sid))?.label)
-                        .filter(Boolean)
-                      onChange('ITEM_STORE_NAME', selectedLabels.join(', '))
-
-                      // Filter existing selected warehouses to keep only those belonging to selected stores
-                      if (!nextStoreIds || nextStoreIds.length === 0) {
-                        onChange('ITEM_WAREHOUSE_ID', '')
-                        onChange('ITEM_WAREHOUSE_NAME', '')
-                      } else {
-                        const validWarehouseIds = new Set(
-                          warehouseOptions
-                            .filter((w) =>
-                              (w.storeIds || []).some((sid) => nextStoreIds.includes(String(sid))),
-                            )
-                            .map((w) => String(w.value)),
-                        )
-                        const keptWarehouses = String(values.ITEM_WAREHOUSE_ID || '')
-                          .split(',')
-                          .map((x) => x.trim())
-                          .filter((wid) => wid && validWarehouseIds.has(wid))
-                        onChange('ITEM_WAREHOUSE_ID', keptWarehouses.join(','))
-                        const keptLabels = keptWarehouses
-                          .map((wid) => warehouseOptions.find((o) => String(o.value) === wid)?.label)
-                          .filter(Boolean)
-                        onChange('ITEM_WAREHOUSE_NAME', keptLabels.join(', '))
-                      }
-                    }}
-                  />
-                </div>
-
-                {/* 12. Item Warehouse (Multiselect, filtered by selected Item Store) */}
+                {/* 11. Item Warehouse (Multiselect, filtered by selected Item Store) */}
                 <div>
                   <label
                     htmlFor={`${formId}-item-warehouse`}

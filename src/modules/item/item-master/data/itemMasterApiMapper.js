@@ -286,7 +286,7 @@ export function mapItemMasterToApi(values, original = null) {
     depreciationRate: isAsset === 1 ? toNum(values.DEPRECIATION_RATE) : null,
     depreciationFrequency: isAsset === 1 ? values.DEPRECIATION_FREQUENCY || null : null,
     assetNature: isAsset === 1 ? values.ASSET_NATURE || null : null,
-    assetOwnerId: toNum(values.ASSET_OWNER_ID),
+    assetOwnerId: isAsset === 1 ? toNum(values.ASSET_OWNER_ID) : null,
 
     hsCode: isImport === 1 ? values.HS_CODE || null : null,
     vatRatePer: isImport === 1 ? toNum(values.VAT_RATE_PER) : null,

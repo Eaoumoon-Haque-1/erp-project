@@ -216,6 +216,9 @@ function UserSetupList() {
 
   return (
     <ListPage
+      defaultPageSize={10}
+      showPageSizeSelector
+      showTotalCount
       title={'User Setup'}
       createLabel={'Create New'}
       createTo={createPath}

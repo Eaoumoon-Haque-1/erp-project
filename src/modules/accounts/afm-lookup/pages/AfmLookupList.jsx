@@ -188,6 +188,9 @@ function AfmLookupList() {
 
   return (
     <ListPage
+      defaultPageSize={10}
+      showPageSizeSelector
+      showTotalCount
       title={'Lookup Type List'}
       createLabel={'New Lookup Type'}
       createTo={createPath}

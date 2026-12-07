@@ -176,6 +176,9 @@ function UserLocationList() {
 
   return (
     <ListPage
+      defaultPageSize={10}
+      showPageSizeSelector
+      showTotalCount
       title={'User Locations'}
       createLabel={'Create New'}
       createTo={createPath}

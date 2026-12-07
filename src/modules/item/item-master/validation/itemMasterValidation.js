@@ -119,7 +119,12 @@ export function validateItemMaster(values) {
     errors.UOM_ID = 'Item Unit is required'
   }
 
-  if (!values.ASSET_OWNER_ID || !String(values.ASSET_OWNER_ID).trim()) {
+  if (!values.ITEM_STORE_ID || !String(values.ITEM_STORE_ID).trim()) {
+    errors.ITEM_STORE_ID = 'Item Store is required'
+  }
+
+  const isAsset = String(values.IS_ASSET_ITEM) === '1' || String(values.IS_ASSET_ITEM).toLowerCase() === 'yes'
+  if (isAsset && (!values.ASSET_OWNER_ID || !String(values.ASSET_OWNER_ID).trim())) {
     errors.ASSET_OWNER_ID = 'Asset Owner is required'
   }
 

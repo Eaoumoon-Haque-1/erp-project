@@ -241,6 +241,9 @@ function VoucherList() {
 
   return (
     <ListPage
+      defaultPageSize={10}
+      showPageSizeSelector
+      showTotalCount
       title={'Account Vouchers'}
       createLabel={'Create New'}
       createTo={createPath}

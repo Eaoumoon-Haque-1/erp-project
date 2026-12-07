@@ -215,6 +215,9 @@ function ItemStoreList() {
       loading={loading}
       filters={filters}
       hideFilterPlaceholderOptions
+      defaultPageSize={10}
+      showPageSizeSelector
+      showTotalCount
       columns={columns}
       rows={rows}
       renderActions={(row) => (

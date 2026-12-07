@@ -160,6 +160,9 @@ function BankList() {
 
   return (
     <ListPage
+      defaultPageSize={10}
+      showPageSizeSelector
+      showTotalCount
       title={'Bank Information List'}
       createLabel={'New Bank'}
       createTo={'/accounts/voucher-setup/bank/create'}
