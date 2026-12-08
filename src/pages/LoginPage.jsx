@@ -128,7 +128,7 @@ function LoginPage() {
     <main className={'auth-page'}>
       <section className={'auth-card'} aria-labelledby={'login-title'}>
         <div className={'auth-brand'}>
-          <img src={'/images/logo_HR Expert.png'} alt={'Health Expert'} />
+          <img src={'/images/TimeERP.png'} alt={'TimeERP.bd'} />
         </div>
         <div className={'auth-card-heading'}>
           <h1 id={'login-title'}>Login</h1>

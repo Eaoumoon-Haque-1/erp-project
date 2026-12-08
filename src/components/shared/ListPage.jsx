@@ -341,6 +341,8 @@ function ListPage({
                 disabled,
                 placeholder,
                 label: filter.label,
+                filterValues,
+                updateFilter,
               })
             ) : filter.searchable && filter.options && filter.matches && Array.isArray(options) ? (
               <SearchableFilterSelect

@@ -77,11 +77,8 @@
     min-height: 72px;
     align-items: center;
     justify-content: center;
-    background: linear-gradient(
-      135deg,
-      var(--color-brand-start),
-      var(--color-brand-end)
-    );
+    background: #ffffff;
+    border-bottom: 1px solid rgb(0 0 0 / 0.08);
   }
 
   .auth-brand img {

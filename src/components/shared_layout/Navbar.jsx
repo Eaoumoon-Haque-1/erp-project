@@ -1,4 +1,4 @@
-﻿/**
+/**
  * @file Shared application-layout component: Navbar.
  * Sections: layout-specific helpers/state and rendered navigation or shell markup.
  * Preserve responsive desktop/mobile behavior and keep feature logic out of layout components.
@@ -35,8 +35,8 @@ function Navbar({ onDrawerToggle }) {
         <Link className={"health-navbar-brand"} to={"/"}>
           <img
             className={"health-navbar-logo"}
-            src={"/images/logo_HR Expert.png"}
-            alt={"Health Expert"}
+            src={"/images/TimeERP.png"}
+            alt={"TimeERP.bd"}
           />
         </Link>
         <div className={"health-navbar-session"}>

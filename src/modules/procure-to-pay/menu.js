@@ -10,9 +10,20 @@ export const procureToPayMenu = [
         path: '/procure-to-pay/purchase-requisition',
       },
       {
+        label: 'Purchase Order',
+        key: 'purchase-order',
+        path: '/procure-to-pay/purchase-order',
+      },
+      {
         label: 'Procurement Settings',
         key: 'procurement-settings',
-        children: [],
+        children: [
+          {
+            label: 'PO Terms & Conditions',
+            key: 'purchase-order-terms-cond',
+            path: '/procure-to-pay/purchase-order-terms-cond',
+          },
+        ],
       },
     ],
   },

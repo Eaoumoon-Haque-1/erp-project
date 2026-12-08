@@ -170,7 +170,7 @@ function ForgotPasswordPage() {
     <main className={'auth-page'}>
       <section className={'auth-card'} aria-labelledby={'forgot-title'}>
         <div className={'auth-brand'}>
-          <img src={'/images/logo_HR Expert.png'} alt={'Health Expert'} />
+          <img src={'/images/TimeERP.png'} alt={'TimeERP.bd'} />
         </div>
         <div className={'auth-card-heading'}>
           <h1 id={'forgot-title'}>{titles[step]}</h1>
