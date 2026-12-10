@@ -35,6 +35,7 @@ function PurchaseOrderCreate() {
   const [supplierOptions, setSupplierOptions] = useState([])
   const [itemOptions, setItemOptions] = useState([])
   const [uomOptions, setUomOptions] = useState([])
+  const [termsCondOptions, setTermsCondOptions] = useState([])
   const [errors, setErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
 
@@ -53,6 +54,7 @@ function PurchaseOrderCreate() {
       setSupplierOptions(opts.supplierOptions || [])
       setItemOptions(opts.itemOptions || [])
       setUomOptions(opts.uomOptions || [])
+      setTermsCondOptions(opts.termsCondOptions || [])
       const nextNo = nextCodeRes?.poNo || ''
       if (nextNo) {
         setAutoPoNo(nextNo)
@@ -143,6 +145,39 @@ function PurchaseOrderCreate() {
     }
   }
 
+  const handleAddTermsAsync = async (newTerms) => {
+    const validation = validatePurchaseOrder(values, { skipAmounts: true })
+    if (!validation.isValid) {
+      setErrors(validation.errors)
+      showError('Please fill the required Purchase Order fields first.')
+      return false
+    }
+    setErrors({})
+
+    const effectiveBgId = values.BG_ID || sessionGroupId || '1'
+    const effectiveBuId = values.BU_ID || sessionBuId || '1'
+
+    try {
+      const payload = mapPurchaseOrderToApi({
+        ...values,
+        BG_ID: effectiveBgId,
+        BU_ID: effectiveBuId,
+        TERMS_CONDITIONS: [...(values.TERMS_CONDITIONS || []), ...newTerms],
+      })
+      const created = await purchaseOrderApi.create(payload)
+      showSuccess('Terms & Conditions added to Purchase Order successfully.')
+      if (created?.id) {
+        navigate(`${listPath}/${created.id}/edit`, { replace: true })
+      } else {
+        navigate(listPath)
+      }
+      return true
+    } catch (err) {
+      showError(getApiErrorMessage(err, 'Unable to save Terms & Conditions to Purchase Order.'))
+      return false
+    }
+  }
+
   const handleReset = () => {
     setValues({
       ...initialPurchaseOrderValues,
@@ -168,6 +203,7 @@ function PurchaseOrderCreate() {
         supplierOptions={supplierOptions}
         itemOptions={itemOptions}
         uomOptions={uomOptions}
+        termsCondOptions={termsCondOptions}
         submitting={submitting}
         readOnly={false}
         isEdit={false}
@@ -176,6 +212,7 @@ function PurchaseOrderCreate() {
         onReset={handleReset}
         onCancel={() => navigate(listPath)}
         onAddItemAsync={handleAddItemAsync}
+        onAddTermsAsync={handleAddTermsAsync}
       />
     </FormPage>
   )

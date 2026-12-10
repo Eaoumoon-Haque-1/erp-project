@@ -23,13 +23,20 @@ function PurchaseReqCreate() {
   const { session } = useAuth()
   const sessionGroupId = String(session?.bgId ?? session?.businessGroupId ?? '').trim()
   const sessionBuId = String(session?.buId ?? session?.businessUnitId ?? '').trim()
+  const sessionEmpId = String(
+    session?.userEmpId ?? session?.empId ?? session?.employeeId ?? '',
+  ).trim()
+  const sessionEmpName = String(session?.employeeName ?? '').trim()
 
   const [values, setValues] = useState(() => ({
     ...initialPurchaseReqValues,
     BG_ID: sessionGroupId || '1',
     BU_ID: sessionBuId || '1',
+    PR_BY: sessionEmpId,
+    PR_BY_NAME: sessionEmpName,
   }))
   const [autoPrNo, setAutoPrNo] = useState('')
+  const [defaultPrBy, setDefaultPrBy] = useState({ id: sessionEmpId, name: sessionEmpName })
   const [employeeOptions, setEmployeeOptions] = useState([])
   const [storeOptions, setStoreOptions] = useState([])
   const [itemOptions, setItemOptions] = useState([])
@@ -47,26 +54,41 @@ function PurchaseReqCreate() {
       purchaseReqApi.getNextCode(effectiveBuId).catch(() => null),
     ]).then(([opts, nextCodeRes]) => {
       if (!active) return
-      setEmployeeOptions(opts.employeeOptions || [])
+      const loadedEmps = opts.employeeOptions || []
+      setEmployeeOptions(loadedEmps)
       setStoreOptions(opts.storeOptions || [])
       setItemOptions(opts.itemOptions || [])
       setUomOptions(opts.uomOptions || [])
+
+      const matchedEmp =
+        (sessionEmpId && loadedEmps.find((o) => String(o.value) === sessionEmpId)) ||
+        (sessionEmpName &&
+          loadedEmps.find((o) =>
+            String(o.label || '').toLowerCase().includes(sessionEmpName.toLowerCase()),
+          )) ||
+        null
+      const resolvedEmpId = matchedEmp ? String(matchedEmp.value) : sessionEmpId
+      const resolvedEmpName = matchedEmp ? matchedEmp.label : sessionEmpName
+      setDefaultPrBy({ id: resolvedEmpId, name: resolvedEmpName })
+
       const nextNo = nextCodeRes?.prNo || ''
       if (nextNo) {
         setAutoPrNo(nextNo)
-        setValues((prev) => ({
-          ...prev,
-          BG_ID: prev.BG_ID || effectiveBgId,
-          BU_ID: prev.BU_ID || effectiveBuId,
-          PR_NO: prev.PR_NO || nextNo,
-        }))
       }
+      setValues((prev) => ({
+        ...prev,
+        BG_ID: prev.BG_ID || effectiveBgId,
+        BU_ID: prev.BU_ID || effectiveBuId,
+        PR_NO: prev.PR_NO || nextNo,
+        PR_BY: prev.PR_BY || resolvedEmpId,
+        PR_BY_NAME: prev.PR_BY_NAME || resolvedEmpName,
+      }))
     })
 
     return () => {
       active = false
     }
-  }, [sessionBuId, sessionGroupId])
+  }, [sessionBuId, sessionGroupId, sessionEmpId, sessionEmpName])
 
   const handleChange = (field, value) => {
     setValues((prev) => ({ ...prev, [field]: value }))
@@ -147,6 +169,8 @@ function PurchaseReqCreate() {
       BG_ID: sessionGroupId || '1',
       BU_ID: sessionBuId || '1',
       PR_NO: autoPrNo,
+      PR_BY: defaultPrBy.id,
+      PR_BY_NAME: defaultPrBy.name,
     })
     setErrors({})
   }

@@ -68,12 +68,14 @@ export function mapPurchaseOrderFromApi(record, userMap = new Map(), empMap = ne
     NET_AMOUNT: toStringNum(record.netAmount),
 
     REMARKS: record.remarks || '',
+    PO_APPROVAL_STATUS: record.poApprovalStatus || 'Draft',
     STATUS: record.status != null ? String(record.status) : '1',
 
     ITEMS: Array.isArray(record.items)
       ? record.items.map((it, idx) => ({
           _key: `po-item-${it.id ?? idx}`,
           ID: it.id != null ? String(it.id) : '',
+          PURCHASE_REQ_ID: it.purchaseReqId != null ? String(it.purchaseReqId) : '',
           PURCHASE_REQ_DTLS_ID: it.purchaseReqDtlsId != null ? String(it.purchaseReqDtlsId) : '',
           PURCHASE_REQ_NO: it.purchaseReqNo || '',
           ITEM_ID: it.itemId != null ? String(it.itemId) : '',
@@ -97,6 +99,17 @@ export function mapPurchaseOrderFromApi(record, userMap = new Map(), empMap = ne
                 STATUS: sp.status != null ? String(sp.status) : '1',
               }))
             : [],
+        }))
+      : [],
+
+    TERMS_CONDITIONS: Array.isArray(record.termsConditions)
+      ? record.termsConditions.map((tc, idx) => ({
+          _key: `po-tc-${tc.id ?? idx}`,
+          ID: tc.id != null ? String(tc.id) : '',
+          SL_NO: tc.slNo != null ? String(tc.slNo) : String(idx + 1),
+          TERM_CONDITION_CODE: tc.termConditionCode || '',
+          TERM_CONDITION: tc.termCondition || '',
+          STATUS: tc.status != null ? String(tc.status) : '1',
         }))
       : [],
 
@@ -148,6 +161,19 @@ export function mapPurchaseOrderItemToApi(it) {
   }
 }
 
+export function mapPurchaseOrderTermToApi(t, index = 0) {
+  return {
+    id: t.ID ? Number(t.ID) : null,
+    slNo:
+      t.SL_NO !== '' && t.SL_NO != null && !Number.isNaN(Number(t.SL_NO))
+        ? Math.floor(Number(t.SL_NO))
+        : index + 1,
+    termConditionCode: t.TERM_CONDITION_CODE ? String(t.TERM_CONDITION_CODE).trim() : null,
+    termCondition: t.TERM_CONDITION ? String(t.TERM_CONDITION).trim() : null,
+    status: t.STATUS !== '' && t.STATUS != null ? Number(t.STATUS) : 1,
+  }
+}
+
 export function mapPurchaseOrderToApi(values, existingRecord = null) {
   return {
     bgId: values.BG_ID ? Number(values.BG_ID) : existingRecord?.bgId ?? null,
@@ -174,9 +200,17 @@ export function mapPurchaseOrderToApi(values, existingRecord = null) {
     othersAmount: toNumericOrNull(values.OTHERS_AMOUNT),
     netAmount: toNumericOrNull(values.NET_AMOUNT),
     remarks: values.REMARKS ? String(values.REMARKS).trim() : null,
+    poApprovalStatus: values.PO_APPROVAL_STATUS ? String(values.PO_APPROVAL_STATUS).trim() : 'Draft',
     status: values.STATUS !== '' && values.STATUS != null ? Number(values.STATUS) : 1,
     ...(Array.isArray(values.ITEMS)
       ? { items: values.ITEMS.filter((it) => it && it.ITEM_ID).map(mapPurchaseOrderItemToApi) }
+      : {}),
+    ...(Array.isArray(values.TERMS_CONDITIONS)
+      ? {
+          termsConditions: values.TERMS_CONDITIONS.filter(
+            (tc) => tc && (tc.TERM_CONDITION_CODE || tc.TERM_CONDITION),
+          ).map((tc, idx) => mapPurchaseOrderTermToApi(tc, idx)),
+        }
       : {}),
   }
 }

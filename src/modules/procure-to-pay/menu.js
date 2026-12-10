@@ -15,6 +15,11 @@ export const procureToPayMenu = [
         path: '/procure-to-pay/purchase-order',
       },
       {
+        label: 'Material Received',
+        key: 'material-received',
+        path: '/procure-to-pay/material-received',
+      },
+      {
         label: 'Procurement Settings',
         key: 'procurement-settings',
         children: [

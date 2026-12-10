@@ -35,7 +35,9 @@ export const initialPurchaseOrderValues = {
   NET_AMOUNT: '',
 
   REMARKS: '',
+  PO_APPROVAL_STATUS: 'Draft',
   ITEMS: [],
+  TERMS_CONDITIONS: [],
   STATUS: '1',
 }
 

@@ -40,6 +40,8 @@ export const purchaseReqApi = {
 
   deleteItem: (purchaseReqId, dtlsId) =>
     unwrapApiResponse(apiClient.delete(`${RESOURCE_PATH}/${purchaseReqId}/items/${dtlsId}`)),
+
+  approve: (id) => unwrapApiResponse(apiClient.post(`${RESOURCE_PATH}/${id}/approve`)),
 }
 
 export default purchaseReqApi

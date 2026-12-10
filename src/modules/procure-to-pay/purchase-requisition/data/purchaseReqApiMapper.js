@@ -14,6 +14,19 @@ function resolveAuditActor(id, directDisplay, lookupMap) {
   return '-'
 }
 
+function toDateString(val) {
+  if (!val) return ''
+  if (Array.isArray(val) && val.length >= 3) {
+    const y = String(val[0]).padStart(4, '0')
+    const m = String(val[1]).padStart(2, '0')
+    const d = String(val[2]).padStart(2, '0')
+    return `${y}-${m}-${d}`
+  }
+  const str = String(val).trim()
+  const match = str.match(/^(\d{4}-\d{2}-\d{2})/)
+  return match ? match[1] : str
+}
+
 export function mapPurchaseReqFromApi(
   item = {},
   userNames = new Map(),
@@ -44,13 +57,15 @@ export function mapPurchaseReqFromApi(
     GROUP_NAME: item.groupName || '',
     BUSINESS_UNIT: item.businessUnitName || '',
 
-    PR_DATE: item.prDate || '',
+    PR_DATE: toDateString(item.prDate),
+    REQUIRED_DATE: toDateString(item.requiredDate),
     PR_NO: item.prNo || '',
     PR_BY: item.prBy != null ? String(item.prBy) : '',
     PR_BY_NAME: item.prByName || '',
     ITEM_STORE_ID: item.itemStoreId != null ? String(item.itemStoreId) : '',
     ITEM_STORE_NAME: item.itemStoreName || '',
     REMARKS: item.remarks || '',
+    PR_APPROVAL_STATUS: item.prApprovalStatus || 'Draft',
     STATUS: statusStr,
 
     ITEMS: Array.isArray(item.items)
@@ -125,11 +140,13 @@ export function mapPurchaseReqToApi(values, original = null) {
   return {
     bgId: values.BG_ID ? Number(values.BG_ID) : original?.bgId || null,
     buId: values.BU_ID ? Number(values.BU_ID) : original?.buId || null,
-    prDate: values.PR_DATE || null,
+    prDate: values.PR_DATE ? String(values.PR_DATE).trim() : null,
+    requiredDate: values.REQUIRED_DATE ? String(values.REQUIRED_DATE).trim() : null,
     prNo: values.PR_NO ? String(values.PR_NO).trim() : null,
     prBy: values.PR_BY ? Number(values.PR_BY) : null,
     itemStoreId: values.ITEM_STORE_ID ? Number(values.ITEM_STORE_ID) : null,
     remarks: values.REMARKS ? String(values.REMARKS).trim() : null,
+    prApprovalStatus: values.PR_APPROVAL_STATUS ? String(values.PR_APPROVAL_STATUS).trim() : 'Draft',
     status: values.STATUS != null ? Number(values.STATUS) : 1,
     items: Array.isArray(values.ITEMS)
       ? values.ITEMS.filter((it) => it && it.ITEM_ID).map(mapPurchaseReqItemToApi)

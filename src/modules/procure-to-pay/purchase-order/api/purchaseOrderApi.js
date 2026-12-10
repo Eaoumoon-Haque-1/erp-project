@@ -38,6 +38,20 @@ export const purchaseOrderApi = {
 
   deleteItem: (poId, dtlsId) =>
     unwrapApiResponse(apiClient.delete(`${RESOURCE_PATH}/${poId}/items/${dtlsId}`)),
+
+  addTerms: (poId, termsList) =>
+    unwrapApiResponse(apiClient.post(`${RESOURCE_PATH}/${poId}/terms`, termsList)),
+
+  updateTerm: (poId, termId, termPayload) =>
+    unwrapApiResponse(apiClient.put(`${RESOURCE_PATH}/${poId}/terms/${termId}`, termPayload)),
+
+  deleteTerm: (poId, termId) =>
+    unwrapApiResponse(apiClient.delete(`${RESOURCE_PATH}/${poId}/terms/${termId}`)),
+
+  reorderTerms: (poId, orderedTermIds) =>
+    unwrapApiResponse(apiClient.put(`${RESOURCE_PATH}/${poId}/terms/reorder`, orderedTermIds)),
+
+  approve: (id) => unwrapApiResponse(apiClient.post(`${RESOURCE_PATH}/${id}/approve`)),
 }
 
 export default purchaseOrderApi

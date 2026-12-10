@@ -38,6 +38,7 @@ function calcTotalPrice(qtyVal, priceVal) {
 function PurchaseOrderItemModal({
   open,
   onClose,
+  poNo = '',
   itemOptions = [],
   selectedStoreId = '',
   isPurchaseReqRef = false,
@@ -48,6 +49,7 @@ function PurchaseOrderItemModal({
 }) {
   const [selectedOptValue, setSelectedOptValue] = useState('')
   const [purchaseReqDtlsId, setPurchaseReqDtlsId] = useState('')
+  const [purchaseReqNo, setPurchaseReqNo] = useState('')
   const [itemId, setItemId] = useState('')
   const [itemName, setItemName] = useState('')
   const [selectedDisplayLabel, setSelectedDisplayLabel] = useState('')
@@ -79,6 +81,7 @@ function PurchaseOrderItemModal({
 
       setSelectedOptValue(matchedOpt ? String(matchedOpt.value) : initPrDtlsId || initItemId)
       setPurchaseReqDtlsId(initPrDtlsId)
+      setPurchaseReqNo(initialItem.PURCHASE_REQ_NO || matchedOpt?.purchaseReqNo || '')
       setItemId(initItemId)
       setItemName(initialItem.ITEM_NAME || '')
       setSelectedDisplayLabel(
@@ -122,6 +125,7 @@ function PurchaseOrderItemModal({
     } else {
       setSelectedOptValue('')
       setPurchaseReqDtlsId('')
+      setPurchaseReqNo('')
       setItemId('')
       setItemName('')
       setSelectedDisplayLabel('')
@@ -142,6 +146,7 @@ function PurchaseOrderItemModal({
     const opt = itemOptions.find((o) => String(o.value) === cleanVal)
     if (opt) {
       setPurchaseReqDtlsId(opt.purchaseReqDtlsId || '')
+      setPurchaseReqNo(opt.purchaseReqNo || '')
       setItemId(String(opt.itemId || opt.value || ''))
       setItemName(opt.itemName || opt.baseLabel || opt.label)
       setSelectedDisplayLabel(opt.label || opt.itemName || '')
@@ -161,6 +166,7 @@ function PurchaseOrderItemModal({
       )
     } else {
       setPurchaseReqDtlsId('')
+      setPurchaseReqNo('')
       setItemId('')
       setItemName('')
       setSelectedDisplayLabel('')
@@ -260,6 +266,7 @@ function PurchaseOrderItemModal({
       _key: initialItem?._key || `po-item-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       ID: initialItem?.ID || '',
       PURCHASE_REQ_DTLS_ID: purchaseReqDtlsId || '',
+      PURCHASE_REQ_NO: purchaseReqNo || '',
       ITEM_ID: itemId,
       ITEM_NAME: itemName,
       ITEM_SPECIFICATION: buildSpecSummary(normalizedSpecs),
@@ -285,9 +292,14 @@ function PurchaseOrderItemModal({
 
   if (!open) return null
 
+  const cleanPoNo = String(poNo || '').trim()
+  const modalTitle = initialItem
+    ? `Edit Item for Order${cleanPoNo ? ` (${cleanPoNo})` : ''}`
+    : `Add New Item for Order${cleanPoNo ? ` (${cleanPoNo})` : ''}`
+
   const modalContent = (
     <Modal
-      title={initialItem ? 'Edit Item for Order' : 'Add New Item for Order'}
+      title={modalTitle}
       open={open}
       onClose={onClose}
       panelClassName={'max-w-4xl w-full'}

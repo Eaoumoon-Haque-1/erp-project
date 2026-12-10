@@ -229,9 +229,12 @@ function PurchaseReqEdit() {
     )
   }
 
+  const isApproved =
+    String(values.PR_APPROVAL_STATUS || '').trim().toLowerCase() === 'approved'
+
   return (
     <FormPage
-      title={'Edit Purchase Requisition'}
+      title={isApproved ? 'Purchase Requisition Details (Approved)' : 'Edit Purchase Requisition'}
       backTo={listPath}
       backLabel={'Back to List'}
       hideActions={true}
@@ -245,15 +248,15 @@ function PurchaseReqEdit() {
         uomOptions={uomOptions}
         auditLog={auditLog}
         submitting={submitting}
-        readOnly={false}
-        isEdit={true}
+        readOnly={isApproved}
+        isEdit={!isApproved}
         onChange={handleChange}
         onSubmit={handleSubmit}
-        onReset={handleReset}
+        onReset={isApproved ? undefined : handleReset}
         onCancel={() => navigate(listPath)}
-        onAddItemAsync={handleAddItemAsync}
-        onUpdateItemAsync={handleUpdateItemAsync}
-        onDeleteItemAsync={handleDeleteItemAsync}
+        onAddItemAsync={isApproved ? undefined : handleAddItemAsync}
+        onUpdateItemAsync={isApproved ? undefined : handleUpdateItemAsync}
+        onDeleteItemAsync={isApproved ? undefined : handleDeleteItemAsync}
       />
     </FormPage>
   )

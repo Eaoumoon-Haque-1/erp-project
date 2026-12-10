@@ -14,6 +14,7 @@ import PurchaseOrderForm from '../components/PurchaseOrderForm'
 import {
   mapPurchaseOrderFromApi,
   mapPurchaseOrderItemToApi,
+  mapPurchaseOrderTermToApi,
   mapPurchaseOrderToApi,
 } from '../data/purchaseOrderApiMapper'
 import { loadPurchaseOrderOptions } from '../data/purchaseOrderOptions'
@@ -39,6 +40,7 @@ function PurchaseOrderEdit() {
   const [supplierOptions, setSupplierOptions] = useState([])
   const [itemOptions, setItemOptions] = useState([])
   const [uomOptions, setUomOptions] = useState([])
+  const [termsCondOptions, setTermsCondOptions] = useState([])
   const [loading, setLoading] = useState(true)
   const [errors, setErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
@@ -77,6 +79,7 @@ function PurchaseOrderEdit() {
         setSupplierOptions(opts.supplierOptions || [])
         setItemOptions(opts.itemOptions || [])
         setUomOptions(opts.uomOptions || [])
+        setTermsCondOptions(opts.termsCondOptions || [])
         setOriginalRecord(record)
 
         const mapped = mapPurchaseOrderFromApi(record, userMap, empMap)
@@ -153,6 +156,7 @@ function PurchaseOrderEdit() {
     setValues((prev) => ({
       ...prev,
       ITEMS: mapped.ITEMS,
+      TERMS_CONDITIONS: mapped.TERMS_CONDITIONS,
       TTL_AMOUNT_BEFORE_DISCOUNT: mapped.TTL_AMOUNT_BEFORE_DISCOUNT,
       DISCOUNT_AMOUNT: mapped.DISCOUNT_AMOUNT,
       VAT_AMOUNT: mapped.VAT_AMOUNT,
@@ -223,6 +227,67 @@ function PurchaseOrderEdit() {
     }
   }
 
+  const handleAddTermsAsync = async (newTerms) => {
+    try {
+      const payloads = newTerms.map((t, idx) => mapPurchaseOrderTermToApi(t, idx))
+      const updated = await purchaseOrderApi.addTerms(id, payloads)
+      syncItemsFromSavedRecord(updated)
+      showSuccess('Terms & Conditions added successfully.')
+      return true
+    } catch (err) {
+      showError(getApiErrorMessage(err, 'Unable to add Terms & Conditions.'))
+      return false
+    }
+  }
+
+  const handleUpdateTermAsync = async (updatedTerm) => {
+    if (!updatedTerm?.ID) return false
+    try {
+      const updated = await purchaseOrderApi.updateTerm(
+        id,
+        updatedTerm.ID,
+        mapPurchaseOrderTermToApi(updatedTerm),
+      )
+      syncItemsFromSavedRecord(updated)
+      showSuccess('Terms & Condition updated successfully.')
+      return true
+    } catch (err) {
+      showError(getApiErrorMessage(err, 'Unable to update Terms & Condition.'))
+      return false
+    }
+  }
+
+  const handleDeleteTermAsync = async (targetTerm) => {
+    const confirmed = await confirmAction({
+      title: 'Delete Terms & Condition?',
+      text: 'Do you want to remove this Terms & Condition from the Purchase Order?',
+    })
+    if (!confirmed) return false
+    if (!targetTerm?.ID) return false
+    try {
+      const updated = await purchaseOrderApi.deleteTerm(id, targetTerm.ID)
+      syncItemsFromSavedRecord(updated)
+      showSuccess('Terms & Condition deleted successfully.')
+      return true
+    } catch (err) {
+      showError(getApiErrorMessage(err, 'Unable to delete Terms & Condition.'))
+      return false
+    }
+  }
+
+  const handleReorderTermsAsync = async (reorderedTerms) => {
+    const orderedIds = reorderedTerms
+      .map((t) => (t.ID ? Number(t.ID) : null))
+      .filter((v) => v != null)
+    if (orderedIds.length === 0) return
+    try {
+      const updated = await purchaseOrderApi.reorderTerms(id, orderedIds)
+      syncItemsFromSavedRecord(updated)
+    } catch (err) {
+      showError(getApiErrorMessage(err, 'Unable to save new Terms & Conditions order.'))
+    }
+  }
+
   const handleReset = () => {
     if (originalRecord) {
       const mapped = mapPurchaseOrderFromApi(
@@ -248,9 +313,12 @@ function PurchaseOrderEdit() {
     )
   }
 
+  const isApproved =
+    String(values.PO_APPROVAL_STATUS || '').trim().toLowerCase() === 'approved'
+
   return (
     <FormPage
-      title={'Edit Purchase Order'}
+      title={isApproved ? 'Purchase Order Details (Approved)' : 'Edit Purchase Order'}
       backTo={listPath}
       backLabel={'Back to List'}
       hideActions={true}
@@ -263,17 +331,22 @@ function PurchaseOrderEdit() {
         supplierOptions={supplierOptions}
         itemOptions={itemOptions}
         uomOptions={uomOptions}
+        termsCondOptions={termsCondOptions}
         auditLog={auditLog}
         submitting={submitting}
-        readOnly={false}
-        isEdit={true}
+        readOnly={isApproved}
+        isEdit={!isApproved}
         onChange={handleChange}
         onSubmit={handleSubmit}
-        onReset={handleReset}
+        onReset={isApproved ? undefined : handleReset}
         onCancel={() => navigate(listPath)}
-        onAddItemAsync={handleAddItemAsync}
-        onUpdateItemAsync={handleUpdateItemAsync}
-        onDeleteItemAsync={handleDeleteItemAsync}
+        onAddItemAsync={isApproved ? undefined : handleAddItemAsync}
+        onUpdateItemAsync={isApproved ? undefined : handleUpdateItemAsync}
+        onDeleteItemAsync={isApproved ? undefined : handleDeleteItemAsync}
+        onAddTermsAsync={isApproved ? undefined : handleAddTermsAsync}
+        onUpdateTermAsync={isApproved ? undefined : handleUpdateTermAsync}
+        onDeleteTermAsync={isApproved ? undefined : handleDeleteTermAsync}
+        onReorderTermsAsync={isApproved ? undefined : handleReorderTermsAsync}
       />
     </FormPage>
   )

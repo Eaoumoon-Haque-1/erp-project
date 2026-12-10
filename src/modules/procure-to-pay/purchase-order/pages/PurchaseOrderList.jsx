@@ -31,6 +31,14 @@ function formatDateDdMmYyyy(val) {
   return str
 }
 
+function approvalStatusBadgeClass(status) {
+  const s = String(status || 'Draft').trim().toLowerCase()
+  if (s === 'approved') return 'bg-emerald-100 text-emerald-800 border-emerald-200'
+  if (s === 'rejected') return 'bg-rose-100 text-rose-800 border-rose-200'
+  if (s === 'pending' || s === 'submitted') return 'bg-amber-100 text-amber-800 border-amber-200'
+  return 'bg-slate-100 text-slate-700 border-slate-200'
+}
+
 const columns = [
   {
     key: 'PO_NO',
@@ -38,14 +46,42 @@ const columns = [
     render: (value) => <span className={'font-mono font-bold text-teal-800'}>{value || '-'}</span>,
   },
   {
-    key: 'PO_DATE',
-    label: 'PO Date',
-    render: (value) => formatDateDdMmYyyy(value),
-  },
-  {
-    key: 'SUPPLIER_NAME',
-    label: 'Supplier',
-    render: (value) => value || '-',
+    key: 'ITEMS',
+    label: 'Item Name (Order Qty)',
+    render: (value, row) => {
+      const items = Array.isArray(value) ? value : []
+      if (items.length === 0) return '-'
+      const isPrRef =
+        String(row?.REFERENCE_TYPE || '').trim().toLowerCase() === 'purchase requisition'
+      const fallbackPrNo = String(row?.PURCHASE_REQ_NO || '').trim()
+      return (
+        <div className={'space-y-0.5 text-xs'}>
+          {items.map((it, idx) => {
+            const name = it.ITEM_NAME || `Item #${it.ITEM_ID || idx + 1}`
+            const prNo = String(it.PURCHASE_REQ_NO || '').trim() || fallbackPrNo
+            const qty = it.QTY !== '' && it.QTY != null ? Number(it.QTY) : 0
+            const unit = it.ITEM_UOM_NAME ? ` ${it.ITEM_UOM_NAME}` : ''
+            return (
+              <div key={it._key || it.ID || idx} className={'whitespace-nowrap'}>
+                <span className={'font-medium text-gray-800'}>{name}</span>{' '}
+                <span className={'text-blue-600 font-semibold'}>
+                  ({qty}
+                  {unit})
+                </span>
+                {isPrRef && prNo && (
+                  <span
+                    className={'font-bold font-mono ml-1'}
+                    style={{ color: 'oklch(0.74 0.21 151.05)' }}
+                  >
+                    [{prNo}]
+                  </span>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      )
+    },
   },
   {
     key: 'ITEM_STORE_NAME',
@@ -53,42 +89,15 @@ const columns = [
     render: (value) => value || '-',
   },
   {
-    key: 'REFERENCE_TYPE',
-    label: 'Reference Type',
-    render: (value, row) => {
-      if (!value) return '-'
-      const prNo = String(row?.PURCHASE_REQ_NO || '').trim()
-      if (String(value).trim().toLowerCase() === 'purchase requisition' && prNo) {
-        return `${value} (${prNo})`
-      }
-      return value
-    },
+    key: 'PO_DATE',
+    label: 'PO Date',
+    sortable: true,
+    render: (value) => formatDateDdMmYyyy(value),
   },
   {
-    key: 'ITEMS',
-    label: 'Item Name (Order Qty)',
-    render: (value) => {
-      const items = Array.isArray(value) ? value : []
-      if (items.length === 0) return '-'
-      return (
-        <div className={'space-y-0.5 text-xs'}>
-          {items.map((it, idx) => {
-            const name = it.ITEM_NAME || `Item #${it.ITEM_ID || idx + 1}`
-            const qty = it.QTY !== '' && it.QTY != null ? Number(it.QTY) : 0
-            const unit = it.ITEM_UOM_NAME ? ` ${it.ITEM_UOM_NAME}` : ''
-            return (
-              <div key={it._key || it.ID || idx} className={'whitespace-nowrap'}>
-                <span className={'font-medium text-gray-800'}>{name}</span>{' '}
-                <span className={'text-teal-700 font-semibold'}>
-                  ({qty}
-                  {unit})
-                </span>
-              </div>
-            )
-          })}
-        </div>
-      )
-    },
+    key: 'SUPPLIER_NAME',
+    label: 'Supplier',
+    render: (value) => value || '-',
   },
   {
     key: 'NET_AMOUNT',
@@ -106,6 +115,20 @@ const columns = [
         </span>
       )
     },
+  },
+  {
+    key: 'PO_APPROVAL_STATUS',
+    label: 'Approval Status',
+    render: (value) => (
+      <span
+        className={[
+          'inline-flex rounded px-2 py-0.5 text-[11px] font-semibold leading-none border',
+          approvalStatusBadgeClass(value),
+        ].join(' ')}
+      >
+        {value || 'Draft'}
+      </span>
+    ),
   },
   {
     key: 'STATUS',
@@ -193,6 +216,23 @@ function PurchaseOrderList() {
     }
   }
 
+  const handleApprove = async (row) => {
+    try {
+      const approved = await purchaseOrderApi.approve(row.ID)
+      const nextStatus = approved?.poApprovalStatus || 'Approved'
+      setRows((items) =>
+        items.map((item) =>
+          item.ID === row.ID ? { ...item, PO_APPROVAL_STATUS: nextStatus } : item,
+        ),
+      )
+      return true
+    } catch (err) {
+      const msg = getApiErrorMessage(err, 'Unable to approve purchase order.')
+      showError(msg)
+      throw new Error(msg, { cause: err })
+    }
+  }
+
   const poNoOptions = useMemo(() => {
     const vals = Array.from(new Set(rows.map((r) => r.PO_NO).filter(Boolean))).sort((a, b) =>
       a.localeCompare(b),
@@ -225,6 +265,13 @@ function PurchaseOrderList() {
     const vals = Array.from(new Set(rows.map((r) => r.ITEM_STORE_NAME).filter(Boolean))).sort(
       (a, b) => a.localeCompare(b),
     )
+    return vals.map((v) => ({ value: v, label: v }))
+  }, [rows])
+
+  const approvalStatusOptions = useMemo(() => {
+    const vals = Array.from(
+      new Set(['Draft', ...rows.map((r) => r.PO_APPROVAL_STATUS).filter(Boolean)]),
+    ).sort((a, b) => a.localeCompare(b))
     return vals.map((v) => ({ value: v, label: v }))
   }, [rows])
 
@@ -344,6 +391,16 @@ function PurchaseOrderList() {
         },
       },
       {
+        key: 'PO_APPROVAL_STATUS',
+        label: 'Approval Status',
+        placeholder: '--Select Approval Status--',
+        options: approvalStatusOptions,
+        matches: (row, value) => {
+          if (value === '' || value == null) return true
+          return String(row.PO_APPROVAL_STATUS || 'Draft').toLowerCase() === String(value).toLowerCase()
+        },
+      },
+      {
         key: 'STATUS',
         label: 'Status',
         placeholder: '--Select Status--',
@@ -357,7 +414,7 @@ function PurchaseOrderList() {
         },
       },
     ],
-    [poNoOptions, prNoOptions, supplierOptions, storeOptions],
+    [poNoOptions, prNoOptions, supplierOptions, storeOptions, approvalStatusOptions],
   )
 
   return (
@@ -373,16 +430,22 @@ function PurchaseOrderList() {
       showTotalCount
       columns={columns}
       rows={rows}
-      renderActions={(row) => (
-        <ListRowActions
-          row={row}
-          entityName={'Purchase Order'}
-          onView={() => navigate(`${listPath}/${row.ID}/view`)}
-          onEdit={() => navigate(`${listPath}/${row.ID}/edit`)}
-          onDelete={handleDelete}
-          onStatusChange={handleStatusChange}
-        />
-      )}
+      renderActions={(row) => {
+        const isApproved =
+          String(row.PO_APPROVAL_STATUS || '').trim().toLowerCase() === 'approved'
+        return (
+          <ListRowActions
+            row={row}
+            entityName={'Purchase Order'}
+            showApprove={true}
+            onView={() => navigate(`${listPath}/${row.ID}/view`)}
+            onEdit={isApproved ? undefined : () => navigate(`${listPath}/${row.ID}/edit`)}
+            onDelete={isApproved ? undefined : handleDelete}
+            onStatusChange={isApproved ? undefined : handleStatusChange}
+            onApprove={isApproved ? undefined : handleApprove}
+          />
+        )
+      }}
     />
   )
 }

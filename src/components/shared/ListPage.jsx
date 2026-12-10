@@ -239,6 +239,7 @@ function ListPage({
   const [filterValues, setFilterValues] = useState({})
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(defaultPageSize)
+  const [sortConfig, setSortConfig] = useState({ key: '', direction: '' })
 
   // One memoized pass applies both global search and feature-specific filters.
   // Search reads raw row values; use column.render only for display formatting.
@@ -265,15 +266,51 @@ function ListPage({
     })
   }, [columns, filterValues, filters, query, rows])
 
+  const sortedRows = useMemo(() => {
+    if (!sortConfig.key || !sortConfig.direction) return filteredRows
+    const sortColumn = columns.find((col) => col.key === sortConfig.key)
+    if (!sortColumn) return filteredRows
+
+    const dir = sortConfig.direction === 'asc' ? 1 : -1
+    const getVal = (row) =>
+      sortColumn.sortValue ? sortColumn.sortValue(row) : row[sortColumn.key]
+
+    return [...filteredRows].sort((a, b) => {
+      const rawA = getVal(a)
+      const rawB = getVal(b)
+      const emptyA = rawA === null || rawA === undefined || String(rawA).trim() === ''
+      const emptyB = rawB === null || rawB === undefined || String(rawB).trim() === ''
+      if (emptyA && emptyB) return 0
+      if (emptyA) return 1
+      if (emptyB) return -1
+
+      const numA = typeof rawA === 'number' ? rawA : Number.NaN
+      const numB = typeof rawB === 'number' ? rawB : Number.NaN
+      if (Number.isFinite(numA) && Number.isFinite(numB)) {
+        return (numA - numB) * dir
+      }
+      return String(rawA).localeCompare(String(rawB), undefined, { numeric: true }) * dir
+    })
+  }, [columns, filteredRows, sortConfig])
+
   const effectivePageSize =
-    pageSize === 'all' ? Math.max(1, filteredRows.length) : Number(pageSize) || 10
-  const pageCount = Math.max(1, Math.ceil(filteredRows.length / effectivePageSize))
+    pageSize === 'all' ? Math.max(1, sortedRows.length) : Number(pageSize) || 10
+  const pageCount = Math.max(1, Math.ceil(sortedRows.length / effectivePageSize))
   // Clamp the active page because filtering can reduce the number of pages.
   const safePage = Math.min(currentPage, pageCount)
   const startIndex = (safePage - 1) * effectivePageSize
-  const visibleRows = filteredRows.slice(startIndex, startIndex + effectivePageSize)
-  const showingFrom = filteredRows.length === 0 ? 0 : startIndex + 1
-  const showingTo = Math.min(startIndex + visibleRows.length, filteredRows.length)
+  const visibleRows = sortedRows.slice(startIndex, startIndex + effectivePageSize)
+  const showingFrom = sortedRows.length === 0 ? 0 : startIndex + 1
+  const showingTo = Math.min(startIndex + visibleRows.length, sortedRows.length)
+
+  const toggleSort = (key) => {
+    setSortConfig((prev) => {
+      if (prev.key !== key) return { key, direction: 'asc' }
+      if (prev.direction === 'asc') return { key, direction: 'desc' }
+      return { key: '', direction: '' }
+    })
+    setCurrentPage(1)
+  }
 
   const updateFilter = (key, value) => {
     setFilterValues((current) => {
@@ -289,6 +326,7 @@ function ListPage({
   const resetFilters = () => {
     setFilterValues({})
     setQuery('')
+    setSortConfig({ key: '', direction: '' })
     setCurrentPage(1)
   }
 
@@ -457,9 +495,55 @@ function ListPage({
             <thead>
               <tr>
                 <th className={'erp-number-column'}>#</th>
-                {columns.map((column) => (
-                  <th key={column.key}>{column.label}</th>
-                ))}
+                {columns.map((column) => {
+                  const isSorted = sortConfig.key === column.key
+                  const ariaSort = column.sortable
+                    ? isSorted && sortConfig.direction === 'asc'
+                      ? 'ascending'
+                      : isSorted && sortConfig.direction === 'desc'
+                        ? 'descending'
+                        : 'none'
+                    : undefined
+
+                  return (
+                    <th key={column.key} aria-sort={ariaSort}>
+                      {column.sortable ? (
+                        <button
+                          type={'button'}
+                          onClick={() => toggleSort(column.key)}
+                          title={`Sort by ${column.label}`}
+                          className={
+                            'flex w-full items-center justify-between gap-2 font-inherit text-inherit hover:text-teal-200 focus:outline-none cursor-pointer select-none whitespace-nowrap'
+                          }
+                        >
+                          <span>{column.label}</span>
+                          <span className={'inline-flex flex-col text-[9px] leading-[8px]'}>
+                            <span
+                              className={
+                                isSorted && sortConfig.direction === 'asc'
+                                  ? 'text-teal-300 opacity-100'
+                                  : 'opacity-40'
+                              }
+                            >
+                              ▲
+                            </span>
+                            <span
+                              className={
+                                isSorted && sortConfig.direction === 'desc'
+                                  ? 'text-teal-300 opacity-100'
+                                  : 'opacity-40'
+                              }
+                            >
+                              ▼
+                            </span>
+                          </span>
+                        </button>
+                      ) : (
+                        column.label
+                      )}
+                    </th>
+                  )
+                })}
                 {renderActions && (
                   <th>Action</th>
                 )}

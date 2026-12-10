@@ -1,6 +1,10 @@
 /**
  * @file Route registry for Procure to Pay.
  */
+import MaterialRcvCreate from './material-received/pages/MaterialRcvCreate'
+import MaterialRcvEdit from './material-received/pages/MaterialRcvEdit'
+import MaterialRcvList from './material-received/pages/MaterialRcvList'
+import MaterialRcvView from './material-received/pages/MaterialRcvView'
 import PoTermsCondBulkCreate from './purchase-order-terms-cond/pages/PoTermsCondBulkCreate'
 import PoTermsCondCreate from './purchase-order-terms-cond/pages/PoTermsCondCreate'
 import PoTermsCondEdit from './purchase-order-terms-cond/pages/PoTermsCondEdit'
@@ -47,6 +51,22 @@ export const procureToPayRoutes = [
   {
     path: 'procure-to-pay/purchase-order/:id/edit',
     element: <PurchaseOrderEdit />,
+  },
+  {
+    path: 'procure-to-pay/material-received',
+    element: <MaterialRcvList />,
+  },
+  {
+    path: 'procure-to-pay/material-received/create',
+    element: <MaterialRcvCreate />,
+  },
+  {
+    path: 'procure-to-pay/material-received/:id/view',
+    element: <MaterialRcvView />,
+  },
+  {
+    path: 'procure-to-pay/material-received/:id/edit',
+    element: <MaterialRcvEdit />,
   },
   {
     path: 'procure-to-pay/purchase-order-terms-cond',

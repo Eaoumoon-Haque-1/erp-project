@@ -10,6 +10,7 @@ import { useEffect, useId, useState } from 'react'
 import SearchableMultiSelect from '../../../../components/shared/SearchableMultiSelect'
 import SearchableSelect from '../../../../components/shared/SearchableSelect'
 import PurchaseOrderItemModal from './PurchaseOrderItemModal'
+import PurchaseOrderTermsModal from './PurchaseOrderTermsModal'
 import {
   CURRENCY_OPTIONS,
   MODE_OF_PAYMENT_OPTIONS,
@@ -32,6 +33,14 @@ function inputClass(error, readOnly = false) {
     readOnly ? 'bg-gray-100 text-gray-700 cursor-not-allowed' : 'bg-white',
     error ? 'border-rose-500 bg-rose-50/20' : 'border-gray-300',
   ].join(' ')
+}
+
+function approvalStatusBadgeClass(status) {
+  const s = String(status || 'Draft').trim().toLowerCase()
+  if (s === 'approved') return 'bg-emerald-100 text-emerald-800 border-emerald-200'
+  if (s === 'rejected') return 'bg-rose-100 text-rose-800 border-rose-200'
+  if (s === 'pending' || s === 'submitted') return 'bg-amber-100 text-amber-800 border-amber-200'
+  return 'bg-slate-100 text-slate-700 border-slate-200'
 }
 
 function formatAuditDateTime(value) {
@@ -68,6 +77,7 @@ function PurchaseOrderForm({
   supplierOptions = [],
   itemOptions = [],
   uomOptions = [],
+  termsCondOptions = [],
   auditLog = null,
   submitting = false,
   readOnly = false,
@@ -80,6 +90,10 @@ function PurchaseOrderForm({
   onAddItemAsync,
   onUpdateItemAsync,
   onDeleteItemAsync,
+  onAddTermsAsync,
+  onUpdateTermAsync,
+  onDeleteTermAsync,
+  onReorderTermsAsync,
 }) {
   const formId = useId()
   const [itemModalOpen, setItemModalOpen] = useState(false)
@@ -87,7 +101,13 @@ function PurchaseOrderForm({
   const [draggedItemIndex, setDraggedItemIndex] = useState(null)
   const [dragOverItemIndex, setDragOverItemIndex] = useState(null)
 
+  const [termsModalOpen, setTermsModalOpen] = useState(false)
+  const [editingTermIndex, setEditingTermIndex] = useState(null)
+  const [draggedTermIndex, setDraggedTermIndex] = useState(null)
+  const [dragOverTermIndex, setDragOverTermIndex] = useState(null)
+
   const orderItems = Array.isArray(values.ITEMS) ? values.ITEMS : []
+  const orderTerms = Array.isArray(values.TERMS_CONDITIONS) ? values.TERMS_CONDITIONS : []
   const itemsTotalSum = orderItems.reduce((sum, it) => {
     const tp =
       it.TOTAL_PRICE !== '' && it.TOTAL_PRICE != null
@@ -154,6 +174,42 @@ function PurchaseOrderForm({
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean)
+
+  const hasOrderItems = orderItems.length > 0
+
+  const lockedPrIds = (() => {
+    const locked = new Set()
+    const prDtlsToPrId = new Map()
+    const prNoToPrId = new Map()
+    purchaseReqOptions.forEach((pr) => {
+      const prId = String(pr.value || '').trim()
+      if (!prId) return
+      if (pr.prNo) prNoToPrId.set(String(pr.prNo).trim().toLowerCase(), prId)
+      if (Array.isArray(pr.items)) {
+        pr.items.forEach((it) => {
+          if (it?.id != null) prDtlsToPrId.set(String(it.id), prId)
+        })
+      }
+    })
+    orderItems.forEach((row) => {
+      if (!row) return
+      const directPrId = row.PURCHASE_REQ_ID ? String(row.PURCHASE_REQ_ID).trim() : ''
+      if (directPrId) {
+        locked.add(directPrId)
+        return
+      }
+      const dtlsId = row.PURCHASE_REQ_DTLS_ID ? String(row.PURCHASE_REQ_DTLS_ID).trim() : ''
+      if (dtlsId && prDtlsToPrId.has(dtlsId)) {
+        locked.add(prDtlsToPrId.get(dtlsId))
+        return
+      }
+      const prNoKey = row.PURCHASE_REQ_NO ? String(row.PURCHASE_REQ_NO).trim().toLowerCase() : ''
+      if (prNoKey && prNoToPrId.has(prNoKey)) {
+        locked.add(prNoToPrId.get(prNoKey))
+      }
+    })
+    return Array.from(locked)
+  })()
 
   const modalItemOptions = (() => {
     if (isPurchaseReqRef) {
@@ -256,9 +312,11 @@ function PurchaseOrderForm({
   })()
 
   const filteredPrOptions = selectedStoreId
-    ? purchaseReqOptions.filter(
-        (p) => String(p.itemStoreId || '').trim() === selectedStoreId,
-      )
+    ? purchaseReqOptions.filter((p) => {
+        if (String(p.itemStoreId || '').trim() !== selectedStoreId) return false
+        if (selectedPrIds.includes(String(p.value))) return true
+        return Boolean(p.hasRemainingItems)
+      })
     : []
 
   const formatItemSpecDisplay = (item) => {
@@ -281,10 +339,17 @@ function PurchaseOrderForm({
       .join('\n')
   }
 
-  const isAddItemDisabled = submitting || (isPurchaseReqRef && selectedPrIds.length === 0)
+  const hasMandatoryHeaderData = Boolean(
+    String(values.PO_DATE || '').trim() &&
+      String(values.PO_NO || '').trim() &&
+      selectedStoreId &&
+      refType &&
+      (!isPurchaseReqRef || selectedPrIds.length > 0),
+  )
+  const isAddItemDisabled = submitting || !hasMandatoryHeaderData
 
   const handleOpenAddItem = () => {
-    if (isPurchaseReqRef && selectedPrIds.length === 0) return
+    if (!hasMandatoryHeaderData) return
     setEditingItemIndex(null)
     setItemModalOpen(true)
   }
@@ -342,6 +407,79 @@ function PurchaseOrderForm({
     onChange('ITEMS', reordered)
     setDraggedItemIndex(null)
     setDragOverItemIndex(null)
+  }
+
+  const handleOpenAddTerms = () => {
+    if (!hasMandatoryHeaderData) return
+    setEditingTermIndex(null)
+    setTermsModalOpen(true)
+  }
+
+  const handleOpenEditTerm = (index) => {
+    setEditingTermIndex(index)
+    setTermsModalOpen(true)
+  }
+
+  const handleSaveTermsBulk = async (newTerms) => {
+    if (onAddTermsAsync) {
+      const ok = await onAddTermsAsync(newTerms)
+      if (ok !== false) setEditingTermIndex(null)
+      return ok
+    }
+    const nextTerms = [...orderTerms, ...newTerms].map((t, idx) => ({
+      ...t,
+      SL_NO: String(idx + 1),
+    }))
+    onChange('TERMS_CONDITIONS', nextTerms)
+    setEditingTermIndex(null)
+    return true
+  }
+
+  const handleSaveSingleTerm = async (updatedTerm) => {
+    if (editingTermIndex != null && onUpdateTermAsync) {
+      const ok = await onUpdateTermAsync(updatedTerm, editingTermIndex)
+      if (ok !== false) setEditingTermIndex(null)
+      return ok
+    }
+    const nextTerms = orderTerms.map((t, idx) =>
+      idx === editingTermIndex ? updatedTerm : t,
+    )
+    onChange('TERMS_CONDITIONS', nextTerms)
+    setEditingTermIndex(null)
+    return true
+  }
+
+  const handleRemoveTerm = async (index) => {
+    const target = orderTerms[index]
+    if (onDeleteTermAsync && target) {
+      await onDeleteTermAsync(target, index)
+      return
+    }
+    const nextTerms = orderTerms
+      .filter((_, idx) => idx !== index)
+      .map((t, idx) => ({ ...t, SL_NO: String(idx + 1) }))
+    onChange('TERMS_CONDITIONS', nextTerms)
+  }
+
+  const handleTermDrop = async (targetIndex) => {
+    if (draggedTermIndex === null || draggedTermIndex === targetIndex) {
+      setDraggedTermIndex(null)
+      setDragOverTermIndex(null)
+      return
+    }
+    const reordered = [...orderTerms]
+    const [moved] = reordered.splice(draggedTermIndex, 1)
+    reordered.splice(targetIndex, 0, moved)
+    const renumbered = reordered.map((t, idx) => ({
+      ...t,
+      SL_NO: String(idx + 1),
+    }))
+    onChange('TERMS_CONDITIONS', renumbered)
+    setDraggedTermIndex(null)
+    setDragOverTermIndex(null)
+    if (onReorderTermsAsync) {
+      await onReorderTermsAsync(renumbered)
+    }
   }
 
   const recalcAmounts = (overrides) => {
@@ -473,11 +611,14 @@ function PurchaseOrderForm({
                     name={'ITEM_STORE_ID'}
                     value={String(values.ITEM_STORE_ID || '')}
                     placeholder={'--Select Item Store--'}
+                    disabled={hasOrderItems}
+                    allowClear={!hasOrderItems}
                     error={Boolean(errors.ITEM_STORE_ID)}
                     inputClassName={'h-8'}
                     options={storeOptions}
                     fallbackDisplay={values.ITEM_STORE_NAME || ''}
                     onChange={(nextValue) => {
+                      if (hasOrderItems) return
                       const opt = storeOptions.find((o) => String(o.value) === String(nextValue))
                       const nextStoreId = String(nextValue || '').trim()
                       onChange('ITEM_STORE_ID', nextStoreId)
@@ -524,8 +665,10 @@ function PurchaseOrderForm({
                   <select
                     id={`${formId}-ref-type`}
                     name={'REFERENCE_TYPE'}
+                    disabled={hasOrderItems}
                     value={values.REFERENCE_TYPE || ''}
                     onChange={(e) => {
+                      if (hasOrderItems) return
                       const nextRef = e.target.value
                       onChange('REFERENCE_TYPE', nextRef)
                       if (nextRef !== 'Purchase Requisition') {
@@ -533,7 +676,7 @@ function PurchaseOrderForm({
                         onChange('PURCHASE_REQ_NO', '')
                       }
                     }}
-                    className={inputClass(errors.REFERENCE_TYPE, false)}
+                    className={inputClass(errors.REFERENCE_TYPE, hasOrderItems)}
                   >
                     <option value={''}>--Select Reference Type--</option>
                     {REFERENCE_TYPE_OPTIONS.map((opt) => (
@@ -576,11 +719,21 @@ function PurchaseOrderForm({
                       readOnly={readOnly}
                       error={Boolean(errors.PURCHASE_REQ_ID)}
                       options={isPurchaseReqRef ? filteredPrOptions : []}
+                      lockedValues={isPurchaseReqRef ? lockedPrIds : []}
                       fallbackDisplay={isLcRef ? '' : values.PURCHASE_REQ_NO || ''}
                       onChange={(commaSeparated, nextPrIds) => {
                         if (!isPurchaseReqRef) return
-                        onChange('PURCHASE_REQ_ID', commaSeparated || '')
-                        const selectedLabels = (nextPrIds || [])
+                        const requiredLocked = lockedPrIds.filter((lid) =>
+                          selectedPrIds.includes(String(lid)),
+                        )
+                        const mergedPrIds = Array.from(
+                          new Set([
+                            ...requiredLocked.map((v) => String(v)),
+                            ...(nextPrIds || []).map((v) => String(v)),
+                          ]),
+                        )
+                        onChange('PURCHASE_REQ_ID', mergedPrIds.join(','))
+                        const selectedLabels = mergedPrIds
                           .map(
                             (pid) =>
                               purchaseReqOptions.find((o) => String(o.value) === String(pid))
@@ -1053,14 +1206,27 @@ function PurchaseOrderForm({
           </div>
         </div>
 
-        {/* Full-width Remarks */}
+        {/* Full-width Remarks & Approval Status */}
         <div>
-          <label
-            htmlFor={`${formId}-remarks`}
-            className={'block text-xs font-semibold text-gray-700 mb-1'}
-          >
-            Remarks
-          </label>
+          <div className={'flex items-center justify-between gap-2 mb-1'}>
+            <label
+              htmlFor={`${formId}-remarks`}
+              className={'block text-xs font-semibold text-gray-700'}
+            >
+              Remarks
+            </label>
+            <div className={'flex items-center gap-1.5'}>
+              <span className={'text-xs font-semibold text-gray-600'}>Approval Status:</span>
+              <span
+                className={[
+                  'inline-flex items-center rounded px-2 py-0.5 text-[11px] font-semibold border',
+                  approvalStatusBadgeClass(values.PO_APPROVAL_STATUS),
+                ].join(' ')}
+              >
+                {values.PO_APPROVAL_STATUS || 'Draft'}
+              </span>
+            </div>
+          </div>
           <textarea
             id={`${formId}-remarks`}
             name={'REMARKS'}
@@ -1102,8 +1268,10 @@ function PurchaseOrderForm({
               onClick={handleOpenAddItem}
               disabled={isAddItemDisabled}
               title={
-                isPurchaseReqRef && selectedPrIds.length === 0
-                  ? 'Please select Requisition No first'
+                !hasMandatoryHeaderData
+                  ? isPurchaseReqRef
+                    ? 'Please fill PO Date, PO No, Item Store, Reference Type, and Requisition No first'
+                    : 'Please fill PO Date, PO No, Item Store, and Reference Type first'
                   : undefined
               }
               className={
@@ -1150,10 +1318,22 @@ function PurchaseOrderForm({
                 orderItems.map((it, idx) => {
                   const isDragging = draggedItemIndex === idx
                   const isDragTarget = dragOverItemIndex === idx && draggedItemIndex !== idx
-                  const displayItemName =
+                  const baseItemName =
                     it.ITEM_NAME ||
                     itemOptions.find((o) => String(o.value) === String(it.ITEM_ID))?.label ||
                     '-'
+                  const resolvedPrNo =
+                    String(it.PURCHASE_REQ_NO || '').trim() ||
+                    (it.PURCHASE_REQ_DTLS_ID
+                      ? purchaseReqOptions.find((p) =>
+                          Array.isArray(p.items) &&
+                          p.items.some((pi) => String(pi.id) === String(it.PURCHASE_REQ_DTLS_ID)),
+                        )?.prNo || ''
+                      : '')
+                  const displayItemName =
+                    isPurchaseReqRef && resolvedPrNo && baseItemName !== '-'
+                      ? `${baseItemName} (${resolvedPrNo})`
+                      : baseItemName
                   const displaySpecs = formatItemSpecDisplay(it) || '-'
                   const displayUnit =
                     it.ITEM_UOM_NAME ||
@@ -1265,6 +1445,186 @@ function PurchaseOrderForm({
                 })
               )}
             </tbody>
+            {orderItems.length > 0 && (
+              <tfoot>
+                <tr className={'bg-gray-50 border-t-2 border-gray-200 font-semibold text-gray-800'}>
+                  <td colSpan={readOnly ? 6 : 7} className={'py-2.5 px-3 text-right text-xs'}>
+                    All Item Total Price
+                  </td>
+                  <td className={'py-2.5 px-3'}>
+                    <div className={'px-2.5 py-1.5 rounded border border-teal-200 bg-teal-50 text-teal-900 font-mono font-bold text-right whitespace-nowrap'}>
+                      {String(values.CURRENCY || '').trim()
+                        ? `${String(values.CURRENCY).trim()} ${itemsTotalSum.toLocaleString(undefined, {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2,
+                          })}`
+                        : itemsTotalSum.toLocaleString(undefined, {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2,
+                          })}
+                    </div>
+                  </td>
+                  {!readOnly && <td className={'py-2.5 px-3'} />}
+                </tr>
+              </tfoot>
+            )}
+          </table>
+        </div>
+      </div>
+
+      {/* Section 3: Purchase Order Terms & Condition Block */}
+      <div className={'bg-white rounded-lg border border-gray-200 shadow-sm p-5 space-y-4'}>
+        <div className={'flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-gray-100'}>
+          <div className={'flex items-center gap-2'}>
+            <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+            <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
+              Purchase Order Terms &amp; Condition
+              {orderTerms.length > 0 ? ` (${orderTerms.length})` : ''}
+            </h3>
+            {!readOnly && orderTerms.length > 1 && (
+              <span className={'text-[11px] text-gray-400'}>
+                Drag rows using ≡ to reorder
+              </span>
+            )}
+          </div>
+
+          {!readOnly && (
+            <button
+              type={'button'}
+              onClick={handleOpenAddTerms}
+              disabled={isAddItemDisabled}
+              title={
+                !hasMandatoryHeaderData
+                  ? isPurchaseReqRef
+                    ? 'Please fill PO Date, PO No, Item Store, Reference Type, and Requisition No first'
+                    : 'Please fill PO Date, PO No, Item Store, and Reference Type first'
+                  : undefined
+              }
+              className={
+                'inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded bg-[#038b8d] hover:bg-[#027577] text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-[#038b8d]'
+              }
+            >
+              + Add New Terms &amp; Condition
+            </button>
+          )}
+        </div>
+
+        <div className={'overflow-x-auto border border-gray-200 rounded'}>
+          <table className={'w-full text-left border-collapse text-xs'}>
+            <thead>
+              <tr className={'bg-[#3f4b5b] text-white font-semibold select-none'}>
+                {!readOnly && (
+                  <th className={'py-2.5 px-2 w-9 text-center'} title={'Drag to reorder'}>
+                    ≡
+                  </th>
+                )}
+                <th className={'py-2.5 px-3 w-20 text-center'}>SL No</th>
+                <th className={'py-2.5 px-3 w-52'}>Terms &amp; Condition Code</th>
+                <th className={'py-2.5 px-3 min-w-[300px]'}>Terms &amp; Condition</th>
+                {!readOnly && <th className={'py-2.5 px-3 w-28 text-center'}>Action</th>}
+              </tr>
+            </thead>
+            <tbody className={'divide-y divide-gray-200 bg-white'}>
+              {orderTerms.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={readOnly ? 3 : 5}
+                    className={'py-6 text-center text-gray-400 italic'}
+                  >
+                    {readOnly
+                      ? 'No terms & conditions added.'
+                      : 'No terms & conditions added yet. Click "+ Add New Terms & Condition" to add.'}
+                  </td>
+                </tr>
+              ) : (
+                orderTerms.map((tc, idx) => {
+                  const isDragging = draggedTermIndex === idx
+                  const isDragTarget = dragOverTermIndex === idx && draggedTermIndex !== idx
+                  return (
+                    <tr
+                      key={tc._key || tc.ID || idx}
+                      draggable={!readOnly && !submitting}
+                      onDragStart={(e) => {
+                        if (readOnly) return
+                        setDraggedTermIndex(idx)
+                        e.dataTransfer.effectAllowed = 'move'
+                      }}
+                      onDragOver={(e) => {
+                        if (readOnly) return
+                        e.preventDefault()
+                        e.dataTransfer.dropEffect = 'move'
+                        if (dragOverTermIndex !== idx) setDragOverTermIndex(idx)
+                      }}
+                      onDragLeave={() => {
+                        if (dragOverTermIndex === idx) setDragOverTermIndex(null)
+                      }}
+                      onDrop={(e) => {
+                        if (readOnly) return
+                        e.preventDefault()
+                        handleTermDrop(idx)
+                      }}
+                      onDragEnd={() => {
+                        setDraggedTermIndex(null)
+                        setDragOverTermIndex(null)
+                      }}
+                      className={[
+                        'transition-colors align-top',
+                        isDragging ? 'opacity-45 bg-gray-50' : 'hover:bg-gray-50/70',
+                        isDragTarget ? 'bg-teal-50/70 border-t-2 border-teal-500' : '',
+                      ].join(' ')}
+                    >
+                      {!readOnly && (
+                        <td
+                          className={'py-2.5 px-2 text-center text-gray-400 hover:text-teal-700 cursor-grab active:cursor-grabbing select-none text-base'}
+                          title={'Drag to reorder'}
+                        >
+                          ≡
+                        </td>
+                      )}
+                      <td className={'py-2.5 px-3 text-center font-mono font-semibold text-gray-700'}>
+                        {tc.SL_NO || idx + 1}
+                      </td>
+                      <td className={'py-2.5 px-3'}>
+                        <div className={'px-2.5 py-1.5 rounded border border-gray-200 bg-gray-100 text-teal-800 font-mono font-semibold'}>
+                          {tc.TERM_CONDITION_CODE || '-'}
+                        </div>
+                      </td>
+                      <td className={'py-2.5 px-3'}>
+                        <div className={'px-2.5 py-1.5 rounded border border-gray-200 bg-gray-100 text-gray-700 whitespace-pre-line leading-relaxed'}>
+                          {tc.TERM_CONDITION || '-'}
+                        </div>
+                      </td>
+                      {!readOnly && (
+                        <td className={'py-2.5 px-3 text-center'}>
+                          <div className={'inline-flex items-center gap-1.5'}>
+                            <button
+                              type={'button'}
+                              onClick={() => handleOpenEditTerm(idx)}
+                              disabled={submitting}
+                              className={
+                                'px-2.5 py-1 text-[11px] font-semibold rounded bg-[#038b8d] hover:bg-[#027577] text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50'
+                              }
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type={'button'}
+                              onClick={() => handleRemoveTerm(idx)}
+                              disabled={submitting}
+                              className={
+                                'px-2.5 py-1 text-[11px] font-semibold rounded border border-red-700 bg-red-600 hover:bg-red-700 text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50'
+                              }
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        </td>
+                      )}
+                    </tr>
+                  )
+                })
+              )}
+            </tbody>
           </table>
         </div>
 
@@ -1329,6 +1689,7 @@ function PurchaseOrderForm({
           setItemModalOpen(false)
           setEditingItemIndex(null)
         }}
+        poNo={values.PO_NO || ''}
         itemOptions={modalItemOptions}
         selectedStoreId={selectedStoreId}
         isPurchaseReqRef={isPurchaseReqRef}
@@ -1336,6 +1697,25 @@ function PurchaseOrderForm({
         uomOptions={uomOptions}
         initialItem={editingItemIndex != null ? orderItems[editingItemIndex] : null}
         onSave={handleSaveItem}
+      />
+
+      {/* Add/Edit Terms & Conditions Popup Modal */}
+      <PurchaseOrderTermsModal
+        open={termsModalOpen}
+        onClose={() => {
+          setTermsModalOpen(false)
+          setEditingTermIndex(null)
+        }}
+        poNo={values.PO_NO || ''}
+        termsCondOptions={termsCondOptions}
+        existingCodes={orderTerms
+          .filter((_, idx) => idx !== editingTermIndex)
+          .map((t) => t.TERM_CONDITION_CODE)
+          .filter(Boolean)}
+        existingCount={orderTerms.length}
+        initialTerm={editingTermIndex != null ? orderTerms[editingTermIndex] : null}
+        onSaveBulk={handleSaveTermsBulk}
+        onSaveSingle={handleSaveSingleTerm}
       />
 
       {/* Audit Log Block */}

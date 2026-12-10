@@ -30,6 +30,14 @@ function inputClass(error, readOnly = false) {
   ].join(' ')
 }
 
+function approvalStatusBadgeClass(status) {
+  const s = String(status || 'Draft').trim().toLowerCase()
+  if (s === 'approved') return 'bg-emerald-100 text-emerald-800 border-emerald-200'
+  if (s === 'rejected') return 'bg-rose-100 text-rose-800 border-rose-200'
+  if (s === 'pending' || s === 'submitted') return 'bg-amber-100 text-amber-800 border-amber-200'
+  return 'bg-slate-100 text-slate-700 border-slate-200'
+}
+
 function formatAuditDateTime(value) {
   if (!value) return '-'
   const date = new Date(value)
@@ -73,6 +81,10 @@ function PurchaseReqForm({
   const [dragOverItemIndex, setDragOverItemIndex] = useState(null)
 
   const reqItems = Array.isArray(values.ITEMS) ? values.ITEMS : []
+  const now = new Date()
+  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  const prDateStr = String(values.PR_DATE || '').trim()
+  const minRequiredDate = prDateStr && prDateStr > todayStr ? prDateStr : todayStr
   const selectedStoreId = String(values.ITEM_STORE_ID || '').trim()
   const hasMandatoryHeaderData = Boolean(
     String(values.PR_DATE || '').trim() &&
@@ -171,9 +183,10 @@ function PurchaseReqForm({
     <div className={'space-y-5 max-w-6xl'}>
       {/* Purchase Requisition Form Card */}
       <div className={'bg-white rounded-lg border border-gray-200 shadow-sm p-5 space-y-4'}>
-        <div className={'grid grid-cols-1 md:grid-cols-2 gap-4'}>
+        {/* Row 1: Requisition Date, Requisition No, Requisition By */}
+        <div className={'grid grid-cols-1 sm:grid-cols-12 gap-4 items-start'}>
           {/* 1. Requisition Date */}
-          <div>
+          <div className={'sm:col-span-3'}>
             <label
               htmlFor={`${formId}-pr-date`}
               className={'block text-xs font-semibold text-gray-700 mb-1'}
@@ -194,7 +207,7 @@ function PurchaseReqForm({
           </div>
 
           {/* 2. Requisition No */}
-          <div>
+          <div className={'sm:col-span-3'}>
             <label
               htmlFor={`${formId}-pr-no`}
               className={'block text-xs font-semibold text-gray-700 mb-1'}
@@ -216,7 +229,7 @@ function PurchaseReqForm({
           </div>
 
           {/* 3. Requisition By (Dropdown) */}
-          <div>
+          <div className={'sm:col-span-4'}>
             <label
               htmlFor={`${formId}-pr-by`}
               className={'block text-xs font-semibold text-gray-700 mb-1'}
@@ -249,9 +262,12 @@ function PurchaseReqForm({
             )}
             <FieldError id={`${formId}-pr-by-err`} message={errors.PR_BY} />
           </div>
+        </div>
 
+        {/* Row 2: Item Store, Required Date, Is Active? */}
+        <div className={'grid grid-cols-1 sm:grid-cols-12 gap-4 items-start'}>
           {/* 4. Item Store (Dropdown) */}
-          <div>
+          <div className={'sm:col-span-4'}>
             <label
               htmlFor={`${formId}-item-store`}
               className={'block text-xs font-semibold text-gray-700 mb-1'}
@@ -284,15 +300,90 @@ function PurchaseReqForm({
             )}
             <FieldError id={`${formId}-item-store-err`} message={errors.ITEM_STORE_ID} />
           </div>
+
+          {/* 5. Required Date */}
+          <div className={'sm:col-span-3'}>
+            <label
+              htmlFor={`${formId}-required-date`}
+              className={'block text-xs font-semibold text-gray-700 mb-1'}
+            >
+              Required Date
+            </label>
+            <input
+              id={`${formId}-required-date`}
+              name={'REQUIRED_DATE'}
+              type={'date'}
+              min={readOnly ? undefined : minRequiredDate}
+              readOnly={readOnly}
+              disabled={readOnly}
+              value={values.REQUIRED_DATE || ''}
+              onChange={(e) => onChange('REQUIRED_DATE', e.target.value)}
+              className={inputClass(errors.REQUIRED_DATE, readOnly)}
+            />
+            <FieldError id={`${formId}-required-date-err`} message={errors.REQUIRED_DATE} />
+          </div>
+
+          {/* 6. Is Active? */}
+          <div className={'sm:col-span-2'}>
+            <label className={'block text-xs font-semibold text-gray-700 mb-1'}>
+              Is Active?
+            </label>
+            {readOnly ? (
+              <div className={'flex items-center h-8'}>
+                <span
+                  className={[
+                    'inline-flex rounded-[4px] px-2.5 py-1 text-xs font-bold leading-none text-white',
+                    String(values.STATUS ?? '1') === '1' ? 'bg-[#32c497]' : 'bg-[#fa5c70]',
+                  ].join(' ')}
+                >
+                  {String(values.STATUS ?? '1') === '1' ? 'Active' : 'Inactive'}
+                </span>
+              </div>
+            ) : (
+              <div className={'flex items-center h-8'}>
+                <label className={'erp-switch-field cursor-pointer !h-8 !w-auto !text-xs gap-2 flex items-center'}>
+                  <input
+                    id={`${formId}-status`}
+                    className={'erp-switch-control'}
+                    type={'checkbox'}
+                    role={'switch'}
+                    name={'STATUS'}
+                    checked={String(values.STATUS ?? '1') === '1'}
+                    onChange={(e) => onChange('STATUS', e.target.checked ? '1' : '0')}
+                  />
+                  <span className={'text-xs font-medium text-gray-700 select-none'}>
+                    {String(values.STATUS ?? '1') === '1' ? 'Active' : 'Inactive'}
+                  </span>
+                </label>
+              </div>
+            )}
+          </div>
+
+          {/* 7. Approval Status */}
+          <div className={'sm:col-span-3'}>
+            <label className={'block text-xs font-semibold text-gray-700 mb-1'}>
+              Approval Status
+            </label>
+            <div className={'flex items-center h-8'}>
+              <span
+                className={[
+                  'inline-flex items-center rounded px-2.5 py-1 text-xs font-semibold border',
+                  approvalStatusBadgeClass(values.PR_APPROVAL_STATUS),
+                ].join(' ')}
+              >
+                {values.PR_APPROVAL_STATUS || 'Draft'}
+              </span>
+            </div>
+          </div>
         </div>
 
-        {/* 5. Remark */}
+        {/* Row 3: Remarks */}
         <div>
           <label
             htmlFor={`${formId}-remarks`}
             className={'block text-xs font-semibold text-gray-700 mb-1'}
           >
-            Remark
+            Remarks
           </label>
           <textarea
             id={`${formId}-remarks`}
@@ -302,7 +393,7 @@ function PurchaseReqForm({
             readOnly={readOnly}
             value={values.REMARKS || ''}
             onChange={(e) => onChange('REMARKS', e.target.value)}
-            placeholder={'Enter remark...'}
+            placeholder={'Enter remarks...'}
             className={[
               'w-full px-2.5 py-2 border rounded text-xs text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-teal-500 focus:border-teal-500 transition-colors resize-y',
               readOnly ? 'bg-gray-100 text-gray-700 cursor-not-allowed' : 'bg-white',
@@ -311,41 +402,6 @@ function PurchaseReqForm({
           />
           <FieldError id={`${formId}-remarks-err`} message={errors.REMARKS} />
         </div>
-
-        {/* 6. Is Active? */}
-        <div>
-          <label className={'block text-xs font-semibold text-gray-700 mb-1'}>
-            Is Active?
-          </label>
-          {readOnly ? (
-            <span
-              className={[
-                'inline-flex rounded-[4px] px-2.5 py-1 text-xs font-bold leading-none text-white',
-                String(values.STATUS ?? '1') === '1' ? 'bg-[#32c497]' : 'bg-[#fa5c70]',
-              ].join(' ')}
-            >
-              {String(values.STATUS ?? '1') === '1' ? 'Active' : 'Inactive'}
-            </span>
-          ) : (
-            <div className={'flex items-center h-8'}>
-              <label className={'erp-switch-field cursor-pointer !h-8 !w-auto !text-xs gap-2 flex items-center'}>
-                <input
-                  id={`${formId}-status`}
-                  className={'erp-switch-control'}
-                  type={'checkbox'}
-                  role={'switch'}
-                  name={'STATUS'}
-                  checked={String(values.STATUS ?? '1') === '1'}
-                  onChange={(e) => onChange('STATUS', e.target.checked ? '1' : '0')}
-                />
-                <span className={'text-xs font-medium text-gray-700 select-none'}>
-                  {String(values.STATUS ?? '1') === '1' ? 'Active' : 'Inactive'}
-                </span>
-              </label>
-            </div>
-          )}
-        </div>
-
       </div>
 
       {/* Section 2: Purchase Requisition Details Block */}

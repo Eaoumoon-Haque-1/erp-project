@@ -72,6 +72,9 @@ function PurchaseOrderView() {
     )
   }
 
+  const isApproved =
+    String(values.PO_APPROVAL_STATUS || '').trim().toLowerCase() === 'approved'
+
   return (
     <FormPage
       title={'Purchase Order Details'}
@@ -84,7 +87,7 @@ function PurchaseOrderView() {
         auditLog={auditLog}
         readOnly={true}
         isEdit={false}
-        onEdit={() => navigate(`${listPath}/${id}/edit`)}
+        onEdit={isApproved ? undefined : () => navigate(`${listPath}/${id}/edit`)}
         onCancel={() => navigate(listPath)}
       />
     </FormPage>

@@ -1,4 +1,4 @@
-﻿/**
+/**
  * @file Shared reusable UI/workflow component: ListRowActions.
  * Sections: reusable helpers, component behavior, accessibility, and rendered UI.
  * Changing this file can affect many features; keep props backward-compatible when possible.
@@ -43,6 +43,7 @@ function ActionIcon({ type }) {
     edit: <><path d={'M12 20h9'} /><path d={'M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z'} /></>,
     delete: <><path d={'M4 7h16'} /><path d={'M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5M14 11v5'} /></>,
     status: <><circle cx={'12'} cy={'12'} r={'9'} /><path d={'m8.5 12 2.2 2.2 4.8-5'} /></>,
+    approve: <><path d={'M20 6 9 17l-5-5'} /></>,
   }
 
   return (
@@ -67,6 +68,9 @@ function ListRowActions({
   onEdit,
   onDelete,
   onStatusChange,
+  onApprove,
+  showApprove = false,
+  approveLabel = 'Approve',
   entityName,
   editLabel = 'Edit',
   showUnavailable = true,
@@ -129,6 +133,23 @@ function ListRowActions({
         >
           <ActionIcon type={'status'} />
         </ActionButton>
+      )}
+      {(showApprove || onApprove) && (
+        <button
+          type={'button'}
+          className={[
+            'inline-flex h-6 items-center justify-center gap-1 rounded px-2 py-[3px] text-[11px] font-semibold text-white shadow-sm transition',
+            'bg-emerald-600 hover:-translate-y-px hover:bg-emerald-700 hover:shadow',
+            'disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:translate-y-0',
+          ].join(' ')}
+          aria-label={onApprove ? approveLabel : 'Approved'}
+          title={onApprove ? approveLabel : 'Already Approved'}
+          disabled={!onApprove}
+          onClick={onApprove ? () => runAction('approve', onApprove) : undefined}
+        >
+          <ActionIcon type={'approve'} />
+          <span>{onApprove ? approveLabel : 'Approved'}</span>
+        </button>
       )}
     </div>
   )

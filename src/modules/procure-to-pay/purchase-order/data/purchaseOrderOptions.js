@@ -9,6 +9,7 @@ import { itemSpecicationMapApi } from '../../../item/item-master/api/itemSpecica
 import { itemSpecificationApi } from '../../../item/item-specification/api/itemSpecificationApi'
 import { itemStoreApi } from '../../../item/item-store/api/itemStoreApi'
 import { itemUomsApi } from '../../../item/item-uom/api/itemUomApi'
+import { poTermsCondApi } from '../../purchase-order-terms-cond/api/poTermsCondApi'
 import { purchaseReqApi } from '../../purchase-requisition/api/purchaseReqApi'
 
 export const REFERENCE_TYPE_OPTIONS = [
@@ -55,6 +56,7 @@ export async function loadPurchaseOrderOptions(buId, bgId) {
     rawItemSpecMaps,
     rawItemSpecifications,
     rawUoms,
+    rawTermsConds,
   ] = await Promise.all([
     itemStoreApi.list(scopedParams).catch(() => []),
     purchaseReqApi.list(scopedParams).catch(() => []),
@@ -64,26 +66,8 @@ export async function loadPurchaseOrderOptions(buId, bgId) {
     itemSpecicationMapApi.list().catch(() => []),
     itemSpecificationApi.list().catch(() => []),
     itemUomsApi.list(buIdParam).catch(() => []),
+    poTermsCondApi.list(scopedParams).catch(() => []),
   ])
-
-  const storeList = Array.isArray(rawStores) ? rawStores : rawStores?.content || rawStores?.data || []
-  const storeOptions = storeList
-    .filter((s) => {
-      const isActive = String(s.status ?? s.STATUS ?? '') === '1'
-      const sBuId = String(s.buId ?? s.bu_id ?? '').trim()
-      const sBgId = String(s.bgId ?? s.bg_id ?? '').trim()
-      const matchBu = !buIdParam || !sBuId || sBuId === String(buIdParam)
-      const matchBg = !bgIdParam || !sBgId || sBgId === String(bgIdParam)
-      return isActive && matchBu && matchBg
-    })
-    .map((s) => {
-      const id = String(s.id ?? s.ID ?? '')
-      const name = String(s.storeName ?? s.store_name ?? '').trim()
-      const code = String(s.storeCode ?? s.store_code ?? '').trim()
-      const label = name ? (code ? `${name} (${code})` : name) : code || id
-      return { value: id, label }
-    })
-    .sort((a, b) => a.label.localeCompare(b.label))
 
   const prList = Array.isArray(rawPurchaseReqs)
     ? rawPurchaseReqs
@@ -105,11 +89,13 @@ export async function loadPurchaseOrderOptions(buId, bgId) {
   const purchaseReqOptions = prList
     .filter((p) => {
       const isActive = String(p.status ?? p.STATUS ?? '') === '1'
+      const isApproved =
+        String(p.prApprovalStatus ?? p.pr_approval_status ?? '').trim().toLowerCase() === 'approved'
       const pBuId = String(p.buId ?? p.bu_id ?? '').trim()
       const pBgId = String(p.bgId ?? p.bg_id ?? '').trim()
       const matchBu = !buIdParam || pBuId === String(buIdParam)
       const matchBg = !bgIdParam || pBgId === String(bgIdParam)
-      return isActive && matchBu && matchBg
+      return isActive && isApproved && matchBu && matchBg
     })
     .map((p) => {
       const id = String(p.id ?? p.ID ?? '')
@@ -118,9 +104,42 @@ export async function loadPurchaseOrderOptions(buId, bgId) {
       const label = prNo ? (prDate ? `${prNo} (${prDate})` : prNo) : id
       const itemStoreId = p.itemStoreId != null ? String(p.itemStoreId) : ''
       const items = Array.isArray(p.items) ? p.items : []
-      return { value: id, label, prNo, itemStoreId, items }
+      const hasRemainingItems = items.some((it) => {
+        const reqQty = Number(it?.qty) || 0
+        const remaining =
+          it?.remainingQty != null
+            ? Number(it.remainingQty)
+            : Math.max(0, reqQty - (Number(it?.orderedQty) || 0))
+        return remaining > 0
+      })
+      return { value: id, label, prNo, itemStoreId, items, hasRemainingItems }
     })
     .sort((a, b) => Number(b.value) - Number(a.value))
+
+  const approvedPrStoreIds = new Set(
+    purchaseReqOptions.map((p) => String(p.itemStoreId || '').trim()).filter(Boolean),
+  )
+
+  const storeList = Array.isArray(rawStores) ? rawStores : rawStores?.content || rawStores?.data || []
+  const storeOptions = storeList
+    .filter((s) => {
+      const id = String(s.id ?? s.ID ?? '').trim()
+      const isActive = String(s.status ?? s.STATUS ?? '') === '1'
+      const sBuId = String(s.buId ?? s.bu_id ?? '').trim()
+      const sBgId = String(s.bgId ?? s.bg_id ?? '').trim()
+      const matchBu = !buIdParam || sBuId === String(buIdParam)
+      const matchBg = !bgIdParam || sBgId === String(bgIdParam)
+      const hasApprovedPr = approvedPrStoreIds.has(id)
+      return isActive && matchBu && matchBg && hasApprovedPr
+    })
+    .map((s) => {
+      const id = String(s.id ?? s.ID ?? '')
+      const name = String(s.storeName ?? s.store_name ?? '').trim()
+      const code = String(s.storeCode ?? s.store_code ?? '').trim()
+      const label = name ? (code ? `${name} (${code})` : name) : code || id
+      return { value: id, label }
+    })
+    .sort((a, b) => a.label.localeCompare(b.label))
 
   const supplierList = Array.isArray(rawSuppliers)
     ? rawSuppliers
@@ -308,5 +327,31 @@ export async function loadPurchaseOrderOptions(buId, bgId) {
     })
     .sort((a, b) => a.label.localeCompare(b.label))
 
-  return { storeOptions, purchaseReqOptions, supplierOptions, itemOptions, uomOptions }
+  const termsList = Array.isArray(rawTermsConds)
+    ? rawTermsConds
+    : rawTermsConds?.content || rawTermsConds?.data || []
+  const termsCondOptions = termsList
+    .filter((t) => {
+      const isActive = String(t.status ?? t.STATUS ?? '') === '1'
+      const tBuId = String(t.buId ?? t.bu_id ?? '').trim()
+      const tBgId = String(t.bgId ?? t.bg_id ?? '').trim()
+      const matchBu = !buIdParam || tBuId === String(buIdParam)
+      const matchBg = !bgIdParam || tBgId === String(bgIdParam)
+      return isActive && matchBu && matchBg
+    })
+    .sort((a, b) => Number(a.slNo ?? a.sl_no ?? 0) - Number(b.slNo ?? b.sl_no ?? 0))
+    .map((t) => {
+      const code = String(t.termConditionCode ?? t.term_condition_code ?? '').trim()
+      const termCondition = String(t.termCondition ?? t.term_condition ?? '').trim()
+      return {
+        value: code,
+        label: code,
+        code,
+        termCondition,
+        id: String(t.id ?? t.ID ?? ''),
+      }
+    })
+    .filter((o) => Boolean(o.code))
+
+  return { storeOptions, purchaseReqOptions, supplierOptions, itemOptions, uomOptions, termsCondOptions }
 }

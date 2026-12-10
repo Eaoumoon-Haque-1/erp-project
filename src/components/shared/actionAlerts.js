@@ -55,6 +55,7 @@ export async function confirmAction({ action = 'create', entityName = 'record', 
     update: 'Save changes?',
     delete: 'Confirm deletion?',
     status: 'Save changes?',
+    approve: `Approve this ${entity.toLowerCase()}?`,
     draft: `Save this ${entity.toLowerCase()} as draft?`,
   }
 
@@ -103,6 +104,7 @@ export async function showDuplicate(entityName, value) {
 export function successMessage(action, entityName = 'Record') {
   const entity = sentenceCase(entityName)
   if (action === 'delete') return `${entity} deleted successfully.`
+  if (action === 'approve') return `${entity} approved successfully.`
   if (action === 'update' || action === 'status') return 'Changes saved successfully.'
   if (action === 'draft') return `${entity} saved as draft.`
   return `${entity} saved successfully.`

@@ -72,6 +72,9 @@ function PurchaseReqView() {
     )
   }
 
+  const isApproved =
+    String(values.PR_APPROVAL_STATUS || '').trim().toLowerCase() === 'approved'
+
   return (
     <FormPage
       title={'Purchase Requisition Details'}
@@ -84,7 +87,7 @@ function PurchaseReqView() {
         auditLog={auditLog}
         readOnly={true}
         isEdit={false}
-        onEdit={() => navigate(`${listPath}/${id}/edit`)}
+        onEdit={isApproved ? undefined : () => navigate(`${listPath}/${id}/edit`)}
         onCancel={() => navigate(listPath)}
       />
     </FormPage>

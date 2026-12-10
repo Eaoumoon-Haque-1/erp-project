@@ -25,6 +25,7 @@ function SearchableMultiSelect({
   readOnly = false,
   error = false,
   allowClear = true,
+  lockedValues = [],
   fallbackDisplay = '',
   onChange = () => {},
   className = '',
@@ -38,6 +39,10 @@ function SearchableMultiSelect({
   const dropdownRef = useRef(null)
 
   const selectedValues = useMemo(() => parseValueToArray(value), [value])
+  const lockedSet = useMemo(
+    () => new Set((Array.isArray(lockedValues) ? lockedValues : []).map((v) => String(v).trim()).filter(Boolean)),
+    [lockedValues],
+  )
 
   const optionMap = useMemo(() => {
     const map = new Map()
@@ -145,6 +150,7 @@ function SearchableMultiSelect({
     const strVal = String(optVal)
     let next
     if (selectedValues.includes(strVal)) {
+      if (lockedSet.has(strVal)) return
       next = selectedValues.filter((v) => v !== strVal)
     } else {
       next = [...selectedValues, strVal]
@@ -155,13 +161,15 @@ function SearchableMultiSelect({
   const handleRemoveOne = (event, optVal) => {
     event.stopPropagation()
     const strVal = String(optVal)
+    if (lockedSet.has(strVal)) return
     const next = selectedValues.filter((v) => v !== strVal)
     notifyChange(next)
   }
 
   const handleClearAll = (event) => {
     event.stopPropagation()
-    notifyChange([])
+    const preserved = selectedValues.filter((v) => lockedSet.has(v))
+    notifyChange(preserved)
   }
 
   const handleSelectAll = (event) => {
@@ -250,15 +258,17 @@ function SearchableMultiSelect({
             selectedValues.map((val) => {
               const opt = optionMap.get(val)
               const label = opt?.label || val
+              const isValLocked = lockedSet.has(val)
               return (
                 <span
                   key={val}
+                  title={isValLocked ? 'Cannot remove: item from this requisition is already added' : undefined}
                   className={
                     'inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-medium bg-teal-50 text-teal-800 border border-teal-200 shrink-0'
                   }
                 >
                   <span className={'max-w-[200px] truncate'}>{label}</span>
-                  {!isDisabled && (
+                  {!isDisabled && !isValLocked && (
                     <button
                       type={'button'}
                       onClick={(e) => handleRemoveOne(e, val)}
@@ -279,7 +289,7 @@ function SearchableMultiSelect({
 
         {/* Clear All & Dropdown Arrow */}
         <div className={'flex items-center gap-1 shrink-0'}>
-          {selectedValues.length > 0 && allowClear && !isDisabled && (
+          {selectedValues.some((v) => !lockedSet.has(v)) && allowClear && !isDisabled && (
             <button
               type={'button'}
               onClick={handleClearAll}
@@ -376,20 +386,25 @@ function SearchableMultiSelect({
                 filteredOptions.map((opt) => {
                   const strVal = String(opt.value)
                   const isChecked = selectedValues.includes(strVal)
+                  const isLockedOption = isChecked && lockedSet.has(strVal)
                   return (
                     <label
                       key={strVal}
+                      title={isLockedOption ? 'Cannot uncheck: item from this requisition is already added' : undefined}
                       className={[
-                        'flex items-center gap-2.5 px-3 py-1.5 cursor-pointer text-xs transition-colors hover:bg-teal-50/60',
-                        isChecked ? 'bg-teal-50/40 font-semibold text-teal-950' : 'text-gray-700',
+                        'flex items-center gap-2.5 px-3 py-1.5 text-xs transition-colors',
+                        isLockedOption ? 'cursor-not-allowed bg-teal-50/40 font-semibold text-teal-950' : 'cursor-pointer hover:bg-teal-50/60',
+                        isChecked && !isLockedOption ? 'bg-teal-50/40 font-semibold text-teal-950' : '',
+                        !isChecked ? 'text-gray-700' : '',
                       ].join(' ')}
                     >
                       <input
                         type={'checkbox'}
                         checked={isChecked}
+                        disabled={isLockedOption}
                         onChange={() => toggleOption(strVal)}
                         className={
-                          'w-3.5 h-3.5 text-teal-600 rounded border-gray-300 focus:ring-teal-500 cursor-pointer'
+                          'w-3.5 h-3.5 text-teal-600 rounded border-gray-300 focus:ring-teal-500 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60'
                         }
                       />
                       <span className={'flex-1 break-words leading-tight'}>
