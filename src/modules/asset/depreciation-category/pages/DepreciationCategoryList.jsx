@@ -153,6 +153,9 @@ function DepreciationCategoryList() {
       createLabel={'New'}
       createTo={'/asset/depreciation-category/create'}
       filters={filters}
+      defaultPageSize={50}
+      showPageSizeSelector
+      showSearch={false}
       columns={columns}
       rows={rows}
       loading={loading}

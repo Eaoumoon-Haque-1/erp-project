@@ -11,7 +11,11 @@ import { employeesApi } from '../../../hris/employee-information/api/employeeApi
 import { usersApi } from '../../../super-admin/user/api/userApi'
 import { materialRcvApi } from '../api/materialRcvApi'
 import MaterialRcvForm from '../components/MaterialRcvForm'
-import { mapMaterialRcvFromApi, mapMaterialRcvToApi } from '../data/materialRcvApiMapper'
+import {
+  mapMaterialRcvFromApi,
+  mapMaterialRcvItemToApi,
+  mapMaterialRcvToApi,
+} from '../data/materialRcvApiMapper'
 import { loadMaterialRcvOptions } from '../data/materialRcvOptions'
 import {
   initialMaterialRcvValues,
@@ -137,6 +141,38 @@ function MaterialRcvEdit() {
     }
   }
 
+  const handleUpdateItemAsync = async (updatedItem) => {
+    if (!updatedItem?.ID) return false
+    try {
+      const updated = await materialRcvApi.updateItem(
+        id,
+        updatedItem.ID,
+        mapMaterialRcvItemToApi(updatedItem),
+      )
+      setOriginalRecord(updated)
+      const mapped = mapMaterialRcvFromApi(
+        updated,
+        mapsRef.current.userMap,
+        mapsRef.current.empMap,
+      )
+      setValues((prev) => ({
+        ...prev,
+        ITEMS: mapped.ITEMS,
+      }))
+      setAuditLog(mapped.AUDIT_LOG)
+      const effectiveBuId = sessionBuId || '1'
+      const effectiveBgId = sessionGroupId || '1'
+      loadMaterialRcvOptions(effectiveBuId, effectiveBgId)
+        .then((opts) => setPurchaseOrderOptions(opts.purchaseOrderOptions || []))
+        .catch(() => {})
+      showSuccess('Material Received item updated successfully.')
+      return true
+    } catch (err) {
+      showError(getApiErrorMessage(err, 'Unable to update Material Received item.'))
+      return false
+    }
+  }
+
   const handleDeleteItemAsync = async (targetItem) => {
     const confirmed = await confirmAction({
       title: 'Remove Item?',
@@ -217,6 +253,7 @@ function MaterialRcvEdit() {
         onSubmit={handleSubmit}
         onReset={handleReset}
         onCancel={() => navigate(listPath)}
+        onUpdateItemAsync={handleUpdateItemAsync}
         onDeleteItemAsync={handleDeleteItemAsync}
       />
     </FormPage>

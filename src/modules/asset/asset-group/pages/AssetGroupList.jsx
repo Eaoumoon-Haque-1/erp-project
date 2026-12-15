@@ -221,6 +221,9 @@ function AssetGroupList() {
       createLabel={'New'}
       createTo={'/asset/asset-group/create'}
       filters={filters}
+      defaultPageSize={50}
+      showPageSizeSelector
+      showSearch={false}
       columns={columns}
       rows={rows}
       loading={loading}

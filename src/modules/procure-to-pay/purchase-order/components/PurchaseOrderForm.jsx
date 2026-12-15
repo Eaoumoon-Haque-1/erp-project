@@ -7,9 +7,14 @@
  * Bottom: Remarks
  */
 import { useEffect, useId, useState } from 'react'
+import AutoResizeReadOnlyTextarea from '../../../../components/shared/AutoResizeReadOnlyTextarea'
 import SearchableMultiSelect from '../../../../components/shared/SearchableMultiSelect'
 import SearchableSelect from '../../../../components/shared/SearchableSelect'
 import PurchaseOrderItemModal from './PurchaseOrderItemModal'
+import {
+  buildPurchaseOrderSpecSummary,
+  normalizeWarGuarApplicable,
+} from '../data/purchaseOrderApiMapper'
 import PurchaseOrderTermsModal from './PurchaseOrderTermsModal'
 import {
   CURRENCY_OPTIONS,
@@ -263,16 +268,39 @@ function PurchaseOrderForm({
 
           const prSpecTemplates =
             Array.isArray(it.specDtls) && it.specDtls.length > 0
-              ? it.specDtls.map((sp, idx) => ({
-                  SL_NO: sp.slNo ?? idx + 1,
-                  ITEM_ID: sp.itemId != null ? String(sp.itemId) : itemIdStr,
-                  ITEM_NAME: sp.itemName || masterOpt?.itemName || it.itemName || '',
-                  ITEM_SPEC_ID: sp.itemSpecId != null ? String(sp.itemSpecId) : '',
-                  ITEM_SPEC_NAME: sp.itemSpecName || '',
-                  ITEM_SPEC_VALUE: sp.itemSpecValue || '',
-                  IS_REQUIRED: String(sp.itemSpecValue || '').trim() ? '1' : '0',
-                  STATUS: '1',
-                }))
+              ? it.specDtls.map((sp, idx) => {
+                  const spItemId = sp.itemId != null ? String(sp.itemId) : itemIdStr
+                  const spSpecId = sp.itemSpecId != null ? String(sp.itemSpecId) : ''
+                  const matchingMasterSpec = (masterOpt?.specificationTemplates || []).find(
+                    (t) =>
+                      String(t.ITEM_ID || '') === spItemId &&
+                      String(t.ITEM_SPEC_ID || '') === spSpecId,
+                  )
+                  const warGuarType = normalizeWarGuarApplicable(
+                    sp.isWarGuarApplicable ?? matchingMasterSpec?.IS_WAR_GUAR_APPLICABLE,
+                  )
+                  const isApplicable = warGuarType === 'Warranty' || warGuarType === 'Guarantee'
+                  return {
+                    SL_NO: sp.slNo ?? idx + 1,
+                    ITEM_ID: spItemId,
+                    ITEM_NAME: sp.itemName || masterOpt?.itemName || it.itemName || '',
+                    ITEM_SPEC_ID: spSpecId,
+                    ITEM_SPEC_NAME: sp.itemSpecName || '',
+                    ITEM_SPEC_VALUE: sp.itemSpecValue || '',
+                    IS_WAR_GUAR_APPLICABLE: warGuarType,
+                    WAR_GUAR_DETAILS: isApplicable
+                      ? String(sp.warGuarDetails ?? matchingMasterSpec?.WAR_GUAR_DETAILS ?? '')
+                      : '',
+                    WAR_GUAR_NO_OF_DAYS:
+                      isApplicable &&
+                      (sp.warGuarNoOfDays ?? matchingMasterSpec?.WAR_GUAR_NO_OF_DAYS) != null &&
+                      String(sp.warGuarNoOfDays ?? matchingMasterSpec?.WAR_GUAR_NO_OF_DAYS) !== ''
+                        ? String(sp.warGuarNoOfDays ?? matchingMasterSpec?.WAR_GUAR_NO_OF_DAYS)
+                        : '',
+                    IS_REQUIRED: String(sp.itemSpecValue || '').trim() ? '1' : '0',
+                    STATUS: '1',
+                  }
+                })
               : masterOpt?.specificationTemplates || []
 
           const baseLabel = masterOpt?.label || it.itemName || `Item #${itemIdStr}`
@@ -288,6 +316,7 @@ function PurchaseOrderForm({
             itemName: masterOpt?.itemName || it.itemName || `Item #${itemIdStr}`,
             uomId: it.itemUomId != null ? String(it.itemUomId) : masterOpt?.uomId || '',
             uomName: it.itemUomName || masterOpt?.uomName || '',
+            isAssetItem: Boolean(masterOpt?.isAssetItem),
             defaultQty: String(effectiveRemaining),
             maxQty: effectiveRemaining,
             specificationTemplates: prSpecTemplates,
@@ -320,23 +349,14 @@ function PurchaseOrderForm({
     : []
 
   const formatItemSpecDisplay = (item) => {
-    if (item.ITEM_SPECIFICATION && String(item.ITEM_SPECIFICATION).trim()) {
-      return item.ITEM_SPECIFICATION
-    }
     const specs = Array.isArray(item.SPEC_DTLS) ? item.SPEC_DTLS : []
-    const groups = new Map()
-    specs.forEach((s) => {
-      const val = String(s.ITEM_SPEC_VALUE || '').trim()
-      if (!val) return
-      const itemLabel = String(s.ITEM_NAME || '').trim() || 'Item'
-      const specLabel = String(s.ITEM_SPEC_NAME || '').trim()
-      const pair = specLabel ? `${specLabel} = ${val}` : val
-      if (!groups.has(itemLabel)) groups.set(itemLabel, [])
-      groups.get(itemLabel).push(pair)
-    })
-    return Array.from(groups.entries())
-      .map(([itemLabel, pairs]) => `Item Name: ${itemLabel} , Item Specifications - ${pairs.join(', ')}.`)
-      .join('\n')
+    if (specs.length > 0) {
+      const built = buildPurchaseOrderSpecSummary(specs)
+      if (built) return built
+    }
+    return item.ITEM_SPECIFICATION && String(item.ITEM_SPECIFICATION).trim()
+      ? item.ITEM_SPECIFICATION
+      : ''
   }
 
   const hasMandatoryHeaderData = Boolean(
@@ -428,7 +448,7 @@ function PurchaseOrderForm({
     }
     const nextTerms = [...orderTerms, ...newTerms].map((t, idx) => ({
       ...t,
-      SL_NO: String(idx + 1),
+      SORT_ORDER: String(idx + 1),
     }))
     onChange('TERMS_CONDITIONS', nextTerms)
     setEditingTermIndex(null)
@@ -457,7 +477,7 @@ function PurchaseOrderForm({
     }
     const nextTerms = orderTerms
       .filter((_, idx) => idx !== index)
-      .map((t, idx) => ({ ...t, SL_NO: String(idx + 1) }))
+      .map((t, idx) => ({ ...t, SORT_ORDER: String(idx + 1) }))
     onChange('TERMS_CONDITIONS', nextTerms)
   }
 
@@ -472,7 +492,7 @@ function PurchaseOrderForm({
     reordered.splice(targetIndex, 0, moved)
     const renumbered = reordered.map((t, idx) => ({
       ...t,
-      SL_NO: String(idx + 1),
+      SORT_ORDER: String(idx + 1),
     }))
     onChange('TERMS_CONDITIONS', renumbered)
     setDraggedTermIndex(null)
@@ -1294,7 +1314,7 @@ function PurchaseOrderForm({
                 )}
                 <th className={'py-2.5 px-2.5 w-10 text-center'}>#</th>
                 <th className={'py-2.5 px-3 min-w-[150px]'}>Item Name</th>
-                <th className={'py-2.5 px-3 min-w-[280px]'}>Item Specifications</th>
+                <th className={'py-2.5 px-3 min-w-[320px]'}>Item Specifications</th>
                 <th className={'py-2.5 px-3 w-24'}>Unit</th>
                 <th className={'py-2.5 px-3 w-20 text-center'}>Qty</th>
                 <th className={'py-2.5 px-3 w-24 text-right'}>Price</th>
@@ -1390,9 +1410,13 @@ function PurchaseOrderForm({
                         </div>
                       </td>
                       <td className={'py-2.5 px-3'}>
-                        <div className={'px-2.5 py-1.5 rounded border border-gray-200 bg-gray-100 text-gray-700 whitespace-pre-line leading-relaxed'}>
-                          {displaySpecs}
-                        </div>
+                        <AutoResizeReadOnlyTextarea
+                          value={displaySpecs}
+                          ariaLabel={'Item Specifications'}
+                          className={
+                            'w-full px-2.5 py-1.5 rounded border border-gray-200 bg-gray-100 text-xs text-gray-700 leading-relaxed resize-none overflow-hidden cursor-default focus:outline-none block'
+                          }
+                        />
                       </td>
                       <td className={'py-2.5 px-3'}>
                         <div className={'px-2.5 py-1.5 rounded border border-gray-200 bg-gray-100 text-gray-700 font-medium'}>
@@ -1518,7 +1542,7 @@ function PurchaseOrderForm({
                     ≡
                   </th>
                 )}
-                <th className={'py-2.5 px-3 w-20 text-center'}>SL No</th>
+                <th className={'py-2.5 px-3 w-24 text-center'}>Sort Order</th>
                 <th className={'py-2.5 px-3 w-52'}>Terms &amp; Condition Code</th>
                 <th className={'py-2.5 px-3 min-w-[300px]'}>Terms &amp; Condition</th>
                 {!readOnly && <th className={'py-2.5 px-3 w-28 text-center'}>Action</th>}
@@ -1582,7 +1606,7 @@ function PurchaseOrderForm({
                         </td>
                       )}
                       <td className={'py-2.5 px-3 text-center font-mono font-semibold text-gray-700'}>
-                        {tc.SL_NO || idx + 1}
+                        {tc.SORT_ORDER || idx + 1}
                       </td>
                       <td className={'py-2.5 px-3'}>
                         <div className={'px-2.5 py-1.5 rounded border border-gray-200 bg-gray-100 text-teal-800 font-mono font-semibold'}>
@@ -1691,6 +1715,7 @@ function PurchaseOrderForm({
         }}
         poNo={values.PO_NO || ''}
         itemOptions={modalItemOptions}
+        allItemOptions={itemOptions}
         selectedStoreId={selectedStoreId}
         isPurchaseReqRef={isPurchaseReqRef}
         hasSelectedPr={selectedPrIds.length > 0}

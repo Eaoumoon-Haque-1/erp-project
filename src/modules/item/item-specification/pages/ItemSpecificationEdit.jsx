@@ -163,6 +163,7 @@ function ItemSpecificationEdit() {
         title={'Edit Item Specification'}
         backTo={listPath}
         backLabel={'Back to List'}
+        hideCreate={true}
         hideActions={true}
       >
         <div className={'p-8 text-center text-gray-500'}>Loading specification details...</div>
@@ -177,6 +178,7 @@ function ItemSpecificationEdit() {
       backTo={listPath}
       backLabel={'Back to List'}
       actions={[{ label: 'Bulk Entry', to: `${listPath}/bulk-create`, variant: 'primary' }]}
+      hideCreate={true}
       hideActions={true}
     >
       <ItemSpecificationForm

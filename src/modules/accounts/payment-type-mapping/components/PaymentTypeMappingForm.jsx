@@ -2,6 +2,7 @@
  * @file Controlled Payment Type and Payment Through Mapping entry form.
  * Matches ERP typography, layout, and styling.
  */
+import { afmLookupData } from '../../../../config/afmLookupData'
 
 function FieldError({ id, message }) {
   if (!message) return null
@@ -61,7 +62,7 @@ function PaymentTypeMappingForm({
               className={'block text-xs font-medium text-gray-700 mb-1'}
               htmlFor={'PAYMENT_TYPE_ID'}
             >
-              Payment Type<span className={'text-rose-500 ml-0.5'}>*</span>
+              Payment Type ({afmLookupData.paymentType})<span className={'text-rose-500 ml-0.5'}>*</span>
             </label>
             <select
               ref={paymentTypeRef}
@@ -79,13 +80,12 @@ function PaymentTypeMappingForm({
                 {lookupsLoading
                   ? 'Loading Payment Types...'
                   : paymentTypeOptions.length === 0
-                  ? '--No Lookup Values Available--'
-                  : '--Select Payment Type--'}
+                    ? '--No Lookup Values Available--'
+                    : '--Select Payment Type--'}
               </option>
               {paymentTypeOptions.map((opt) => (
                 <option key={opt.value} value={opt.value}>
                   {opt.label}
-                  {opt.code ? ` (${opt.code})` : ''}
                 </option>
               ))}
             </select>
@@ -98,7 +98,7 @@ function PaymentTypeMappingForm({
               className={'block text-xs font-medium text-gray-700 mb-1'}
               htmlFor={'PAYMENT_THROUGH_ID'}
             >
-              Payment Through<span className={'text-rose-500 ml-0.5'}>*</span>
+              Payment Through ({afmLookupData.paymentThrough})<span className={'text-rose-500 ml-0.5'}>*</span>
             </label>
             <select
               id={'PAYMENT_THROUGH_ID'}
@@ -115,13 +115,12 @@ function PaymentTypeMappingForm({
                 {lookupsLoading
                   ? 'Loading Payment Through...'
                   : paymentThroughOptions.length === 0
-                  ? '--No Lookup Values Available--'
-                  : '--Select Payment Through--'}
+                    ? '--No Lookup Values Available--'
+                    : '--Select Payment Through--'}
               </option>
               {paymentThroughOptions.map((opt) => (
                 <option key={opt.value} value={opt.value}>
                   {opt.label}
-                  {opt.code ? ` (${opt.code})` : ''}
                 </option>
               ))}
             </select>

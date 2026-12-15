@@ -4,6 +4,7 @@
  */
 import { supplierApi } from '../../../accounts/supplier/api/supplierApi'
 import { itemMasterApi } from '../../../item/item-master/api/itemMasterApi'
+import { normalizeWarGuarApplicable } from './purchaseOrderApiMapper'
 import { itemMasterSetApi } from '../../../item/item-master/api/itemMasterSetApi'
 import { itemSpecicationMapApi } from '../../../item/item-master/api/itemSpecicationMapApi'
 import { itemSpecificationApi } from '../../../item/item-specification/api/itemSpecificationApi'
@@ -248,6 +249,10 @@ export async function loadPurchaseOrderOptions(buId, bgId) {
           seenSpecs.add(specId)
           const specName =
             String(sp.itemSpecName ?? sp.specName ?? '').trim() || specNameById.get(specId) || `Spec #${specId}`
+          const warGuarType = normalizeWarGuarApplicable(
+            sp.isWarGuarApplicable ?? sp.is_war_guar_applicable,
+          )
+          const isApplicable = warGuarType === 'Warranty' || warGuarType === 'Guarantee'
           templates.push({
             SL_NO: templates.length + 1,
             ITEM_ID: childId,
@@ -255,6 +260,12 @@ export async function loadPurchaseOrderOptions(buId, bgId) {
             ITEM_SPEC_ID: specId,
             ITEM_SPEC_NAME: specName,
             ITEM_SPEC_VALUE: '',
+            IS_WAR_GUAR_APPLICABLE: warGuarType,
+            WAR_GUAR_DETAILS: isApplicable ? String(sp.warGuarDetails ?? sp.war_guar_details ?? '') : '',
+            WAR_GUAR_NO_OF_DAYS:
+              isApplicable && (sp.warGuarNoOfDays ?? sp.war_guar_no_of_days) != null
+                ? String(sp.warGuarNoOfDays ?? sp.war_guar_no_of_days)
+                : '',
             IS_REQUIRED: '1',
             STATUS: '1',
           })
@@ -272,6 +283,10 @@ export async function loadPurchaseOrderOptions(buId, bgId) {
         seenSpecs.add(specId)
         const specName =
           String(sp.itemSpecName ?? sp.specName ?? '').trim() || specNameById.get(specId) || `Spec #${specId}`
+        const warGuarType = normalizeWarGuarApplicable(
+          sp.isWarGuarApplicable ?? sp.is_war_guar_applicable,
+        )
+        const isApplicable = warGuarType === 'Warranty' || warGuarType === 'Guarantee'
         templates.push({
           SL_NO: templates.length + 1,
           ITEM_ID: id,
@@ -279,6 +294,12 @@ export async function loadPurchaseOrderOptions(buId, bgId) {
           ITEM_SPEC_ID: specId,
           ITEM_SPEC_NAME: specName,
           ITEM_SPEC_VALUE: '',
+          IS_WAR_GUAR_APPLICABLE: warGuarType,
+          WAR_GUAR_DETAILS: isApplicable ? String(sp.warGuarDetails ?? sp.war_guar_details ?? '') : '',
+          WAR_GUAR_NO_OF_DAYS:
+            isApplicable && (sp.warGuarNoOfDays ?? sp.war_guar_no_of_days) != null
+              ? String(sp.warGuarNoOfDays ?? sp.war_guar_no_of_days)
+              : '',
           IS_REQUIRED: '1',
           STATUS: '1',
         })
@@ -315,6 +336,9 @@ export async function loadPurchaseOrderOptions(buId, bgId) {
       const uomId = m.uomId != null ? String(m.uomId) : ''
       const uomName = String(m.uomName ?? '').trim() || (uomId ? uomNameById.get(uomId) || '' : '')
       const itemStoreIds = parseStoreIds(m.itemStoreId ?? m.item_store_id)
+      const isAssetItem =
+        Number(m.isAssetItem ?? m.is_asset_item ?? 0) === 1 ||
+        String(m.isAssetItem ?? '').toLowerCase() === 'yes'
       return {
         value: id,
         label,
@@ -322,6 +346,7 @@ export async function loadPurchaseOrderOptions(buId, bgId) {
         uomId,
         uomName,
         itemStoreIds,
+        isAssetItem,
         specificationTemplates: buildSpecTemplates(m),
       }
     })
@@ -339,7 +364,7 @@ export async function loadPurchaseOrderOptions(buId, bgId) {
       const matchBg = !bgIdParam || tBgId === String(bgIdParam)
       return isActive && matchBu && matchBg
     })
-    .sort((a, b) => Number(a.slNo ?? a.sl_no ?? 0) - Number(b.slNo ?? b.sl_no ?? 0))
+    .sort((a, b) => Number(a.sortOrder ?? a.sort_order ?? 0) - Number(b.sortOrder ?? b.sort_order ?? 0))
     .map((t) => {
       const code = String(t.termConditionCode ?? t.term_condition_code ?? '').trim()
       const termCondition = String(t.termCondition ?? t.term_condition ?? '').trim()

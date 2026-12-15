@@ -7,7 +7,7 @@ export const initialPoTermsCondValues = {
   BU_ID: '',
   GROUP_NAME: '',
   BUSINESS_UNIT: '',
-  SL_NO: '',
+  SORT_ORDER: '',
   TERM_CONDITION_CODE: '',
   TERM_CONDITION: '',
   STATUS: '1',
@@ -28,10 +28,10 @@ export function validatePoTermsCond(values) {
     errors.TERM_CONDITION = 'Terms & Condition is required'
   }
 
-  if (values.SL_NO !== '' && values.SL_NO != null) {
-    const num = Number(values.SL_NO)
+  if (values.SORT_ORDER !== '' && values.SORT_ORDER != null) {
+    const num = Number(values.SORT_ORDER)
     if (Number.isNaN(num) || num < 0) {
-      errors.SL_NO = 'SL No must be a valid non-negative number'
+      errors.SORT_ORDER = 'Sort Order must be a valid non-negative number'
     }
   }
 

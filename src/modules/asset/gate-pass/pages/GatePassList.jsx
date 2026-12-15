@@ -126,6 +126,9 @@ function GatePassList() {
       createLabel={'New'}
       createTo={'/asset/gate-pass/create'}
       filters={filters}
+      defaultPageSize={50}
+      showPageSizeSelector
+      showSearch={false}
       columns={columns}
       rows={rows}
       loading={loading}

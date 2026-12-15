@@ -162,6 +162,9 @@ function AssetAuditList() {
       createLabel={'New'}
       createTo={'/asset/asset-audit/create'}
       filters={filters}
+      defaultPageSize={50}
+      showPageSizeSelector
+      showSearch={false}
       columns={columns}
       rows={rows}
       loading={loading}

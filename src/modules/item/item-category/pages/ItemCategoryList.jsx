@@ -46,7 +46,6 @@ const columns = [
 
 function ItemCategoryList() {
   const navigate = useNavigate()
-  const createPath = `${listPath}/create`
 
   const { session } = useAuth()
   const sessionBuId = String(session?.buId ?? '').trim()
@@ -172,14 +171,13 @@ function ItemCategoryList() {
   return (
     <ListPage
       title={'Item Category'}
-      createLabel={'Create New'}
-      createTo={createPath}
       actions={[{ label: 'Bulk Entry', to: `${listPath}/bulk-create`, variant: 'primary' }]}
       loading={loading}
       filters={filters}
       hideFilterPlaceholderOptions
-      defaultPageSize={10}
+      defaultPageSize={50}
       showPageSizeSelector
+      showSearch={false}
       showTotalCount
       columns={columns}
       rows={rows}

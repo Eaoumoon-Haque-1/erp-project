@@ -163,7 +163,7 @@ function ItemAttributeEdit() {
 
   if (loading) {
     return (
-      <FormPage title={'Edit Item Attribute'} listTo={listPath} hideActions>
+      <FormPage title={'Edit Item Attribute'} listTo={listPath} hideCreate hideActions>
         <div className={'py-12 text-center text-xs text-gray-500'}>
           Loading attribute data...
         </div>
@@ -177,6 +177,7 @@ function ItemAttributeEdit() {
       listTo={listPath}
       actions={[{ label: 'Bulk Entry', to: `${listPath}/bulk-create`, variant: 'primary' }]}
       submitLabel={'Update'}
+      hideCreate
       hideActions
       onSubmit={handleSubmit}
       onValidate={handleValidate}

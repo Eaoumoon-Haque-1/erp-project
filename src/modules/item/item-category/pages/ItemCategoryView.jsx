@@ -74,7 +74,7 @@ function ItemCategoryView() {
 
   if (loading) {
     return (
-      <FormPage title={'View Item Category'} listTo={listPath} hideActions>
+      <FormPage title={'View Item Category'} listTo={listPath} hideCreate hideActions>
         <div className={'py-12 text-center text-xs text-gray-500'}>
           Loading category data...
         </div>
@@ -87,6 +87,7 @@ function ItemCategoryView() {
       title={`Item Category: ${values.CATEGORY_NAME || ''}`}
       listTo={listPath}
       actions={[{ label: 'Bulk Entry', to: `${listPath}/bulk-create`, variant: 'primary' }]}
+      hideCreate
       hideActions
     >
       <ItemCategoryForm

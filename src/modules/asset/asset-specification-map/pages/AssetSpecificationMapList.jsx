@@ -167,6 +167,9 @@ function AssetSpecificationMapList() {
       createLabel={'New'}
       createTo={`${basePath}/create`}
       filters={filters}
+      defaultPageSize={50}
+      showPageSizeSelector
+      showSearch={false}
       columns={columns}
       rows={rows}
       loading={loading}

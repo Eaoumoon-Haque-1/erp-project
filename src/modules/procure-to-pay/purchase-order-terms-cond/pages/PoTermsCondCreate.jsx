@@ -28,7 +28,8 @@ function PoTermsCondCreate() {
     BG_ID: sessionGroupId || '1',
     BU_ID: sessionBuId || '1',
   }))
-  const [autoSlNo, setAutoSlNo] = useState('1')
+  const [autoSortOrder, setAutoSortOrder] = useState('1')
+  const [autoCode, setAutoCode] = useState('POTC0001')
   const [errors, setErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
 
@@ -39,13 +40,16 @@ function PoTermsCondCreate() {
       .getNextCode(effectiveBuId)
       .then((res) => {
         if (!active) return
-        const nextSl = res?.nextSlNo != null ? String(res.nextSlNo) : '1'
-        setAutoSlNo(nextSl)
+        const nextOrder = res?.nextSortOrder != null ? String(res.nextSortOrder) : '1'
+        const nextCode = res?.nextCode ? String(res.nextCode) : 'POTC0001'
+        setAutoSortOrder(nextOrder)
+        setAutoCode(nextCode)
         setValues((prev) => ({
           ...prev,
           BG_ID: prev.BG_ID || sessionGroupId || '1',
           BU_ID: prev.BU_ID || effectiveBuId,
-          SL_NO: prev.SL_NO || nextSl,
+          SORT_ORDER: prev.SORT_ORDER || nextOrder,
+          TERM_CONDITION_CODE: prev.TERM_CONDITION_CODE || nextCode,
         }))
       })
       .catch(() => {})
@@ -100,7 +104,8 @@ function PoTermsCondCreate() {
       ...initialPoTermsCondValues,
       BG_ID: sessionGroupId || '1',
       BU_ID: sessionBuId || '1',
-      SL_NO: autoSlNo,
+      SORT_ORDER: autoSortOrder,
+      TERM_CONDITION_CODE: autoCode,
     })
     setErrors({})
   }

@@ -32,7 +32,8 @@ const fieldMap = {
   assetCondition: 'ASSET_CONDITION',
   assetStatus: 'ASSET_STATUS',
   allocationDate: 'ALLOCATION_DATE',
-  purchaseThrough: 'PURCHASE_THROUGH',
+  purchaseMrrId: 'PURCHASE_MRR_ID',
+  purchaseOrderId: 'PURCHASE_ORDER_ID',
   purchaseOrderNo: 'PURCHASE_ORDER_NO',
   supplierId: 'SUPPLIER_ID',
   receivedDate: 'RECEIVED_DATE',
@@ -41,18 +42,12 @@ const fieldMap = {
   warProviderSupplierId: 'WAR_PROVIDER_SUPPLIER_ID',
   warRefNo: 'WAR_REF_NO',
   warTerms: 'WAR_TERMS',
-  warMonths: 'WAR_MONTHS',
-  warStartDate: 'WAR_START_DATE',
-  warEndDate: 'WAR_END_DATE',
   warStatus: 'WAR_STATUS',
   guarCoverage: 'GUAR_COVERAGE',
   guarProviderType: 'GUAR_PROVIDER_TYPE',
   guarProviderSupplierId: 'GUAR_PROVIDER_SUPPLIER_ID',
   guarRefNo: 'GUAR_REF_NO',
   guarTerms: 'GUAR_TERMS',
-  guarMonths: 'GUAR_MONTHS',
-  guarStartDate: 'GUAR_START_DATE',
-  guarEndDate: 'GUAR_END_DATE',
   guarStatus: 'GUAR_STATUS',
   assetValue: 'ASSET_VALUE',
   salvageValue: 'SALVAGE_VALUE',
@@ -237,6 +232,35 @@ function AssetBookRegisterEdit() {
       })
       return
     }
+    if (name === 'PURCHASE_MRR_ID') {
+      const selectedMrr = (references.mrrOptions || []).find(
+        (m) => String(m.value) === String(value),
+      )
+      const matchedSupplier = selectedMrr?.supplierId
+        ? (references.supplierOptions || []).find(
+            (s) => String(s.value) === String(selectedMrr.supplierId),
+          )
+        : null
+      setValues((current) => ({
+        ...current,
+        PURCHASE_MRR_ID: value || '',
+        MR_NO: selectedMrr ? selectedMrr.mrNo : '',
+        PURCHASE_ORDER_ID: selectedMrr ? selectedMrr.purchaseOrderId : '',
+        PURCHASE_ORDER_NO: selectedMrr ? selectedMrr.purchaseOrderNo : '',
+        SUPPLIER_ID: selectedMrr ? selectedMrr.supplierId : '',
+        SUPPLIER_NAME: matchedSupplier?.label || selectedMrr?.supplierName || '',
+        RECEIVED_DATE: selectedMrr ? selectedMrr.mrDate : '',
+      }))
+      setErrors((current) => ({
+        ...current,
+        PURCHASE_MRR_ID: undefined,
+        MR_NO: undefined,
+        PURCHASE_ORDER_NO: undefined,
+        SUPPLIER_ID: undefined,
+        RECEIVED_DATE: undefined,
+      }))
+      return
+    }
     setValues((current) => ({
       ...current,
       [name]: type === 'checkbox' ? (checked ? '1' : '0') : value,
@@ -250,10 +274,21 @@ function AssetBookRegisterEdit() {
         ? [...current.ITEM_SPECIFICATIONS]
         : []
       if (!list[rowIndex]) return current
-      list[rowIndex] = { ...list[rowIndex], [field]: nextValue }
+      const nextRow = { ...list[rowIndex], [field]: nextValue }
+      if (field === 'IS_WAR_GUAR_APPLICABLE' && nextValue !== 'Warranty' && nextValue !== 'Guarantee') {
+        nextRow.WAR_GUAR_DETAILS = ''
+        nextRow.WAR_GUAR_NO_OF_DAYS = ''
+      }
+      list[rowIndex] = nextRow
       return { ...current, ITEM_SPECIFICATIONS: list }
     })
-    setErrors((current) => ({ ...current, [`ITEM_SPEC_${rowIndex}`]: undefined }))
+    setErrors((current) => ({
+      ...current,
+      [`ITEM_SPEC_${rowIndex}`]: undefined,
+      ...(field === 'IS_WAR_GUAR_APPLICABLE' || field === 'WAR_GUAR_NO_OF_DAYS'
+        ? { [`ITEM_SPEC_DAYS_${rowIndex}`]: undefined }
+        : {}),
+    }))
   }
 
   const handleSubmit = async (event) => {

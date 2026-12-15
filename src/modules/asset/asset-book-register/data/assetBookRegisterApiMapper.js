@@ -1,4 +1,5 @@
 /** @file Mapper between backend asset_book_register entity DTO and frontend form models. */
+import { normalizeWarGuarApplicable } from '../../../procure-to-pay/purchase-order/data/purchaseOrderApiMapper'
 
 export function mapAssetBookRegisterFromApi(
   apiData = {},
@@ -82,6 +83,19 @@ export function mapAssetBookRegisterFromApi(
         SPEC_VALUE: saved
           ? String(saved.itemSpecValue ?? saved.specValue ?? saved.SPEC_VALUE ?? '')
           : '',
+        IS_WAR_GUAR_APPLICABLE: normalizeWarGuarApplicable(
+          saved
+            ? (saved.isWarGuarApplicable ?? saved.IS_WAR_GUAR_APPLICABLE)
+            : tpl.IS_WAR_GUAR_APPLICABLE,
+        ),
+        WAR_GUAR_DETAILS: saved
+          ? String(saved.warGuarDetails ?? saved.WAR_GUAR_DETAILS ?? '')
+          : String(tpl.WAR_GUAR_DETAILS ?? ''),
+        WAR_GUAR_NO_OF_DAYS: saved
+          ? (saved.warGuarNoOfDays ?? saved.WAR_GUAR_NO_OF_DAYS) != null
+            ? String(saved.warGuarNoOfDays ?? saved.WAR_GUAR_NO_OF_DAYS)
+            : ''
+          : String(tpl.WAR_GUAR_NO_OF_DAYS ?? ''),
         IS_REQUIRED:
           saved && (saved.isRequired != null || saved.IS_REQUIRED != null)
             ? String(saved.isRequired ?? saved.IS_REQUIRED)
@@ -99,6 +113,14 @@ export function mapAssetBookRegisterFromApi(
       SPEC_ID: String(s.specId ?? s.SPEC_ID ?? ''),
       SPEC_NAME: String(s.itemSpecName ?? s.specName ?? s.SPEC_NAME ?? ''),
       SPEC_VALUE: String(s.itemSpecValue ?? s.specValue ?? s.SPEC_VALUE ?? ''),
+      IS_WAR_GUAR_APPLICABLE: normalizeWarGuarApplicable(
+        s.isWarGuarApplicable ?? s.IS_WAR_GUAR_APPLICABLE,
+      ),
+      WAR_GUAR_DETAILS: String(s.warGuarDetails ?? s.WAR_GUAR_DETAILS ?? ''),
+      WAR_GUAR_NO_OF_DAYS:
+        (s.warGuarNoOfDays ?? s.WAR_GUAR_NO_OF_DAYS) != null
+          ? String(s.warGuarNoOfDays ?? s.WAR_GUAR_NO_OF_DAYS)
+          : '',
       IS_REQUIRED:
         s.isRequired != null || s.IS_REQUIRED != null
           ? String(s.isRequired ?? s.IS_REQUIRED)
@@ -171,7 +193,10 @@ export function mapAssetBookRegisterFromApi(
     ASSET_STATUS: apiData.assetStatus || '',
     ALLOCATION_DATE: apiData.allocationDate || '',
 
-    PURCHASE_THROUGH: apiData.purchaseThrough || '',
+    PURCHASE_MRR_ID: apiData.purchaseMrrId != null ? String(apiData.purchaseMrrId) : '',
+    SAVED_PURCHASE_MRR_ID: apiData.purchaseMrrId != null ? String(apiData.purchaseMrrId) : '',
+    MR_NO: apiData.mrNo || '',
+    PURCHASE_ORDER_ID: apiData.purchaseOrderId != null ? String(apiData.purchaseOrderId) : '',
     PURCHASE_ORDER_NO: apiData.purchaseOrderNo || '',
     SUPPLIER_ID: apiData.supplierId ? String(apiData.supplierId) : '',
     SUPPLIER_NAME:
@@ -192,14 +217,6 @@ export function mapAssetBookRegisterFromApi(
       (apiData.warProviderSupplierId ? `Supplier #${apiData.warProviderSupplierId}` : ''),
     WAR_REF_NO: apiData.warRefNo || apiData.war_ref_no || '',
     WAR_TERMS: apiData.warTerms || apiData.war_terms || '',
-    WAR_MONTHS:
-      apiData.warMonths != null
-        ? String(apiData.warMonths)
-        : apiData.war_months != null
-          ? String(apiData.war_months)
-          : '',
-    WAR_START_DATE: apiData.warStartDate || apiData.war_start_date || '',
-    WAR_END_DATE: apiData.warEndDate || apiData.war_end_date || '',
     WAR_STATUS: apiData.warStatus || apiData.war_status || 'Active',
 
     // Guarantee Information
@@ -216,14 +233,6 @@ export function mapAssetBookRegisterFromApi(
       (apiData.guarProviderSupplierId ? `Supplier #${apiData.guarProviderSupplierId}` : ''),
     GUAR_REF_NO: apiData.guarRefNo || apiData.guar_ref_no || '',
     GUAR_TERMS: apiData.guarTerms || apiData.guar_terms || '',
-    GUAR_MONTHS:
-      apiData.guarMonths != null
-        ? String(apiData.guarMonths)
-        : apiData.guar_months != null
-          ? String(apiData.guar_months)
-          : '',
-    GUAR_START_DATE: apiData.guarStartDate || apiData.guar_start_date || '',
-    GUAR_END_DATE: apiData.guarEndDate || apiData.guar_end_date || '',
     GUAR_STATUS: apiData.guarStatus || apiData.guar_status || 'Active',
 
     // Asset Accounting
@@ -410,7 +419,8 @@ export function mapAssetBookRegisterToApi(formValues, context = {}) {
     assetStatus: (formValues.ASSET_STATUS || '').trim() || null,
     allocationDate: formValues.ALLOCATION_DATE || null,
 
-    purchaseThrough: (formValues.PURCHASE_THROUGH || '').trim() || null,
+    purchaseMrrId: formValues.PURCHASE_MRR_ID ? Number(formValues.PURCHASE_MRR_ID) : null,
+    purchaseOrderId: formValues.PURCHASE_ORDER_ID ? Number(formValues.PURCHASE_ORDER_ID) : null,
     purchaseOrderNo: (formValues.PURCHASE_ORDER_NO || '').trim() || null,
     supplierId: formValues.SUPPLIER_ID ? Number(formValues.SUPPLIER_ID) : null,
     receivedDate: formValues.RECEIVED_DATE || null,
@@ -423,12 +433,6 @@ export function mapAssetBookRegisterToApi(formValues, context = {}) {
       : null,
     warRefNo: (formValues.WAR_REF_NO || '').trim() || null,
     warTerms: (formValues.WAR_TERMS || '').trim() || null,
-    warMonths:
-      formValues.WAR_MONTHS !== '' && formValues.WAR_MONTHS != null
-        ? Number(formValues.WAR_MONTHS)
-        : null,
-    warStartDate: formValues.WAR_START_DATE || null,
-    warEndDate: formValues.WAR_END_DATE || null,
     warStatus: (formValues.WAR_STATUS || '').trim() || null,
 
     // Guarantee Information
@@ -439,12 +443,6 @@ export function mapAssetBookRegisterToApi(formValues, context = {}) {
       : null,
     guarRefNo: (formValues.GUAR_REF_NO || '').trim() || null,
     guarTerms: (formValues.GUAR_TERMS || '').trim() || null,
-    guarMonths:
-      formValues.GUAR_MONTHS !== '' && formValues.GUAR_MONTHS != null
-        ? Number(formValues.GUAR_MONTHS)
-        : null,
-    guarStartDate: formValues.GUAR_START_DATE || null,
-    guarEndDate: formValues.GUAR_END_DATE || null,
     guarStatus: (formValues.GUAR_STATUS || '').trim() || null,
 
     // Asset Accounting
@@ -492,6 +490,15 @@ export function mapAssetBookRegisterToApi(formValues, context = {}) {
             const rawSpecId = row.ITEM_SPEC_ID ?? row.itemSpecId
             const parsedSpecId = Number(rawSpecId)
             const itemSpecId = Number.isFinite(parsedSpecId) && parsedSpecId > 0 ? parsedSpecId : null
+            const warGuarType = normalizeWarGuarApplicable(
+              row.IS_WAR_GUAR_APPLICABLE ?? row.isWarGuarApplicable,
+            )
+            const isApplicable = warGuarType === 'Warranty' || warGuarType === 'Guarantee'
+            const rawDays = row.WAR_GUAR_NO_OF_DAYS ?? row.warGuarNoOfDays
+            const parsedDays =
+              isApplicable && rawDays !== '' && rawDays != null && !Number.isNaN(Number(rawDays))
+                ? Number(rawDays)
+                : null
 
             return {
               id: row.ID ? Number(row.ID) : null,
@@ -503,6 +510,11 @@ export function mapAssetBookRegisterToApi(formValues, context = {}) {
               itemSpecName: row.SPEC_NAME || row.itemSpecName || row.specName || '',
               itemSpecValue: String(row.SPEC_VALUE ?? row.itemSpecValue ?? row.specValue ?? '').trim(),
               isRequired: String(row.IS_REQUIRED ?? row.isRequired ?? '1') === '1' ? 1 : 0,
+              isWarGuarApplicable: warGuarType,
+              warGuarDetails: isApplicable
+                ? String(row.WAR_GUAR_DETAILS ?? row.warGuarDetails ?? '').trim() || null
+                : null,
+              warGuarNoOfDays: parsedDays,
 
               // Keep legacy aliases for any existing UI consumers:
               key: row.key || '',

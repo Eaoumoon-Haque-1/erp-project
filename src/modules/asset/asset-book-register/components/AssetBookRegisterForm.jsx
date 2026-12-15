@@ -10,6 +10,7 @@
 import { useState, useEffect, useRef } from 'react'
 import SearchableSelect from '../../../../components/shared/SearchableSelect'
 import SearchableMultiSelect from '../../../../components/shared/SearchableMultiSelect'
+import { normalizeWarGuarApplicable } from '../../../procure-to-pay/purchase-order/data/purchaseOrderApiMapper'
 
 function formatDateDdMmYyyy(value) {
   if (!value) return '-'
@@ -105,8 +106,8 @@ function AssetBookRegisterForm({
     usageStatusOptions = [],
     conditionOptions = [],
     assetStatusOptions = [],
-    purchaseThroughOptions = [],
     supplierOptions = [],
+    mrrOptions = [],
     warrantyProviderTypeOptions = [],
     guaranteeProviderTypeOptions = [],
     warrantyStatusOptions = [],
@@ -138,6 +139,8 @@ function AssetBookRegisterForm({
 
   const isAllocationReadOnly =
     String(values.ASSET_APPROVAL_STATUS || '').trim().toLowerCase() === 'approved'
+  const hasSavedPurchaseMrr = Boolean(String(values.SAVED_PURCHASE_MRR_ID || '').trim())
+  const hasPurchaseMrr = Boolean(String(values.PURCHASE_MRR_ID || '').trim())
 
   const allocType = String(values.ALLOCATION_TYPE || '').trim().toLowerCase()
   const hasAllocType = Boolean(allocType)
@@ -187,7 +190,7 @@ function AssetBookRegisterForm({
       errors.ALLOCATION_DATE,
   )
   const hasPurchaseError = Boolean(
-    errors.PURCHASE_THROUGH ||
+    errors.MR_NO ||
       errors.PURCHASE_ORDER_NO ||
       errors.SUPPLIER_ID ||
       errors.RECEIVED_DATE,
@@ -258,50 +261,6 @@ function AssetBookRegisterForm({
     },
     { id: 'audit_log', label: 'Audit Log' },
   ]
-
-  const handleWarMonthsChange = (e) => {
-    const months = e.target.value
-    onChange(e)
-    if (values.WAR_START_DATE && months) {
-      const calc = calculateEndDate(values.WAR_START_DATE, months)
-      if (calc) {
-        onChange({ target: { name: 'WAR_END_DATE', type: 'text', value: calc } })
-      }
-    }
-  }
-
-  const handleWarStartDateChange = (e) => {
-    const startDate = e.target.value
-    onChange(e)
-    if (startDate && values.WAR_MONTHS) {
-      const calc = calculateEndDate(startDate, values.WAR_MONTHS)
-      if (calc) {
-        onChange({ target: { name: 'WAR_END_DATE', type: 'text', value: calc } })
-      }
-    }
-  }
-
-  const handleGuarMonthsChange = (e) => {
-    const months = e.target.value
-    onChange(e)
-    if (values.GUAR_START_DATE && months) {
-      const calc = calculateEndDate(values.GUAR_START_DATE, months)
-      if (calc) {
-        onChange({ target: { name: 'GUAR_END_DATE', type: 'text', value: calc } })
-      }
-    }
-  }
-
-  const handleGuarStartDateChange = (e) => {
-    const startDate = e.target.value
-    onChange(e)
-    if (startDate && values.GUAR_MONTHS) {
-      const calc = calculateEndDate(startDate, values.GUAR_MONTHS)
-      if (calc) {
-        onChange({ target: { name: 'GUAR_END_DATE', type: 'text', value: calc } })
-      }
-    }
-  }
 
   const handleAssetValueChange = (e) => {
     const assetVal = e.target.value
@@ -714,31 +673,50 @@ function AssetBookRegisterForm({
               </div>
 
               <div className={'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4'}>
-                {/* 1. Purchase Through (Dropdown Hard Coded) */}
-                <div data-column={'PURCHASE_THROUGH'}>
+                {/* 1. MRR No (Always visible; readonly when purchase_mrr_id exists on record) */}
+                <div data-column={'PURCHASE_MRR_ID'}>
                   <label
                     className={'block text-xs font-medium text-gray-700 mb-1'}
-                    htmlFor={'PURCHASE_THROUGH'}
+                    htmlFor={'MR_NO'}
                   >
-                    Purchase Through
+                    MRR No
                   </label>
-                  <select
-                    id={'PURCHASE_THROUGH'}
-                    name={'PURCHASE_THROUGH'}
-                    className={inputClass(errors.PURCHASE_THROUGH)}
-                    value={values.PURCHASE_THROUGH || ''}
-                    aria-invalid={Boolean(errors.PURCHASE_THROUGH)}
-                    aria-describedby={errors.PURCHASE_THROUGH ? 'PURCHASE_THROUGH-error' : undefined}
-                    onChange={onChange}
-                  >
-                    <option value={''} hidden>--Select Purchase Through--</option>
-                    {purchaseThroughOptions.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
-                  <FieldError id={'PURCHASE_THROUGH-error'} message={errors.PURCHASE_THROUGH} />
+                  {hasSavedPurchaseMrr ? (
+                    <input
+                      id={'MR_NO'}
+                      name={'MR_NO'}
+                      type={'text'}
+                      readOnly
+                      tabIndex={-1}
+                      className={inputClass(errors.MR_NO, true)}
+                      value={
+                        values.MR_NO ||
+                        mrrOptions.find((o) => String(o.value) === String(values.PURCHASE_MRR_ID))?.label ||
+                        `MRR #${values.PURCHASE_MRR_ID}`
+                      }
+                    />
+                  ) : (
+                    <SearchableSelect
+                      id={'MR_NO'}
+                      name={'PURCHASE_MRR_ID'}
+                      value={values.PURCHASE_MRR_ID || ''}
+                      options={mrrOptions}
+                      placeholder={'--Select MRR No--'}
+                      error={Boolean(errors.PURCHASE_MRR_ID || errors.MR_NO)}
+                      fallbackDisplay={values.MR_NO || ''}
+                      onChange={(val) =>
+                        onChange({
+                          target: {
+                            name: 'PURCHASE_MRR_ID',
+                            type: 'select-one',
+                            value: val || '',
+                          },
+                        })
+                      }
+                      inputClassName={'h-8'}
+                    />
+                  )}
+                  <FieldError id={'MR_NO-error'} message={errors.PURCHASE_MRR_ID || errors.MR_NO} />
                 </div>
 
                 {/* 2. Purchase Order No */}
@@ -753,13 +731,15 @@ function AssetBookRegisterForm({
                     id={'PURCHASE_ORDER_NO'}
                     name={'PURCHASE_ORDER_NO'}
                     type={'text'}
-                    className={inputClass(errors.PURCHASE_ORDER_NO)}
+                    readOnly={hasPurchaseMrr}
+                    tabIndex={hasPurchaseMrr ? -1 : undefined}
+                    className={inputClass(errors.PURCHASE_ORDER_NO, hasPurchaseMrr)}
                     value={values.PURCHASE_ORDER_NO || ''}
-                    placeholder={'Enter Purchase Order No'}
+                    placeholder={hasPurchaseMrr ? '-' : 'Enter Purchase Order No'}
                     maxLength={50}
                     aria-invalid={Boolean(errors.PURCHASE_ORDER_NO)}
                     aria-describedby={errors.PURCHASE_ORDER_NO ? 'PURCHASE_ORDER_NO-error' : undefined}
-                    onChange={onChange}
+                    onChange={hasPurchaseMrr ? undefined : onChange}
                   />
                   <FieldError id={'PURCHASE_ORDER_NO-error'} message={errors.PURCHASE_ORDER_NO} />
                 </div>
@@ -772,22 +752,38 @@ function AssetBookRegisterForm({
                   >
                     Supplier
                   </label>
-                  <select
-                    id={'SUPPLIER_ID'}
-                    name={'SUPPLIER_ID'}
-                    className={inputClass(errors.SUPPLIER_ID)}
-                    value={values.SUPPLIER_ID || ''}
-                    aria-invalid={Boolean(errors.SUPPLIER_ID)}
-                    aria-describedby={errors.SUPPLIER_ID ? 'SUPPLIER_ID-error' : undefined}
-                    onChange={onChange}
-                  >
-                    <option value={''} hidden>--Select Supplier--</option>
-                    {supplierOptions.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
+                  {hasPurchaseMrr ? (
+                    <input
+                      id={'SUPPLIER_ID'}
+                      type={'text'}
+                      readOnly
+                      tabIndex={-1}
+                      className={inputClass(errors.SUPPLIER_ID, true)}
+                      value={
+                        values.SUPPLIER_NAME ||
+                        supplierOptions.find((o) => String(o.value) === String(values.SUPPLIER_ID))?.label ||
+                        ''
+                      }
+                      placeholder={'-'}
+                    />
+                  ) : (
+                    <select
+                      id={'SUPPLIER_ID'}
+                      name={'SUPPLIER_ID'}
+                      className={inputClass(errors.SUPPLIER_ID)}
+                      value={values.SUPPLIER_ID || ''}
+                      aria-invalid={Boolean(errors.SUPPLIER_ID)}
+                      aria-describedby={errors.SUPPLIER_ID ? 'SUPPLIER_ID-error' : undefined}
+                      onChange={onChange}
+                    >
+                      <option value={''} hidden>--Select Supplier--</option>
+                      {supplierOptions.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                   <FieldError id={'SUPPLIER_ID-error'} message={errors.SUPPLIER_ID} />
                 </div>
 
@@ -803,11 +799,13 @@ function AssetBookRegisterForm({
                     id={'RECEIVED_DATE'}
                     name={'RECEIVED_DATE'}
                     type={'date'}
-                    className={inputClass(errors.RECEIVED_DATE)}
+                    readOnly={hasPurchaseMrr}
+                    tabIndex={hasPurchaseMrr ? -1 : undefined}
+                    className={`${inputClass(errors.RECEIVED_DATE, hasPurchaseMrr)}${hasPurchaseMrr ? ' pointer-events-none' : ''}`}
                     value={values.RECEIVED_DATE || ''}
                     aria-invalid={Boolean(errors.RECEIVED_DATE)}
                     aria-describedby={errors.RECEIVED_DATE ? 'RECEIVED_DATE-error' : undefined}
-                    onChange={onChange}
+                    onChange={hasPurchaseMrr ? undefined : onChange}
                   />
                   <FieldError id={'RECEIVED_DATE-error'} message={errors.RECEIVED_DATE} />
                 </div>
@@ -847,10 +845,31 @@ function AssetBookRegisterForm({
                         <th className={'px-3 py-2 text-left font-semibold border-r border-gray-500'}>
                           Item Specifications
                         </th>
-                        <th className={'px-3 py-2 text-left font-semibold border-r border-gray-500'}>
+                        <th className={'px-3 py-2 text-left font-semibold border-r border-gray-500 min-w-[140px]'}>
                           Specifications Value
                         </th>
-                        <th className={'w-32 px-3 py-2 text-left font-semibold'}>
+                        <th className={'w-36 px-3 py-2 text-center font-semibold border-r border-gray-500'}>
+                          Facility Applicable
+                        </th>
+                        <th className={'min-w-[200px] px-3 py-2 text-left font-semibold border-r border-gray-500'}>
+                          {(() => {
+                            const hasW = itemSpecifications.some(
+                              (r) =>
+                                normalizeWarGuarApplicable(r?.IS_WAR_GUAR_APPLICABLE) === 'Warranty',
+                            )
+                            const hasG = itemSpecifications.some(
+                              (r) =>
+                                normalizeWarGuarApplicable(r?.IS_WAR_GUAR_APPLICABLE) === 'Guarantee',
+                            )
+                            if (hasW && !hasG) return 'Warranty Details'
+                            if (hasG && !hasW) return 'Guarantee Details'
+                            return 'Warranty / Guarantee Details'
+                          })()}
+                        </th>
+                        <th className={'w-28 px-3 py-2 text-center font-semibold border-r border-gray-500'}>
+                          No. of Days
+                        </th>
+                        <th className={'w-28 px-3 py-2 text-left font-semibold'}>
                           Required
                         </th>
                       </tr>
@@ -859,7 +878,7 @@ function AssetBookRegisterForm({
                       {itemSpecifications.length === 0 ? (
                         <tr>
                           <td
-                            colSpan={5}
+                            colSpan={8}
                             className={'px-3 py-4 text-center text-gray-500 bg-gray-50/60'}
                           >
                             No specifications mapped for the selected Asset Item.
@@ -870,6 +889,17 @@ function AssetBookRegisterForm({
                           const isRequired = String(row.IS_REQUIRED ?? '1') === '1'
                           const errorKey = `ITEM_SPEC_${index}`
                           const rowError = errors[errorKey]
+                          const daysErrorKey = `ITEM_SPEC_DAYS_${index}`
+                          const daysError = errors[daysErrorKey]
+                          const warGuarType = normalizeWarGuarApplicable(row.IS_WAR_GUAR_APPLICABLE)
+                          const isWarGuarApplicable =
+                            warGuarType === 'Warranty' || warGuarType === 'Guarantee'
+                          const warGuarDetailsLabel =
+                            warGuarType === 'Warranty'
+                              ? 'Warranty Details'
+                              : warGuarType === 'Guarantee'
+                                ? 'Guarantee Details'
+                                : 'Warranty / Guarantee Details'
                           return (
                             <tr
                               key={row.key || `${row.ITEM_NAME}-${row.SPEC_NAME}-${index}`}
@@ -909,6 +939,62 @@ function AssetBookRegisterForm({
                                   onChange={(e) => onSpecChange?.(index, 'SPEC_VALUE', e.target.value)}
                                 />
                                 <FieldError id={`${errorKey}-error`} message={rowError} />
+                              </td>
+                              <td className={'px-2.5 py-1.5 border-r border-gray-200 align-top'}>
+                                <select
+                                  id={`ITEM_SPEC_WAR_GUAR_APPLICABLE_${index}`}
+                                  name={`SPEC_WAR_GUAR_APPLICABLE_${index}`}
+                                  value={warGuarType}
+                                  onChange={(e) =>
+                                    onSpecChange?.(index, 'IS_WAR_GUAR_APPLICABLE', e.target.value)
+                                  }
+                                  className={inputClass(false)}
+                                >
+                                  <option value={'None'}>None</option>
+                                  <option value={'Warranty'}>Warranty</option>
+                                  <option value={'Guarantee'}>Guarantee</option>
+                                </select>
+                              </td>
+                              <td className={'px-2.5 py-1.5 border-r border-gray-200 align-top'}>
+                                <textarea
+                                  id={`ITEM_SPEC_WAR_GUAR_DETAILS_${index}`}
+                                  name={`SPEC_WAR_GUAR_DETAILS_${index}`}
+                                  aria-label={warGuarDetailsLabel}
+                                  rows={2}
+                                  readOnly={!isWarGuarApplicable}
+                                  value={row.WAR_GUAR_DETAILS ?? ''}
+                                  onChange={(e) =>
+                                    onSpecChange?.(index, 'WAR_GUAR_DETAILS', e.target.value)
+                                  }
+                                  placeholder={
+                                    isWarGuarApplicable ? `Enter ${warGuarDetailsLabel}` : '-'
+                                  }
+                                  className={[
+                                    'w-full px-2 py-1 border rounded text-xs text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-teal-500 focus:border-teal-500 transition-colors resize-y',
+                                    !isWarGuarApplicable
+                                      ? 'bg-gray-100 text-gray-700 cursor-not-allowed border-gray-300'
+                                      : 'bg-white border-gray-300',
+                                  ].join(' ')}
+                                />
+                              </td>
+                              <td className={'px-2.5 py-1.5 border-r border-gray-200 align-top'}>
+                                <input
+                                  id={daysErrorKey}
+                                  name={`SPEC_WAR_GUAR_NO_OF_DAYS_${index}`}
+                                  type={'number'}
+                                  min={0}
+                                  step={1}
+                                  readOnly={!isWarGuarApplicable}
+                                  value={row.WAR_GUAR_NO_OF_DAYS ?? ''}
+                                  onChange={(e) =>
+                                    onSpecChange?.(index, 'WAR_GUAR_NO_OF_DAYS', e.target.value)
+                                  }
+                                  placeholder={isWarGuarApplicable ? 'Days' : '-'}
+                                  aria-invalid={Boolean(daysError)}
+                                  aria-describedby={daysError ? `${daysErrorKey}-error` : undefined}
+                                  className={`${inputClass(daysError, !isWarGuarApplicable)} text-center`}
+                                />
+                                <FieldError id={`${daysErrorKey}-error`} message={daysError} />
                               </td>
                               <td className={'px-3 py-1.5 align-top'}>
                                 <div className={'flex items-center h-8'}>
@@ -1095,73 +1181,7 @@ function AssetBookRegisterForm({
                   <FieldError id={'WAR_TERMS-error'} message={errors.WAR_TERMS} />
                 </div>
 
-                {/* 6. Warranty Period (Months) */}
-                <div>
-                  <label
-                    className={'block text-xs font-medium text-gray-700 mb-1'}
-                    htmlFor={'WAR_MONTHS'}
-                  >
-                    Warranty Period (Months)
-                  </label>
-                  <input
-                    id={'WAR_MONTHS'}
-                    name={'WAR_MONTHS'}
-                    type={'number'}
-                    min={0}
-                    max={600}
-                    disabled={!isWarrantyEnabled}
-                    readOnly={!isWarrantyEnabled}
-                    className={inputClass(errors.WAR_MONTHS, !isWarrantyEnabled)}
-                    value={values.WAR_MONTHS ?? ''}
-                    placeholder={'e.g. 12'}
-                    onChange={handleWarMonthsChange}
-                  />
-                  <FieldError id={'WAR_MONTHS-error'} message={errors.WAR_MONTHS} />
-                </div>
-
-                {/* 7. Warranty Start Date */}
-                <div>
-                  <label
-                    className={'block text-xs font-medium text-gray-700 mb-1'}
-                    htmlFor={'WAR_START_DATE'}
-                  >
-                    Warranty Start Date
-                  </label>
-                  <input
-                    id={'WAR_START_DATE'}
-                    name={'WAR_START_DATE'}
-                    type={'date'}
-                    disabled={!isWarrantyEnabled}
-                    readOnly={!isWarrantyEnabled}
-                    className={inputClass(errors.WAR_START_DATE, !isWarrantyEnabled)}
-                    value={values.WAR_START_DATE || ''}
-                    onChange={handleWarStartDateChange}
-                  />
-                  <FieldError id={'WAR_START_DATE-error'} message={errors.WAR_START_DATE} />
-                </div>
-
-                {/* 8. Warranty End Date */}
-                <div>
-                  <label
-                    className={'block text-xs font-medium text-gray-700 mb-1'}
-                    htmlFor={'WAR_END_DATE'}
-                  >
-                    Warranty End Date
-                  </label>
-                  <input
-                    id={'WAR_END_DATE'}
-                    name={'WAR_END_DATE'}
-                    type={'date'}
-                    disabled={!isWarrantyEnabled}
-                    readOnly={!isWarrantyEnabled}
-                    className={inputClass(errors.WAR_END_DATE, !isWarrantyEnabled)}
-                    value={values.WAR_END_DATE || ''}
-                    onChange={onChange}
-                  />
-                  <FieldError id={'WAR_END_DATE-error'} message={errors.WAR_END_DATE} />
-                </div>
-
-                {/* 9. Warranty Status */}
+                {/* 6. Warranty Status */}
                 <div>
                   <label
                     className={'block text-xs font-medium text-gray-700 mb-1'}
@@ -1185,9 +1205,6 @@ function AssetBookRegisterForm({
                   </select>
                   <FieldError id={'WAR_STATUS-error'} message={errors.WAR_STATUS} />
                 </div>
-
-                {/* 10. Empty column 5 in row 2 */}
-                <div className={'hidden lg:block'} />
               </div>
             </div>
           )}
@@ -1347,73 +1364,7 @@ function AssetBookRegisterForm({
                   <FieldError id={'GUAR_TERMS-error'} message={errors.GUAR_TERMS} />
                 </div>
 
-                {/* 6. Guarantee Period (Months) */}
-                <div>
-                  <label
-                    className={'block text-xs font-medium text-gray-700 mb-1'}
-                    htmlFor={'GUAR_MONTHS'}
-                  >
-                    Guarantee Period (Months)
-                  </label>
-                  <input
-                    id={'GUAR_MONTHS'}
-                    name={'GUAR_MONTHS'}
-                    type={'number'}
-                    min={0}
-                    max={600}
-                    disabled={!isGuaranteeEnabled}
-                    readOnly={!isGuaranteeEnabled}
-                    className={inputClass(errors.GUAR_MONTHS, !isGuaranteeEnabled)}
-                    value={values.GUAR_MONTHS ?? ''}
-                    placeholder={'e.g. 12'}
-                    onChange={handleGuarMonthsChange}
-                  />
-                  <FieldError id={'GUAR_MONTHS-error'} message={errors.GUAR_MONTHS} />
-                </div>
-
-                {/* 7. Guarantee Start Date */}
-                <div>
-                  <label
-                    className={'block text-xs font-medium text-gray-700 mb-1'}
-                    htmlFor={'GUAR_START_DATE'}
-                  >
-                    Guarantee Start Date
-                  </label>
-                  <input
-                    id={'GUAR_START_DATE'}
-                    name={'GUAR_START_DATE'}
-                    type={'date'}
-                    disabled={!isGuaranteeEnabled}
-                    readOnly={!isGuaranteeEnabled}
-                    className={inputClass(errors.GUAR_START_DATE, !isGuaranteeEnabled)}
-                    value={values.GUAR_START_DATE || ''}
-                    onChange={handleGuarStartDateChange}
-                  />
-                  <FieldError id={'GUAR_START_DATE-error'} message={errors.GUAR_START_DATE} />
-                </div>
-
-                {/* 8. Guarantee End Date */}
-                <div>
-                  <label
-                    className={'block text-xs font-medium text-gray-700 mb-1'}
-                    htmlFor={'GUAR_END_DATE'}
-                  >
-                    Guarantee End Date
-                  </label>
-                  <input
-                    id={'GUAR_END_DATE'}
-                    name={'GUAR_END_DATE'}
-                    type={'date'}
-                    disabled={!isGuaranteeEnabled}
-                    readOnly={!isGuaranteeEnabled}
-                    className={inputClass(errors.GUAR_END_DATE, !isGuaranteeEnabled)}
-                    value={values.GUAR_END_DATE || ''}
-                    onChange={onChange}
-                  />
-                  <FieldError id={'GUAR_END_DATE-error'} message={errors.GUAR_END_DATE} />
-                </div>
-
-                {/* 9. Guarantee Status */}
+                {/* 6. Guarantee Status */}
                 <div>
                   <label
                     className={'block text-xs font-medium text-gray-700 mb-1'}
@@ -1437,9 +1388,6 @@ function AssetBookRegisterForm({
                   </select>
                   <FieldError id={'GUAR_STATUS-error'} message={errors.GUAR_STATUS} />
                 </div>
-
-                {/* 10. Empty column 5 in row 2 */}
-                <div className={'hidden lg:block'} />
               </div>
             </div>
           )}

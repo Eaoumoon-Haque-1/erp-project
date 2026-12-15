@@ -1,4 +1,5 @@
 /** @file Validation schema and initial values for Asset Book Register. */
+import { normalizeWarGuarApplicable } from '../../../procure-to-pay/purchase-order/data/purchaseOrderApiMapper'
 
 export const ASSET_BOOK_REGISTER_TABLE = 'asset_book_register'
 
@@ -22,7 +23,10 @@ export const initialAssetBookRegisterValues = {
   ASSET_STATUS: '',
   ALLOCATION_DATE: '',
 
-  PURCHASE_THROUGH: '',
+  PURCHASE_MRR_ID: '',
+  SAVED_PURCHASE_MRR_ID: '',
+  MR_NO: '',
+  PURCHASE_ORDER_ID: '',
   PURCHASE_ORDER_NO: '',
   SUPPLIER_ID: '',
   RECEIVED_DATE: '',
@@ -33,9 +37,6 @@ export const initialAssetBookRegisterValues = {
   WAR_PROVIDER_SUPPLIER_ID: '',
   WAR_REF_NO: '',
   WAR_TERMS: '',
-  WAR_MONTHS: '',
-  WAR_START_DATE: '',
-  WAR_END_DATE: '',
   WAR_STATUS: 'Active',
 
   // Guarantee Information
@@ -44,9 +45,6 @@ export const initialAssetBookRegisterValues = {
   GUAR_PROVIDER_SUPPLIER_ID: '',
   GUAR_REF_NO: '',
   GUAR_TERMS: '',
-  GUAR_MONTHS: '',
-  GUAR_START_DATE: '',
-  GUAR_END_DATE: '',
   GUAR_STATUS: 'Active',
 
   // Asset Accounting
@@ -94,16 +92,35 @@ export function validateAssetBookRegister(values, existingRecords = [], selfId =
   }
 
   const normalizedSpecs = Array.isArray(values.ITEM_SPECIFICATIONS)
-    ? values.ITEM_SPECIFICATIONS.map((row) => ({
-        ...row,
-        SPEC_VALUE: String(row.SPEC_VALUE ?? '').trim(),
-        IS_REQUIRED: String(row.IS_REQUIRED ?? '1') === '1' ? '1' : '0',
-      }))
+    ? values.ITEM_SPECIFICATIONS.map((row) => {
+        const warGuarType = normalizeWarGuarApplicable(row.IS_WAR_GUAR_APPLICABLE)
+        const isApplicable = warGuarType === 'Warranty' || warGuarType === 'Guarantee'
+        return {
+          ...row,
+          SPEC_VALUE: String(row.SPEC_VALUE ?? '').trim(),
+          IS_WAR_GUAR_APPLICABLE: warGuarType,
+          WAR_GUAR_DETAILS: isApplicable ? String(row.WAR_GUAR_DETAILS ?? '').trim() : '',
+          WAR_GUAR_NO_OF_DAYS:
+            isApplicable && row.WAR_GUAR_NO_OF_DAYS !== '' && row.WAR_GUAR_NO_OF_DAYS != null
+              ? String(row.WAR_GUAR_NO_OF_DAYS).trim()
+              : '',
+          IS_REQUIRED: String(row.IS_REQUIRED ?? '1') === '1' ? '1' : '0',
+        }
+      })
     : []
 
   normalizedSpecs.forEach((row, index) => {
     if (row.IS_REQUIRED === '1' && !row.SPEC_VALUE) {
       errors[`ITEM_SPEC_${index}`] = `${row.SPEC_NAME || 'Specifications Value'} is required.`
+    }
+    if (row.IS_WAR_GUAR_APPLICABLE === 'Warranty' || row.IS_WAR_GUAR_APPLICABLE === 'Guarantee') {
+      const rawDays = String(row.WAR_GUAR_NO_OF_DAYS ?? '').trim()
+      if (rawDays !== '') {
+        const parsed = Number(rawDays)
+        if (!Number.isInteger(parsed) || parsed < 0) {
+          errors[`ITEM_SPEC_DAYS_${index}`] = 'No. of Days must be a non-negative integer.'
+        }
+      }
     }
   })
 

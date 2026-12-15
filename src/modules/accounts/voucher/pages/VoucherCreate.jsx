@@ -928,6 +928,10 @@ function VoucherCreate() {
       BUSINESS_UNIT: sessionBuName || values.BUSINESS_UNIT,
       VOUCHER_AMOUNT: totalAmt,
       CHEQUE_AMOUNT: totalAmt,
+      VOUCHER_SOURCE: 'MANUAL',
+      VOUCHER_STATUS: 'DRAFT',
+      IS_POSTED: '0',
+      IS_RECONCILED: '0',
     }
 
     setSubmitting(true)

@@ -255,7 +255,12 @@ function ItemMasterCreate() {
     setValues((prev) => {
       const list = [...(prev.ITEM_SPECIFICATIONS || [])]
       if (!list[index]) return prev
-      list[index] = { ...list[index], [field]: value }
+      const nextRow = { ...list[index], [field]: value }
+      if (field === 'IS_WAR_GUAR_APPLICABLE' && value !== 'Warranty' && value !== 'Guarantee') {
+        nextRow.WAR_GUAR_DETAILS = ''
+        nextRow.WAR_GUAR_NO_OF_DAYS = ''
+      }
+      list[index] = nextRow
       return { ...prev, ITEM_SPECIFICATIONS: list }
     })
   }
@@ -266,11 +271,8 @@ function ItemMasterCreate() {
       ITEM_SPECIFICATIONS: [
         ...(prev.ITEM_SPECIFICATIONS || []),
         {
+          ...createDefaultSpecificationRow((prev.ITEM_SPECIFICATIONS || []).length),
           _key: `new-spec-${Date.now()}-${Math.random()}`,
-          ID: '',
-          ITEM_SPEC_ID: '',
-          ITEM_SPEC_NAME: '',
-          STATUS: '1',
         },
       ],
     }))
@@ -343,12 +345,11 @@ function ItemMasterCreate() {
         ITEM_SPECIFICATIONS: [
           ...list,
           {
+            ...createDefaultSpecificationRow(list.length),
             _key: `new-spec-${Date.now()}-${Math.random()}`,
-            ID: '',
             ITEM_SPEC_ID: String(newRecord.id),
             ITEM_SPEC_NAME: newRecord.specName || '',
             SPEC_NAME: newRecord.specName || '',
-            STATUS: '1',
           },
         ],
       }
@@ -547,6 +548,9 @@ function ItemMasterCreate() {
       navigate(listPath)
     } catch (err) {
       const msg = getApiErrorMessage(err, 'Unable to create item master.')
+      if (msg && (msg.toLowerCase().includes('asset no (prefix)') || msg.toLowerCase().includes('asset no (pre fix)'))) {
+        setErrors((prev) => ({ ...prev, ASSET_NO_PRE_FIX: msg }))
+      }
       showError(msg)
     } finally {
       setSubmitting(false)

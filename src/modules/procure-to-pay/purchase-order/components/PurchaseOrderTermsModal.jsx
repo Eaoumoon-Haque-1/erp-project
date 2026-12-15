@@ -1,7 +1,7 @@
 /**
  * @file Bulk entry / Edit popup modal for Purchase Order Terms & Conditions.
  * Maps to purchase_order_terms_cond_map.
- * Columns: Sl No, Terms & Condition Code (dropdown from active PurchaseOrderTermsCond), Terms & Condition (editable textarea).
+ * Columns: Sort Order, Terms & Condition Code (dropdown from active PurchaseOrderTermsCond), Terms & Condition (editable textarea).
  * Supports "+ Add More" bulk entry and drag-to-reorder.
  */
 import { useEffect, useState } from 'react'
@@ -10,12 +10,12 @@ import Modal from '../../../../components/shared/Modal'
 import SearchableSelect from '../../../../components/shared/SearchableSelect'
 
 let tcRowCounter = 1
-function createEmptyRow(slNo = 1) {
+function createEmptyRow(sortOrder = 1) {
   tcRowCounter += 1
   return {
     _key: `po-tc-modal-${Date.now()}-${tcRowCounter}`,
     ID: '',
-    SL_NO: String(slNo),
+    SORT_ORDER: String(sortOrder),
     TERM_CONDITION_CODE: '',
     TERM_CONDITION: '',
     STATUS: '1',
@@ -47,7 +47,7 @@ function PurchaseOrderTermsModal({
         {
           _key: initialTerm._key || `po-tc-edit-${initialTerm.ID || Date.now()}`,
           ID: initialTerm.ID || '',
-          SL_NO: initialTerm.SL_NO != null ? String(initialTerm.SL_NO) : '1',
+          SORT_ORDER: initialTerm.SORT_ORDER != null ? String(initialTerm.SORT_ORDER) : '1',
           TERM_CONDITION_CODE: initialTerm.TERM_CONDITION_CODE || '',
           TERM_CONDITION: initialTerm.TERM_CONDITION || '',
           STATUS: initialTerm.STATUS ?? '1',
@@ -87,7 +87,7 @@ function PurchaseOrderTermsModal({
     setRows((prev) =>
       prev.map((row, idx) => (idx === index ? { ...row, [field]: value } : row)),
     )
-    const errKey = field === 'TERM_CONDITION' ? `TERM_${index}` : field === 'SL_NO' ? `SL_${index}` : null
+    const errKey = field === 'TERM_CONDITION' ? `TERM_${index}` : field === 'SORT_ORDER' ? `SORT_${index}` : null
     if (errKey && errors[errKey]) {
       setErrors((prev) => {
         const copy = { ...prev }
@@ -107,7 +107,7 @@ function PurchaseOrderTermsModal({
       const filtered = prev.filter((_, idx) => idx !== index)
       return filtered.map((row, idx) => ({
         ...row,
-        SL_NO: String(existingCount + idx + 1),
+        SORT_ORDER: String(existingCount + idx + 1),
       }))
     })
     setErrors({})
@@ -125,7 +125,7 @@ function PurchaseOrderTermsModal({
       updated.splice(targetIndex, 0, moved)
       return updated.map((row, idx) => ({
         ...row,
-        SL_NO: String(existingCount + idx + 1),
+        SORT_ORDER: String(existingCount + idx + 1),
       }))
     })
     setDraggedIndex(null)
@@ -167,9 +167,9 @@ function PurchaseOrderTermsModal({
 
     const normalized = rows.map((row, idx) => ({
       ...row,
-      SL_NO:
-        row.SL_NO !== '' && row.SL_NO != null && !Number.isNaN(Number(row.SL_NO))
-          ? String(Math.floor(Number(row.SL_NO)))
+      SORT_ORDER:
+        row.SORT_ORDER !== '' && row.SORT_ORDER != null && !Number.isNaN(Number(row.SORT_ORDER))
+          ? String(Math.floor(Number(row.SORT_ORDER)))
           : String(existingCount + idx + 1),
       TERM_CONDITION_CODE: String(row.TERM_CONDITION_CODE || '').trim(),
       TERM_CONDITION: String(row.TERM_CONDITION || '').trim(),
@@ -258,7 +258,7 @@ function PurchaseOrderTermsModal({
                     ≡
                   </th>
                 )}
-                <th className={'py-2.5 px-3 w-20 text-center'}>SL No</th>
+                <th className={'py-2.5 px-3 w-24 text-center'}>Sort Order</th>
                 <th className={'py-2.5 px-3 w-56'}>
                   Terms &amp; Condition Code<span className={'text-rose-300 ml-0.5'}>*</span>
                 </th>
@@ -319,7 +319,7 @@ function PurchaseOrderTermsModal({
                     <td className={'py-2 px-3'}>
                       <input
                         type={'text'}
-                        value={row.SL_NO}
+                        value={row.SORT_ORDER}
                         readOnly
                         tabIndex={-1}
                         className={

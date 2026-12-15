@@ -8,7 +8,6 @@ export const initialPurchaseReqValues = {
   GROUP_NAME: '',
   BUSINESS_UNIT: '',
   PR_DATE: new Date().toISOString().split('T')[0],
-  REQUIRED_DATE: '',
   PR_NO: '',
   PR_BY: '',
   PR_BY_NAME: '',
@@ -22,21 +21,9 @@ export const initialPurchaseReqValues = {
 
 export function validatePurchaseReq(values) {
   const errors = {}
-  const now = new Date()
-  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
 
   if (!values.PR_DATE || !String(values.PR_DATE).trim()) {
     errors.PR_DATE = 'Requisition Date is required'
-  }
-
-  if (values.REQUIRED_DATE && String(values.REQUIRED_DATE).trim()) {
-    const reqDate = String(values.REQUIRED_DATE).trim()
-    const prDate = String(values.PR_DATE || '').trim()
-    if (prDate && reqDate < prDate) {
-      errors.REQUIRED_DATE = 'Required Date cannot be earlier than Requisition Date'
-    } else if (reqDate < todayStr) {
-      errors.REQUIRED_DATE = 'Required Date cannot be earlier than current date'
-    }
   }
 
   if (!values.PR_NO || !String(values.PR_NO).trim()) {

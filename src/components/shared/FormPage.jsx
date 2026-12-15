@@ -23,6 +23,7 @@ function FormPage({
   backLabel,
   createTo,
   createLabel = 'Create New',
+  hideCreate = false,
   actionLabel,
   actionTo,
   actions = [],
@@ -35,6 +36,7 @@ function FormPage({
   draftLabel = 'Save as Draft',
   submitLabel = 'Save',
   onValidate,
+  skipConfirm = false,
   hideActions = false,
   afterActions = null,
 }) {
@@ -49,7 +51,7 @@ function FormPage({
   const resolvedCreateTo = createTo || ((isEditPage || isViewPage) && resolvedBackTo ? `${resolvedBackTo.replace(/\/$/, '')}/create` : null)
 
   const headerActions = []
-  if ((isEditPage || isViewPage || createTo) && resolvedCreateTo) {
+  if (!hideCreate && (isEditPage || isViewPage || createTo) && resolvedCreateTo) {
     headerActions.push({
       label: createLabel,
       to: resolvedCreateTo,
@@ -67,7 +69,7 @@ function FormPage({
     if (onValidate && !onValidate()) {
       return false
     }
-    return runConfirmedFormSubmit(event, { action, entityName }, onSubmit)
+    return runConfirmedFormSubmit(event, { action, entityName, skipConfirm }, onSubmit)
   }
 
   const handleDraft = (event) => runConfirmedFormSubmit(

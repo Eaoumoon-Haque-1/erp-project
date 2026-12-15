@@ -205,8 +205,9 @@ function CalendarList() {
 
   return (
     <ListPage
-      defaultPageSize={10}
+      defaultPageSize={50}
       showPageSizeSelector
+      showSearch={false}
       showTotalCount
       title={'Accounting Calendar List'}
       createLabel={'Create New'}

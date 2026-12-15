@@ -58,7 +58,6 @@ export function mapPurchaseReqFromApi(
     BUSINESS_UNIT: item.businessUnitName || '',
 
     PR_DATE: toDateString(item.prDate),
-    REQUIRED_DATE: toDateString(item.requiredDate),
     PR_NO: item.prNo || '',
     PR_BY: item.prBy != null ? String(item.prBy) : '',
     PR_BY_NAME: item.prByName || '',
@@ -78,6 +77,7 @@ export function mapPurchaseReqFromApi(
           ITEM_UOM_ID: d.itemUomId != null ? String(d.itemUomId) : '',
           ITEM_UOM_NAME: d.itemUomName || '',
           QTY: d.qty != null ? String(d.qty) : '',
+          REQUIRED_DATE: toDateString(d.requiredDate),
           PRIORITY: d.priority || '',
           STATUS: d.status != null ? String(d.status) : '1',
           SPEC_DTLS: Array.isArray(d.specDtls)
@@ -121,6 +121,7 @@ export function mapPurchaseReqItemToApi(it) {
     itemSpecification: it.ITEM_SPECIFICATION ? String(it.ITEM_SPECIFICATION).trim() : null,
     itemUomId: it.ITEM_UOM_ID ? Number(it.ITEM_UOM_ID) : null,
     qty: it.QTY !== '' && it.QTY != null ? Number(it.QTY) : null,
+    requiredDate: it.REQUIRED_DATE ? String(it.REQUIRED_DATE).trim() : null,
     priority: it.PRIORITY ? String(it.PRIORITY).trim() : null,
     status: it.STATUS != null ? Number(it.STATUS) : 1,
     specDtls: Array.isArray(it.SPEC_DTLS)
@@ -141,7 +142,6 @@ export function mapPurchaseReqToApi(values, original = null) {
     bgId: values.BG_ID ? Number(values.BG_ID) : original?.bgId || null,
     buId: values.BU_ID ? Number(values.BU_ID) : original?.buId || null,
     prDate: values.PR_DATE ? String(values.PR_DATE).trim() : null,
-    requiredDate: values.REQUIRED_DATE ? String(values.REQUIRED_DATE).trim() : null,
     prNo: values.PR_NO ? String(values.PR_NO).trim() : null,
     prBy: values.PR_BY ? Number(values.PR_BY) : null,
     itemStoreId: values.ITEM_STORE_ID ? Number(values.ITEM_STORE_ID) : null,

@@ -24,4 +24,6 @@ export const assetBookRegisterApi = {
       }),
     ),
   approve: (id) => unwrapApiResponse(apiClient.patch(`${resourcePath}/${id}/approve`)),
+  createFromMrr: (purchaseMrrId) =>
+    unwrapApiResponse(apiClient.post(`${resourcePath}/from-mrr/${purchaseMrrId}`)),
 }

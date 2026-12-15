@@ -1,6 +1,7 @@
 /**
- * @file API mapper for Material Received (purchase_material_rcv).
+ * @file API mapper for Material Received (purchase_mrr).
  */
+import { normalizeWarGuarApplicable } from '../../purchase-order/data/purchaseOrderApiMapper'
 
 function toNumericOrNull(val) {
   if (val === '' || val === null || val === undefined) return null
@@ -71,6 +72,7 @@ export function mapMaterialRcvFromApi(record, userMap = new Map(), empMap = new 
           PO_NO: it.purchaseOrderNo || record.poNo || '',
           ITEM_ID: it.itemId != null ? String(it.itemId) : '',
           ITEM_NAME: it.itemName || '',
+          IS_ASSET_ITEM: it.isAssetItem != null ? String(it.isAssetItem) : '0',
           ITEM_SPECIFICATION: it.itemSpecification || '',
           ITEM_UOM_ID: it.itemUomId != null ? String(it.itemUomId) : '',
           ITEM_UOM_NAME: it.itemUomName || '',
@@ -90,6 +92,9 @@ export function mapMaterialRcvFromApi(record, userMap = new Map(), empMap = new 
                 ITEM_SPEC_ID: sp.itemSpecId != null ? String(sp.itemSpecId) : '',
                 ITEM_SPEC_NAME: sp.itemSpecName || '',
                 ITEM_SPEC_VALUE: sp.itemSpecValue || '',
+                IS_WAR_GUAR_APPLICABLE: normalizeWarGuarApplicable(sp.isWarGuarApplicable),
+                WAR_GUAR_DETAILS: sp.warGuarDetails || '',
+                WAR_GUAR_NO_OF_DAYS: sp.warGuarNoOfDays != null ? String(sp.warGuarNoOfDays) : '',
                 STATUS: sp.status != null ? String(sp.status) : '1',
               }))
             : [],
@@ -121,12 +126,18 @@ export function mapMaterialRcvItemToApi(it) {
   const totalPrice =
     toNumericOrNull(it.TOTAL_PRICE) ??
     (qty != null && price != null ? Number((qty * price).toFixed(2)) : null)
+  const rawSpecSummary = it.ITEM_SPECIFICATION ? String(it.ITEM_SPECIFICATION).trim() : ''
+  const itemSpecification = rawSpecSummary
+    ? rawSpecSummary.length > 1000
+      ? `${rawSpecSummary.slice(0, 997)}...`
+      : rawSpecSummary
+    : null
 
   return {
     id: it.ID ? Number(it.ID) : null,
     purchaseOrderDtlsId: it.PURCHASE_ORDER_DTLS_ID ? Number(it.PURCHASE_ORDER_DTLS_ID) : null,
     itemId: it.ITEM_ID ? Number(it.ITEM_ID) : null,
-    itemSpecification: it.ITEM_SPECIFICATION ? String(it.ITEM_SPECIFICATION).trim() : null,
+    itemSpecification,
     itemUomId: it.ITEM_UOM_ID ? Number(it.ITEM_UOM_ID) : null,
     qty,
     balanceQty,
@@ -134,14 +145,24 @@ export function mapMaterialRcvItemToApi(it) {
     totalPrice,
     status: it.STATUS !== '' && it.STATUS != null ? Number(it.STATUS) : 1,
     specDtls: Array.isArray(it.SPEC_DTLS)
-      ? it.SPEC_DTLS.filter((sp) => sp && sp.ITEM_SPEC_ID).map((sp, sIdx) => ({
-          id: sp.ID ? Number(sp.ID) : null,
-          slNo: sp.SL_NO != null ? Number(sp.SL_NO) : sIdx + 1,
-          itemId: sp.ITEM_ID ? Number(sp.ITEM_ID) : it.ITEM_ID ? Number(it.ITEM_ID) : null,
-          itemSpecId: Number(sp.ITEM_SPEC_ID),
-          itemSpecValue: sp.ITEM_SPEC_VALUE != null ? String(sp.ITEM_SPEC_VALUE).trim() : '',
-          status: sp.STATUS !== '' && sp.STATUS != null ? Number(sp.STATUS) : 1,
-        }))
+      ? it.SPEC_DTLS.filter((sp) => sp && sp.ITEM_SPEC_ID).map((sp, sIdx) => {
+          const warGuarType = normalizeWarGuarApplicable(sp.IS_WAR_GUAR_APPLICABLE)
+          const isApplicable = warGuarType === 'Warranty' || warGuarType === 'Guarantee'
+          return {
+            id: sp.ID ? Number(sp.ID) : null,
+            slNo: sp.SL_NO != null ? Number(sp.SL_NO) : sIdx + 1,
+            itemId: sp.ITEM_ID ? Number(sp.ITEM_ID) : it.ITEM_ID ? Number(it.ITEM_ID) : null,
+            itemSpecId: Number(sp.ITEM_SPEC_ID),
+            itemSpecValue: sp.ITEM_SPEC_VALUE != null ? String(sp.ITEM_SPEC_VALUE).trim() : '',
+            isWarGuarApplicable: warGuarType,
+            warGuarDetails: isApplicable ? String(sp.WAR_GUAR_DETAILS || '').trim() || null : null,
+            warGuarNoOfDays:
+              isApplicable && sp.WAR_GUAR_NO_OF_DAYS !== '' && sp.WAR_GUAR_NO_OF_DAYS != null
+                ? toNumericOrNull(sp.WAR_GUAR_NO_OF_DAYS)
+                : null,
+            status: sp.STATUS !== '' && sp.STATUS != null ? Number(sp.STATUS) : 1,
+          }
+        })
       : [],
   }
 }

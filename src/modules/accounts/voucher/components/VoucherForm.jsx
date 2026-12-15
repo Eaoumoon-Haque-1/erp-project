@@ -168,6 +168,7 @@ function VoucherForm({
   onCreateNew,
 }) {
   const formId = useId()
+  const showExtendedStatusFields = isEdit || readOnly
 
   // Calculate totals
   const totalDr = details.reduce((sum, d) => sum + (parseFloat(d.drAmount) || 0), 0)
@@ -232,7 +233,7 @@ function VoucherForm({
       {/* SECTION 1: MASTER DATA (6 COLUMNS)                           */}
       {/* ============================================================ */}
       <div className={'bg-white rounded-lg border border-gray-200 shadow-sm p-4'}>
-        <div className={'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-x-4 gap-y-3'}>
+        <div className={`grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 ${showExtendedStatusFields ? 'xl:grid-cols-6' : 'xl:grid-cols-4'} gap-x-4 gap-y-3`}>
           {/* ---------------- COLUMN 1 ---------------- */}
           <div className={'space-y-3'}>
             {/* Row 1: Voucher Date & Period Name side-by-side */}
@@ -637,121 +638,125 @@ function VoucherForm({
           </div>
 
           {/* ---------------- COLUMN 5 ---------------- */}
-          <div className={'space-y-3'}>
-            {/* Row 1: Voucher Source */}
-            <div>
-              <label className={'block text-xs font-semibold text-gray-700 mb-1'}>
-                Voucher Source
-              </label>
-              <input
-                type={'text'}
-                value={values.VOUCHER_SOURCE || 'MANUAL'}
-                onChange={(e) => onChange('VOUCHER_SOURCE', e.target.value)}
-                placeholder={'e.g. MANUAL'}
-                readOnly={readOnly}
-                className={inputClass(errors.VOUCHER_SOURCE, readOnly)}
-              />
-            </div>
-
-            {/* Row 2: Voucher Status */}
-            <div>
-              <label className={'block text-xs font-semibold text-gray-700 mb-1'}>
-                Voucher Status
-              </label>
-              {readOnly ? (
+          {showExtendedStatusFields && (
+            <div className={'space-y-3'}>
+              {/* Row 1: Voucher Source */}
+              <div>
+                <label className={'block text-xs font-semibold text-gray-700 mb-1'}>
+                  Voucher Source
+                </label>
                 <input
                   type={'text'}
-                  value={values.VOUCHER_STATUS || 'DRAFT'}
-                  readOnly
-                  className={inputClass(null, true)}
+                  value={values.VOUCHER_SOURCE || 'MANUAL'}
+                  onChange={(e) => onChange('VOUCHER_SOURCE', e.target.value)}
+                  placeholder={'e.g. MANUAL'}
+                  readOnly={readOnly}
+                  className={inputClass(errors.VOUCHER_SOURCE, readOnly)}
                 />
-              ) : (
-                <select
-                  value={values.VOUCHER_STATUS || 'DRAFT'}
-                  onChange={(e) => onChange('VOUCHER_STATUS', e.target.value)}
-                  className={inputClass(errors.VOUCHER_STATUS, false)}
-                >
-                  {VOUCHER_STATUS_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
+              </div>
+
+              {/* Row 2: Voucher Status */}
+              <div>
+                <label className={'block text-xs font-semibold text-gray-700 mb-1'}>
+                  Voucher Status
+                </label>
+                {readOnly ? (
+                  <input
+                    type={'text'}
+                    value={values.VOUCHER_STATUS || 'DRAFT'}
+                    readOnly
+                    className={inputClass(null, true)}
+                  />
+                ) : (
+                  <select
+                    value={values.VOUCHER_STATUS || 'DRAFT'}
+                    onChange={(e) => onChange('VOUCHER_STATUS', e.target.value)}
+                    className={inputClass(errors.VOUCHER_STATUS, false)}
+                  >
+                    {VOUCHER_STATUS_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+
+              {/* Row 3: Approval Code (View only) */}
+              {readOnly && (
+                <div>
+                  <label className={'block text-xs font-semibold text-gray-700 mb-1'}>
+                    Approval Code
+                  </label>
+                  <input
+                    type={'text'}
+                    value={values.APPROVAL_CODE || '-'}
+                    readOnly
+                    className={inputClass(null, true)}
+                  />
+                </div>
               )}
             </div>
-
-            {/* Row 3: Approval Code */}
-            <div>
-              <label className={'block text-xs font-semibold text-gray-700 mb-1'}>
-                Approval Code
-              </label>
-              <input
-                type={'text'}
-                value={values.APPROVAL_CODE || (readOnly ? '-' : '')}
-                onChange={(e) => onChange('APPROVAL_CODE', e.target.value)}
-                placeholder={'e.g. APPR-1029'}
-                readOnly={readOnly}
-                className={inputClass(errors.APPROVAL_CODE, readOnly)}
-              />
-            </div>
-          </div>
+          )}
 
           {/* ---------------- COLUMN 6 ---------------- */}
-          <div className={'space-y-3'}>
-            {/* Row 1: Is Posted? */}
-            <div>
-              <label className={'block text-xs font-semibold text-gray-700 mb-1'}>
-                Is Posted?
-              </label>
-              {readOnly ? (
-                <input
-                  type={'text'}
-                  value={String(values.IS_POSTED) === '1' ? 'Yes' : 'No'}
-                  readOnly
-                  className={inputClass(null, true)}
-                />
-              ) : (
-                <select
-                  value={String(values.IS_POSTED ?? '0')}
-                  onChange={(e) => onChange('IS_POSTED', e.target.value)}
-                  className={inputClass(errors.IS_POSTED, false)}
-                >
-                  {POSTED_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </div>
+          {showExtendedStatusFields && (
+            <div className={'space-y-3'}>
+              {/* Row 1: Is Posted? */}
+              <div>
+                <label className={'block text-xs font-semibold text-gray-700 mb-1'}>
+                  Is Posted?
+                </label>
+                {readOnly ? (
+                  <input
+                    type={'text'}
+                    value={String(values.IS_POSTED) === '1' ? 'Yes' : 'No'}
+                    readOnly
+                    className={inputClass(null, true)}
+                  />
+                ) : (
+                  <select
+                    value={String(values.IS_POSTED ?? '0')}
+                    onChange={(e) => onChange('IS_POSTED', e.target.value)}
+                    className={inputClass(errors.IS_POSTED, false)}
+                  >
+                    {POSTED_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
 
-            {/* Row 2: Is Reconciled? */}
-            <div>
-              <label className={'block text-xs font-semibold text-gray-700 mb-1'}>
-                Is Reconciled?
-              </label>
-              {readOnly ? (
-                <input
-                  type={'text'}
-                  value={String(values.IS_RECONCILED) === '1' ? 'Yes' : 'No'}
-                  readOnly
-                  className={inputClass(null, true)}
-                />
-              ) : (
-                <select
-                  value={String(values.IS_RECONCILED ?? '0')}
-                  onChange={(e) => onChange('IS_RECONCILED', e.target.value)}
-                  className={inputClass(errors.IS_RECONCILED, false)}
-                >
-                  {RECONCILED_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              )}
+              {/* Row 2: Is Reconciled? */}
+              <div>
+                <label className={'block text-xs font-semibold text-gray-700 mb-1'}>
+                  Is Reconciled?
+                </label>
+                {readOnly ? (
+                  <input
+                    type={'text'}
+                    value={String(values.IS_RECONCILED) === '1' ? 'Yes' : 'No'}
+                    readOnly
+                    className={inputClass(null, true)}
+                  />
+                ) : (
+                  <select
+                    value={String(values.IS_RECONCILED ?? '0')}
+                    onChange={(e) => onChange('IS_RECONCILED', e.target.value)}
+                    className={inputClass(errors.IS_RECONCILED, false)}
+                  >
+                    {RECONCILED_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </div>
 
@@ -850,6 +855,7 @@ function VoucherForm({
                               options={coaOptions}
                               placeholder={'-- Select or Write Account --'}
                               error={Boolean(rowErr.coaId)}
+                              hideOptionCode
                               fallbackDisplay={
                                 row.accountCode && row.accountHeadName
                                   ? `${row.accountCode} - ${row.accountHeadName}`

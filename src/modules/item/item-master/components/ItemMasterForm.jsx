@@ -206,16 +206,7 @@ function ItemMasterForm({
   const isSetItem = isCheckedFlag(values.IS_SET_ITEM)
   const isAssetItem = isCheckedFlag(values.IS_ASSET_ITEM)
   const isSalesItem = isCheckedFlag(values.IS_SALES_ITEM)
-  const isSalesWarranty = isSalesItem && isCheckedFlag(values.SALES_WARRANTY)
-  const isSalesGuarantee = isSalesItem && isCheckedFlag(values.SALES_GUARANTEE)
   const isImportItem = isCheckedFlag(values.IS_IMPORT_ITEM)
-
-  const countWords = (text) => {
-    const trimmed = String(text || '').trim()
-    return trimmed ? trimmed.split(/\s+/).length : 0
-  }
-  const warrantyCriteriaWordCount = countWords(values.WARRANTY_CRITERIA)
-  const guaranteeCriteriaWordCount = countWords(values.GUARANTEE_CRITERIA)
 
   const salesRateType =
     String(values.SALES_RATE_TYPE || 'Item wise').trim().toLowerCase() === 'attribute wise'
@@ -244,9 +235,7 @@ function ItemMasterForm({
       (!isAssetItem && activeTab === 'asset') ||
       (!isImportItem && activeTab === 'import') ||
       (!showItemRateTab && activeTab === 'item_rate') ||
-      (!showItemAttributeTab && activeTab === 'item_attribute') ||
-      (!isSalesWarranty && activeTab === 'sales_warranty') ||
-      (!isSalesGuarantee && activeTab === 'sales_guarantee')
+      (!showItemAttributeTab && activeTab === 'item_attribute')
       ? (isSetItem ? 'set' : 'specification')
       : activeTab
 
@@ -260,8 +249,6 @@ function ItemMasterForm({
     ...(showItemAttributeTab
       ? [{ id: 'item_attribute', label: 'Item Attributes', count: itemAttributeRates.length }]
       : []),
-    ...(isSalesWarranty ? [{ id: 'sales_warranty', label: 'Sales Warranty' }] : []),
-    ...(isSalesGuarantee ? [{ id: 'sales_guarantee', label: 'Sales Guarantee' }] : []),
     ...(isImportItem ? [{ id: 'import', label: 'Import Management' }] : []),
     { id: 'inventory', label: 'Inventory Management' },
     { id: 'audit_log', label: 'Audit Log' },
@@ -501,90 +488,6 @@ function ItemMasterForm({
             )}
           </div>
 
-          {/* 4b. Sales Warranty (Visible only when Is Sales Item ? == Yes; Default No) */}
-          {isSalesItem && (
-            <div>
-              <span className={'block text-xs font-semibold text-gray-700 mb-1'}>
-                Sales Warranty
-              </span>
-              {readOnly ? (
-                <span
-                  className={`inline-flex items-center px-2.5 py-0.5 rounded text-xs font-semibold ${isCheckedFlag(values.SALES_WARRANTY)
-                    ? 'bg-teal-50 text-teal-700 border border-teal-200'
-                    : 'bg-gray-100 text-gray-600 border border-gray-200'
-                    }`}
-                >
-                  {isCheckedFlag(values.SALES_WARRANTY) ? 'Yes' : 'No'}
-                </span>
-              ) : (
-                <div className={'flex items-center h-8'}>
-                  <label className={'erp-switch-field cursor-pointer !h-8 !w-auto !text-xs gap-2 flex items-center'}>
-                    <input
-                      id={`${formId}-sales-warranty`}
-                      className={'erp-switch-control'}
-                      type={'checkbox'}
-                      role={'switch'}
-                      name={'SALES_WARRANTY'}
-                      checked={isCheckedFlag(values.SALES_WARRANTY)}
-                      onChange={(e) => {
-                        const checked = e.target.checked
-                        onChange('SALES_WARRANTY', checked ? '1' : '0')
-                        if (checked) {
-                          setActiveTab('sales_warranty')
-                        }
-                      }}
-                    />
-                    <span className={'text-xs font-medium text-gray-700 select-none'}>
-                      {isCheckedFlag(values.SALES_WARRANTY) ? 'Yes' : 'No'}
-                    </span>
-                  </label>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* 4c. Sales Guarantee (Visible only when Is Sales Item ? == Yes; Default No) */}
-          {isSalesItem && (
-            <div>
-              <span className={'block text-xs font-semibold text-gray-700 mb-1'}>
-                Sales Guarantee
-              </span>
-              {readOnly ? (
-                <span
-                  className={`inline-flex items-center px-2.5 py-0.5 rounded text-xs font-semibold ${isCheckedFlag(values.SALES_GUARANTEE)
-                    ? 'bg-teal-50 text-teal-700 border border-teal-200'
-                    : 'bg-gray-100 text-gray-600 border border-gray-200'
-                    }`}
-                >
-                  {isCheckedFlag(values.SALES_GUARANTEE) ? 'Yes' : 'No'}
-                </span>
-              ) : (
-                <div className={'flex items-center h-8'}>
-                  <label className={'erp-switch-field cursor-pointer !h-8 !w-auto !text-xs gap-2 flex items-center'}>
-                    <input
-                      id={`${formId}-sales-guarantee`}
-                      className={'erp-switch-control'}
-                      type={'checkbox'}
-                      role={'switch'}
-                      name={'SALES_GUARANTEE'}
-                      checked={isCheckedFlag(values.SALES_GUARANTEE)}
-                      onChange={(e) => {
-                        const checked = e.target.checked
-                        onChange('SALES_GUARANTEE', checked ? '1' : '0')
-                        if (checked) {
-                          setActiveTab('sales_guarantee')
-                        }
-                      }}
-                    />
-                    <span className={'text-xs font-medium text-gray-700 select-none'}>
-                      {isCheckedFlag(values.SALES_GUARANTEE) ? 'Yes' : 'No'}
-                    </span>
-                  </label>
-                </div>
-              )}
-            </div>
-          )}
-
           {/* 4d. Sales Rate (Visible only when Is Sales Item ? == Yes; Item wise / Attribute wise) */}
           {isSalesItem && (
             <div>
@@ -731,6 +634,35 @@ function ItemMasterForm({
               </div>
             )}
           </div>
+
+          {/* 8. Asset No (Prefix) - shown when Is Asset ? == Yes */}
+          {isAssetItem && (
+            <div className={'w-44'}>
+              <label
+                htmlFor={`${formId}-asset-no-prefix`}
+                className={'block text-xs font-semibold text-gray-700 mb-1'}
+              >
+                Asset No (Prefix) {!readOnly && <span className={'text-rose-500 font-bold ml-0.5'}>*</span>}
+              </label>
+              <input
+                id={`${formId}-asset-no-prefix`}
+                name={'ASSET_NO_PRE_FIX'}
+                type={'text'}
+                maxLength={50}
+                readOnly={readOnly}
+                value={values.ASSET_NO_PRE_FIX || ''}
+                onChange={(e) =>
+                  onChange(
+                    'ASSET_NO_PRE_FIX',
+                    e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''),
+                  )
+                }
+                placeholder={'e.g. AST'}
+                className={inputClass(errors.ASSET_NO_PRE_FIX, readOnly)}
+              />
+              <FieldError id={`${formId}-asset-no-prefix-err`} message={errors.ASSET_NO_PRE_FIX} />
+            </div>
+          )}
         </div>
       </div>
 
@@ -811,7 +743,26 @@ function ItemMasterForm({
                         </th>
                       )}
                       <th className={'py-2.5 px-3 w-16 text-center'}>SL No</th>
-                      <th className={'py-2.5 px-3 min-w-[240px]'}>Item Specification</th>
+                      <th className={'py-2.5 px-3 min-w-[220px]'}>Item Specification</th>
+                      {isAssetItem && (
+                        <>
+                          <th className={'py-2.5 px-3 w-44 text-center'}>Facility Applicable</th>
+                          <th className={'py-2.5 px-3 min-w-[220px]'}>
+                            {(() => {
+                              const hasW = itemSpecifications.some(
+                                (r) => String(r?.IS_WAR_GUAR_APPLICABLE || '').trim().toLowerCase() === 'warranty',
+                              )
+                              const hasG = itemSpecifications.some(
+                                (r) => String(r?.IS_WAR_GUAR_APPLICABLE || '').trim().toLowerCase() === 'guarantee',
+                              )
+                              if (hasW && !hasG) return 'Warranty Details'
+                              if (hasG && !hasW) return 'Guarantee Details'
+                              return 'Warranty / Guarantee Details'
+                            })()}
+                          </th>
+                          <th className={'py-2.5 px-3 w-32 text-center'}>No. of Days</th>
+                        </>
+                      )}
                       <th className={'py-2.5 px-3 w-36 text-center'}>Is Active?</th>
                       {!readOnly && (
                         <th className={'py-2.5 px-3 w-28 text-center'}>Action</th>
@@ -822,7 +773,7 @@ function ItemMasterForm({
                     {itemSpecifications.length === 0 ? (
                       <tr>
                         <td
-                          colSpan={readOnly ? 3 : 5}
+                          colSpan={(readOnly ? 3 : 5) + (isAssetItem ? 3 : 0)}
                           className={'py-6 text-center text-gray-400 italic'}
                         >
                           {readOnly
@@ -837,6 +788,21 @@ function ItemMasterForm({
                         const rowError = errors[`ITEM_SPEC_${index}`]
                         const isDragTarget = dragOverIndex === index
                         const isDragging = draggedIndex === index
+                        const rawWarGuar = String(row.IS_WAR_GUAR_APPLICABLE || 'None').trim()
+                        const warGuarType =
+                          rawWarGuar.toLowerCase() === 'warranty'
+                            ? 'Warranty'
+                            : rawWarGuar.toLowerCase() === 'guarantee'
+                              ? 'Guarantee'
+                              : 'None'
+                        const isWarGuarApplicable =
+                          warGuarType === 'Warranty' || warGuarType === 'Guarantee'
+                        const warGuarDetailsLabel =
+                          warGuarType === 'Warranty'
+                            ? 'Warranty Details'
+                            : warGuarType === 'Guarantee'
+                              ? 'Guarantee Details'
+                              : 'Warranty / Guarantee Details'
 
                         return (
                           <tr
@@ -924,7 +890,116 @@ function ItemMasterForm({
                               )}
                             </td>
 
-                            {/* 3. Is Active? */}
+                            {/* 3-5. Warranty / Guarantee columns (Only when Is Asset ? == Yes) */}
+                            {isAssetItem && (
+                              <>
+                                {/* 3. Facility Applicable */}
+                                <td className={'py-2 px-3 text-center align-middle'}>
+                                  {readOnly ? (
+                                    <span
+                                      className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold ${isWarGuarApplicable
+                                        ? 'bg-teal-50 text-teal-700 border border-teal-200'
+                                        : 'bg-gray-100 text-gray-600 border border-gray-200'
+                                        }`}
+                                    >
+                                      {warGuarType}
+                                    </span>
+                                  ) : (
+                                    <select
+                                      id={`item-spec-war-guar-applicable-${index}`}
+                                      name={`SPEC_WAR_GUAR_APPLICABLE_${index}`}
+                                      value={warGuarType}
+                                      onChange={(e) =>
+                                        onSpecChange(index, 'IS_WAR_GUAR_APPLICABLE', e.target.value)
+                                      }
+                                      className={inputClass(false, false, 'h-8')}
+                                    >
+                                      <option value={'None'}>None</option>
+                                      <option value={'Warranty'}>Warranty</option>
+                                      <option value={'Guarantee'}>Guarantee</option>
+                                    </select>
+                                  )}
+                                </td>
+
+                                {/* 4. Warranty / Guarantee Details */}
+                                <td className={'py-2 px-3 align-middle'}>
+                                  {readOnly ? (
+                                    <span className={'text-gray-700 whitespace-pre-wrap break-words'}>
+                                      {isWarGuarApplicable
+                                        ? row.WAR_GUAR_DETAILS || '-'
+                                        : '-'}
+                                    </span>
+                                  ) : (
+                                    <textarea
+                                      id={`item-spec-war-guar-details-${index}`}
+                                      name={`SPEC_WAR_GUAR_DETAILS_${index}`}
+                                      aria-label={warGuarDetailsLabel}
+                                      rows={2}
+                                      readOnly={!isWarGuarApplicable}
+                                      value={row.WAR_GUAR_DETAILS ?? ''}
+                                      onChange={(e) =>
+                                        onSpecChange(index, 'WAR_GUAR_DETAILS', e.target.value)
+                                      }
+                                      placeholder={
+                                        isWarGuarApplicable
+                                          ? `Enter ${warGuarDetailsLabel}`
+                                          : '-'
+                                      }
+                                      className={[
+                                        'w-full px-2 py-1 border rounded text-xs text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-teal-500 focus:border-teal-500 transition-colors resize-y',
+                                        !isWarGuarApplicable
+                                          ? 'bg-gray-100 text-gray-700 cursor-not-allowed border-gray-300'
+                                          : 'bg-white border-gray-300',
+                                      ].join(' ')}
+                                    />
+                                  )}
+                                </td>
+
+                                {/* 5. No. of Days */}
+                                <td className={'py-2 px-3 align-middle'}>
+                                  {readOnly ? (
+                                    <span className={'font-medium text-gray-800'}>
+                                      {isWarGuarApplicable &&
+                                      row.WAR_GUAR_NO_OF_DAYS !== '' &&
+                                      row.WAR_GUAR_NO_OF_DAYS != null
+                                        ? row.WAR_GUAR_NO_OF_DAYS
+                                        : '-'}
+                                    </span>
+                                  ) : (
+                                    <div>
+                                      <input
+                                        id={`item-spec-war-guar-days-${index}`}
+                                        name={`SPEC_WAR_GUAR_NO_OF_DAYS_${index}`}
+                                        type={'number'}
+                                        min={0}
+                                        step={1}
+                                        readOnly={!isWarGuarApplicable}
+                                        value={row.WAR_GUAR_NO_OF_DAYS ?? ''}
+                                        onChange={(e) =>
+                                          onSpecChange(index, 'WAR_GUAR_NO_OF_DAYS', e.target.value)
+                                        }
+                                        placeholder={
+                                          isWarGuarApplicable
+                                            ? 'Days'
+                                            : '-'
+                                        }
+                                        className={inputClass(
+                                          errors[`SPEC_DAYS_${index}`],
+                                          !isWarGuarApplicable,
+                                          'h-8 text-center',
+                                        )}
+                                      />
+                                      <FieldError
+                                        id={`item-spec-war-guar-days-err-${index}`}
+                                        message={errors[`SPEC_DAYS_${index}`]}
+                                      />
+                                    </div>
+                                  )}
+                                </td>
+                              </>
+                            )}
+
+                            {/* 6. Is Active? */}
                             <td className={'py-2 px-3 text-center align-middle'}>
                               {readOnly ? (
                                 <span
@@ -2079,160 +2154,6 @@ function ItemMasterForm({
                     className={inputClass(errors.ADVANCE_INCOME_TAX_PER, readOnly)}
                   />
                 </div>
-              </div>
-            </div>
-          )}
-
-          {/* Sales Warranty Tab */}
-          {effectiveActiveTab === 'sales_warranty' && isSalesWarranty && (
-            <div className={'space-y-4'}>
-              <div className={'flex items-center gap-2 pb-2 border-b border-gray-100'}>
-                <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
-                <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
-                  Sales Warranty
-                </h3>
-              </div>
-
-              <div className={'grid grid-cols-1 md:grid-cols-3 gap-4'}>
-                <div>
-                  <label
-                    htmlFor={`${formId}-warranty-days`}
-                    className={'block text-xs font-semibold text-gray-700 mb-1'}
-                  >
-                    Warranty Days
-                  </label>
-                  <input
-                    id={`${formId}-warranty-days`}
-                    name={'WARRANTY_DAYS'}
-                    type={'text'}
-                    maxLength={100}
-                    readOnly={readOnly}
-                    value={values.WARRANTY_DAYS ?? ''}
-                    onChange={(e) => onChange('WARRANTY_DAYS', e.target.value)}
-                    placeholder={'Enter Warranty Days (e.g. 365)'}
-                    className={inputClass(errors.WARRANTY_DAYS, readOnly)}
-                  />
-                  <FieldError id={`${formId}-warranty-days-error`} message={errors.WARRANTY_DAYS} />
-                </div>
-              </div>
-
-              <div>
-                <div className={'flex items-center justify-between mb-1'}>
-                  <label
-                    htmlFor={`${formId}-warranty-criteria`}
-                    className={'block text-xs font-semibold text-gray-700'}
-                  >
-                    Warranty Criteria
-                  </label>
-                  <span
-                    className={`text-[11px] font-medium ${
-                      warrantyCriteriaWordCount > 1000 ? 'text-rose-600' : 'text-gray-400'
-                    }`}
-                  >
-                    {warrantyCriteriaWordCount} / 1000 words
-                  </span>
-                </div>
-                <textarea
-                  id={`${formId}-warranty-criteria`}
-                  name={'WARRANTY_CRITERIA'}
-                  rows={6}
-                  readOnly={readOnly}
-                  value={values.WARRANTY_CRITERIA ?? ''}
-                  onChange={(e) => {
-                    const nextVal = e.target.value
-                    const words = nextVal.trim() ? nextVal.trim().split(/\s+/) : []
-                    if (words.length <= 1000 || nextVal.length < String(values.WARRANTY_CRITERIA || '').length) {
-                      onChange('WARRANTY_CRITERIA', nextVal)
-                    }
-                  }}
-                  placeholder={'Enter Warranty Criteria (up to 1000 words)'}
-                  className={[
-                    'w-full px-2.5 py-2 border rounded text-xs text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-teal-500 focus:border-teal-500 transition-colors resize-y',
-                    readOnly ? 'bg-gray-100 text-gray-700 cursor-not-allowed' : 'bg-white',
-                    errors.WARRANTY_CRITERIA ? 'border-rose-500 bg-rose-50/20' : 'border-gray-300',
-                  ].join(' ')}
-                />
-                <FieldError
-                  id={`${formId}-warranty-criteria-error`}
-                  message={errors.WARRANTY_CRITERIA}
-                />
-              </div>
-            </div>
-          )}
-
-          {/* Sales Guarantee Tab */}
-          {effectiveActiveTab === 'sales_guarantee' && isSalesGuarantee && (
-            <div className={'space-y-4'}>
-              <div className={'flex items-center gap-2 pb-2 border-b border-gray-100'}>
-                <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
-                <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
-                  Sales Guarantee
-                </h3>
-              </div>
-
-              <div className={'grid grid-cols-1 md:grid-cols-3 gap-4'}>
-                <div>
-                  <label
-                    htmlFor={`${formId}-guarantee-days`}
-                    className={'block text-xs font-semibold text-gray-700 mb-1'}
-                  >
-                    Guarantee Days
-                  </label>
-                  <input
-                    id={`${formId}-guarantee-days`}
-                    name={'GUARANTEE_DAYS'}
-                    type={'text'}
-                    maxLength={100}
-                    readOnly={readOnly}
-                    value={values.GUARANTEE_DAYS ?? ''}
-                    onChange={(e) => onChange('GUARANTEE_DAYS', e.target.value)}
-                    placeholder={'Enter Guarantee Days (e.g. 365)'}
-                    className={inputClass(errors.GUARANTEE_DAYS, readOnly)}
-                  />
-                  <FieldError id={`${formId}-guarantee-days-error`} message={errors.GUARANTEE_DAYS} />
-                </div>
-              </div>
-
-              <div>
-                <div className={'flex items-center justify-between mb-1'}>
-                  <label
-                    htmlFor={`${formId}-guarantee-criteria`}
-                    className={'block text-xs font-semibold text-gray-700'}
-                  >
-                    Guarantee Criteria
-                  </label>
-                  <span
-                    className={`text-[11px] font-medium ${
-                      guaranteeCriteriaWordCount > 1000 ? 'text-rose-600' : 'text-gray-400'
-                    }`}
-                  >
-                    {guaranteeCriteriaWordCount} / 1000 words
-                  </span>
-                </div>
-                <textarea
-                  id={`${formId}-guarantee-criteria`}
-                  name={'GUARANTEE_CRITERIA'}
-                  rows={6}
-                  readOnly={readOnly}
-                  value={values.GUARANTEE_CRITERIA ?? ''}
-                  onChange={(e) => {
-                    const nextVal = e.target.value
-                    const words = nextVal.trim() ? nextVal.trim().split(/\s+/) : []
-                    if (words.length <= 1000 || nextVal.length < String(values.GUARANTEE_CRITERIA || '').length) {
-                      onChange('GUARANTEE_CRITERIA', nextVal)
-                    }
-                  }}
-                  placeholder={'Enter Guarantee Criteria (up to 1000 words)'}
-                  className={[
-                    'w-full px-2.5 py-2 border rounded text-xs text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-teal-500 focus:border-teal-500 transition-colors resize-y',
-                    readOnly ? 'bg-gray-100 text-gray-700 cursor-not-allowed' : 'bg-white',
-                    errors.GUARANTEE_CRITERIA ? 'border-rose-500 bg-rose-50/20' : 'border-gray-300',
-                  ].join(' ')}
-                />
-                <FieldError
-                  id={`${formId}-guarantee-criteria-error`}
-                  message={errors.GUARANTEE_CRITERIA}
-                />
               </div>
             </div>
           )}

@@ -13,6 +13,7 @@ import { usersApi } from '../../../super-admin/user/api/userApi'
 import { assetBookRegisterApi } from '../api/assetBookRegisterApi'
 import { mapAssetBookRegisterFromApi } from '../data/assetBookRegisterApiMapper'
 import { loadAssetBookRegisterReferences } from '../data/assetBookRegisterOptions'
+import { normalizeWarGuarApplicable } from '../../../procure-to-pay/purchase-order/data/purchaseOrderApiMapper'
 
 const listPath = '/asset/asset-book-register'
 
@@ -261,10 +262,10 @@ function AssetBookRegisterView() {
           </div>
 
           <div className={'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs'}>
-            <div data-column={'PURCHASE_THROUGH'}>
-              <span className={'block text-gray-400 font-medium'}>Purchase Through</span>
+            <div data-column={'PURCHASE_MRR_ID'}>
+              <span className={'block text-gray-400 font-medium'}>MRR No</span>
               <span className={'font-semibold text-gray-800'}>
-                {record.PURCHASE_THROUGH || '-'}
+                {record.MR_NO || (record.PURCHASE_MRR_ID ? `MRR #${record.PURCHASE_MRR_ID}` : '-')}
               </span>
             </div>
             <div data-column={'PURCHASE_ORDER_NO'}>
@@ -314,6 +315,30 @@ function AssetBookRegisterView() {
                     <th className={'px-3 py-2 text-left font-semibold border-r border-gray-500'}>
                       Specifications Value
                     </th>
+                    <th className={'px-3 py-2 text-center font-semibold border-r border-gray-500'}>
+                      Facility Applicable
+                    </th>
+                    <th className={'px-3 py-2 text-left font-semibold border-r border-gray-500'}>
+                      {(() => {
+                        const specs = Array.isArray(record.ITEM_SPECIFICATIONS)
+                          ? record.ITEM_SPECIFICATIONS
+                          : []
+                        const hasW = specs.some(
+                          (r) =>
+                            normalizeWarGuarApplicable(r?.IS_WAR_GUAR_APPLICABLE) === 'Warranty',
+                        )
+                        const hasG = specs.some(
+                          (r) =>
+                            normalizeWarGuarApplicable(r?.IS_WAR_GUAR_APPLICABLE) === 'Guarantee',
+                        )
+                        if (hasW && !hasG) return 'Warranty Details'
+                        if (hasG && !hasW) return 'Guarantee Details'
+                        return 'Warranty / Guarantee Details'
+                      })()}
+                    </th>
+                    <th className={'w-28 px-3 py-2 text-center font-semibold border-r border-gray-500'}>
+                      No. of Days
+                    </th>
                     <th className={'w-28 px-3 py-2 text-left font-semibold'}>
                       Required
                     </th>
@@ -324,14 +349,18 @@ function AssetBookRegisterView() {
                   record.ITEM_SPECIFICATIONS.length === 0 ? (
                     <tr>
                       <td
-                        colSpan={5}
+                        colSpan={8}
                         className={'px-3 py-4 text-center text-gray-500 bg-gray-50/60'}
                       >
                         No specifications available.
                       </td>
                     </tr>
                   ) : (
-                    record.ITEM_SPECIFICATIONS.map((row, index) => (
+                    record.ITEM_SPECIFICATIONS.map((row, index) => {
+                      const warGuarType = normalizeWarGuarApplicable(row.IS_WAR_GUAR_APPLICABLE)
+                      const isApplicable =
+                        warGuarType === 'Warranty' || warGuarType === 'Guarantee'
+                      return (
                       <tr
                         key={row.key || `${row.ITEM_NAME}-${row.SPEC_NAME}-${index}`}
                         className={'bg-white'}
@@ -348,11 +377,24 @@ function AssetBookRegisterView() {
                         <td className={'px-3 py-2 text-gray-800 border-r border-gray-200'}>
                           {row.SPEC_VALUE || '-'}
                         </td>
+                        <td className={'px-3 py-2 text-center font-medium text-gray-800 border-r border-gray-200'}>
+                          {warGuarType}
+                        </td>
+                        <td className={'px-3 py-2 text-gray-800 whitespace-pre-wrap break-words border-r border-gray-200'}>
+                          {isApplicable ? row.WAR_GUAR_DETAILS || '-' : '-'}
+                        </td>
+                        <td className={'px-3 py-2 text-center text-gray-800 border-r border-gray-200'}>
+                          {isApplicable &&
+                          row.WAR_GUAR_NO_OF_DAYS !== '' &&
+                          row.WAR_GUAR_NO_OF_DAYS != null
+                            ? row.WAR_GUAR_NO_OF_DAYS
+                            : '-'}
+                        </td>
                         <td className={'px-3 py-2 font-medium text-gray-800'}>
                           {String(row.IS_REQUIRED ?? '1') === '1' ? 'Yes' : 'No'}
                         </td>
                       </tr>
-                    ))
+                    )})
                   )}
                 </tbody>
               </table>
@@ -411,40 +453,12 @@ function AssetBookRegisterView() {
                 {record.WAR_TERMS || '-'}
               </span>
             </div>
-          </div>
-
-          <div
-            className={
-              'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 text-xs pt-2 border-t border-gray-100'
-            }
-          >
-            <div>
-              <span className={'block text-gray-400 font-medium'}>Warranty Period (Months)</span>
-              <span className={'font-semibold text-gray-800'}>
-                {record.WAR_MONTHS != null && record.WAR_MONTHS !== ''
-                  ? `${record.WAR_MONTHS} Months`
-                  : '-'}
-              </span>
-            </div>
-            <div>
-              <span className={'block text-gray-400 font-medium'}>Warranty Start Date</span>
-              <span className={'font-semibold text-gray-800'}>
-                {record.WAR_START_DATE || '-'}
-              </span>
-            </div>
-            <div>
-              <span className={'block text-gray-400 font-medium'}>Warranty End Date</span>
-              <span className={'font-semibold text-gray-800'}>
-                {record.WAR_END_DATE || '-'}
-              </span>
-            </div>
             <div>
               <span className={'block text-gray-400 font-medium'}>Warranty Status</span>
               <span className={'font-semibold text-gray-800'}>
                 {record.WAR_STATUS || '-'}
               </span>
             </div>
-            <div className={'hidden lg:block'} />
           </div>
         </div>
 
@@ -499,40 +513,12 @@ function AssetBookRegisterView() {
                 {record.GUAR_TERMS || '-'}
               </span>
             </div>
-          </div>
-
-          <div
-            className={
-              'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 text-xs pt-2 border-t border-gray-100'
-            }
-          >
-            <div>
-              <span className={'block text-gray-400 font-medium'}>Guarantee Period (Months)</span>
-              <span className={'font-semibold text-gray-800'}>
-                {record.GUAR_MONTHS != null && record.GUAR_MONTHS !== ''
-                  ? `${record.GUAR_MONTHS} Months`
-                  : '-'}
-              </span>
-            </div>
-            <div>
-              <span className={'block text-gray-400 font-medium'}>Guarantee Start Date</span>
-              <span className={'font-semibold text-gray-800'}>
-                {record.GUAR_START_DATE || '-'}
-              </span>
-            </div>
-            <div>
-              <span className={'block text-gray-400 font-medium'}>Guarantee End Date</span>
-              <span className={'font-semibold text-gray-800'}>
-                {record.GUAR_END_DATE || '-'}
-              </span>
-            </div>
             <div>
               <span className={'block text-gray-400 font-medium'}>Guarantee Status</span>
               <span className={'font-semibold text-gray-800'}>
                 {record.GUAR_STATUS || '-'}
               </span>
             </div>
-            <div className={'hidden lg:block'} />
           </div>
         </div>
 

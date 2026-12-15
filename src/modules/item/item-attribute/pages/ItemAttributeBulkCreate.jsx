@@ -227,9 +227,7 @@ function ItemAttributeBulkCreate() {
       subtitle={'Add multiple item attributes in order with drag-to-reorder and instant duplicate check'}
       backTo={listPath}
       backLabel={'Back to List'}
-      actions={[
-        { label: 'Single Entry', to: `${listPath}/create`, variant: 'secondary' },
-      ]}
+      hideCreate={true}
       hideActions={true}
     >
       <div className={'space-y-4 max-w-5xl'}>

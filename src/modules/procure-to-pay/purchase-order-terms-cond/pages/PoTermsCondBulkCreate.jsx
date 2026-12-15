@@ -14,13 +14,26 @@ import { mapPoTermsCondToApi } from '../data/poTermsCondApiMapper'
 
 const listPath = '/procure-to-pay/purchase-order-terms-cond'
 
+function formatPotcCode(num) {
+  return `POTC${String(Math.max(1, Number(num) || 1)).padStart(4, '0')}`
+}
+
+function parsePotcCodeNum(code) {
+  const str = String(code || '').trim().toUpperCase()
+  if (!str.startsWith('POTC')) return null
+  const digits = str.slice(4).replace(/[^0-9]/g, '')
+  if (!digits) return null
+  const num = Number(digits)
+  return Number.isFinite(num) && num > 0 ? num : null
+}
+
 let rowKeyCounter = 1
-function createRow(slNo = 1) {
+function createRow(sortOrder = 1, code = 'POTC0001') {
   rowKeyCounter += 1
   return {
     _key: `bulk-tc-${Date.now()}-${rowKeyCounter}`,
-    SL_NO: String(slNo),
-    TERM_CONDITION_CODE: '',
+    SORT_ORDER: String(sortOrder),
+    TERM_CONDITION_CODE: code,
     TERM_CONDITION: '',
     STATUS: '1',
   }
@@ -41,9 +54,10 @@ function PoTermsCondBulkCreate() {
   const sessionGroupId = String(session?.bgId ?? session?.businessGroupId ?? '').trim()
   const sessionBuId = String(session?.buId ?? session?.businessUnitId ?? '').trim()
 
-  const [baseSlNo, setBaseSlNo] = useState(1)
+  const [baseSortOrder, setBaseSortOrder] = useState(1)
+  const [baseCodeNum, setBaseCodeNum] = useState(1)
   const [existingCodes, setExistingCodes] = useState(() => new Set())
-  const [rows, setRows] = useState(() => [createRow(1)])
+  const [rows, setRows] = useState(() => [createRow(1, 'POTC0001')])
   const [showRequiredErrors, setShowRequiredErrors] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [draggedIndex, setDraggedIndex] = useState(null)
@@ -71,18 +85,38 @@ function PoTermsCondBulkCreate() {
       setExistingCodes(codeSet)
 
       let computedStart = 1
-      if (nextRes?.nextSlNo != null && !Number.isNaN(Number(nextRes.nextSlNo))) {
-        computedStart = Math.max(1, Math.floor(Number(nextRes.nextSlNo)))
+      if (nextRes?.nextSortOrder != null && !Number.isNaN(Number(nextRes.nextSortOrder))) {
+        computedStart = Math.max(1, Math.floor(Number(nextRes.nextSortOrder)))
       } else if (list.length > 0) {
-        const maxSl = list.reduce((max, r) => Math.max(max, Number(r.slNo ?? r.sl_no ?? 0) || 0), 0)
-        computedStart = maxSl + 1
+        const maxOrder = list.reduce(
+          (max, r) => Math.max(max, Number(r.sortOrder ?? r.sort_order ?? 0) || 0),
+          0,
+        )
+        computedStart = maxOrder + 1
       }
 
-      setBaseSlNo(computedStart)
+      let startCodeNum = 1
+      const parsedNextCode = parsePotcCodeNum(nextRes?.nextCode)
+      if (parsedNextCode != null) {
+        startCodeNum = parsedNextCode
+      } else if (list.length > 0) {
+        const maxCodeNum = list.reduce(
+          (max, r) => Math.max(max, parsePotcCodeNum(r.termConditionCode ?? r.term_condition_code) || 0),
+          0,
+        )
+        startCodeNum = maxCodeNum + 1
+      }
+      while (codeSet.has(formatPotcCode(startCodeNum).toLowerCase())) {
+        startCodeNum += 1
+      }
+
+      setBaseSortOrder(computedStart)
+      setBaseCodeNum(startCodeNum)
       setRows((prev) =>
         prev.map((row, idx) => ({
           ...row,
-          SL_NO: String(computedStart + idx),
+          SORT_ORDER: String(computedStart + idx),
+          TERM_CONDITION_CODE: row.TERM_CONDITION_CODE || formatPotcCode(startCodeNum + idx),
         })),
       )
     })
@@ -121,10 +155,10 @@ function PoTermsCondBulkCreate() {
         rowErr.TERM_CONDITION = 'Terms & Condition is required'
       }
 
-      if (row.SL_NO !== '' && row.SL_NO != null) {
-        const num = Number(row.SL_NO)
+      if (row.SORT_ORDER !== '' && row.SORT_ORDER != null) {
+        const num = Number(row.SORT_ORDER)
         if (Number.isNaN(num) || num < 0) {
-          rowErr.SL_NO = 'Invalid SL No'
+          rowErr.SORT_ORDER = 'Invalid Sort Order'
         }
       }
 
@@ -146,8 +180,22 @@ function PoTermsCondBulkCreate() {
 
   const handleAddRow = () => {
     setRows((prev) => {
-      const nextSl = baseSlNo + prev.length
-      return [...prev, createRow(nextSl)]
+      const nextOrder = baseSortOrder + prev.length
+      const usedInForm = new Set(
+        prev.map((r) => String(r.TERM_CONDITION_CODE || '').trim().toLowerCase()).filter(Boolean),
+      )
+      const maxInForm = prev.reduce(
+        (max, r) => Math.max(max, parsePotcCodeNum(r.TERM_CONDITION_CODE) || 0),
+        baseCodeNum - 1,
+      )
+      let nextCodeNum = Math.max(baseCodeNum + prev.length, maxInForm + 1)
+      while (
+        existingCodes.has(formatPotcCode(nextCodeNum).toLowerCase()) ||
+        usedInForm.has(formatPotcCode(nextCodeNum).toLowerCase())
+      ) {
+        nextCodeNum += 1
+      }
+      return [...prev, createRow(nextOrder, formatPotcCode(nextCodeNum))]
     })
     setTimeout(() => {
       lastAddedInputRef.current?.focus()
@@ -160,7 +208,7 @@ function PoTermsCondBulkCreate() {
       const filtered = prev.filter((_, idx) => idx !== index)
       return filtered.map((row, idx) => ({
         ...row,
-        SL_NO: String(baseSlNo + idx),
+        SORT_ORDER: String(baseSortOrder + idx),
       }))
     })
   }
@@ -177,7 +225,7 @@ function PoTermsCondBulkCreate() {
       updated.splice(targetIndex, 0, moved)
       return updated.map((row, idx) => ({
         ...row,
-        SL_NO: String(baseSlNo + idx),
+        SORT_ORDER: String(baseSortOrder + idx),
       }))
     })
     setDraggedIndex(null)
@@ -185,7 +233,7 @@ function PoTermsCondBulkCreate() {
   }
 
   const handleReset = () => {
-    setRows([createRow(baseSlNo)])
+    setRows([createRow(baseSortOrder, formatPotcCode(baseCodeNum))])
     setShowRequiredErrors(false)
     setDraggedIndex(null)
     setDragOverIndex(null)
@@ -210,7 +258,7 @@ function PoTermsCondBulkCreate() {
       mapPoTermsCondToApi({
         BG_ID: effectiveBgId,
         BU_ID: effectiveBuId,
-        SL_NO: row.SL_NO !== '' ? row.SL_NO : String(baseSlNo + idx),
+        SORT_ORDER: row.SORT_ORDER !== '' ? row.SORT_ORDER : String(baseSortOrder + idx),
         TERM_CONDITION_CODE: row.TERM_CONDITION_CODE,
         TERM_CONDITION: row.TERM_CONDITION,
         STATUS: row.STATUS ?? '1',
@@ -282,7 +330,7 @@ function PoTermsCondBulkCreate() {
                 <tr className={'bg-[#3f4b5b] text-white font-semibold select-none'}>
                   <th className={'py-2.5 px-2 w-9 text-center'} title={'Drag to reorder'}>≡</th>
                   <th className={'py-2.5 px-2.5 w-12 text-center'}>#</th>
-                  <th className={'py-2.5 px-3 w-24'}>SL No</th>
+                  <th className={'py-2.5 px-3 w-24'}>Sort Order</th>
                   <th className={'py-2.5 px-3 w-48'}>
                     Code<span className={'text-rose-300 ml-0.5'}>*</span>
                   </th>
@@ -340,12 +388,12 @@ function PoTermsCondBulkCreate() {
                           type={'number'}
                           min={'0'}
                           step={'1'}
-                          value={row.SL_NO}
-                          onChange={(e) => handleRowChange(index, 'SL_NO', e.target.value)}
-                          className={inputClass(Boolean(rErr.SL_NO))}
+                          value={row.SORT_ORDER}
+                          onChange={(e) => handleRowChange(index, 'SORT_ORDER', e.target.value)}
+                          className={inputClass(Boolean(rErr.SORT_ORDER))}
                         />
-                        {rErr.SL_NO && (
-                          <p className={'text-[11px] text-rose-600 mt-1 font-medium'}>{rErr.SL_NO}</p>
+                        {rErr.SORT_ORDER && (
+                          <p className={'text-[11px] text-rose-600 mt-1 font-medium'}>{rErr.SORT_ORDER}</p>
                         )}
                       </td>
                       <td className={'py-2 px-3'}>
@@ -355,7 +403,7 @@ function PoTermsCondBulkCreate() {
                           maxLength={100}
                           value={row.TERM_CONDITION_CODE}
                           onChange={(e) => handleRowChange(index, 'TERM_CONDITION_CODE', e.target.value)}
-                          placeholder={'e.g. TC-001'}
+                          placeholder={'e.g. POTC0001'}
                           className={inputClass(Boolean(rErr.TERM_CONDITION_CODE))}
                         />
                         {rErr.TERM_CONDITION_CODE && (

@@ -5,6 +5,7 @@ import MaterialRcvCreate from './material-received/pages/MaterialRcvCreate'
 import MaterialRcvEdit from './material-received/pages/MaterialRcvEdit'
 import MaterialRcvList from './material-received/pages/MaterialRcvList'
 import MaterialRcvView from './material-received/pages/MaterialRcvView'
+import PendingMrrAssetList from './material-received/pages/PendingMrrAssetList'
 import PoTermsCondBulkCreate from './purchase-order-terms-cond/pages/PoTermsCondBulkCreate'
 import PoTermsCondCreate from './purchase-order-terms-cond/pages/PoTermsCondCreate'
 import PoTermsCondEdit from './purchase-order-terms-cond/pages/PoTermsCondEdit'
@@ -67,6 +68,10 @@ export const procureToPayRoutes = [
   {
     path: 'procure-to-pay/material-received/:id/edit',
     element: <MaterialRcvEdit />,
+  },
+  {
+    path: 'procure-to-pay/pending-mrr-for-asset',
+    element: <PendingMrrAssetList />,
   },
   {
     path: 'procure-to-pay/purchase-order-terms-cond',

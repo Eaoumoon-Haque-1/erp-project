@@ -280,8 +280,9 @@ function BankChequeMapList() {
 
   return (
     <ListPage
-      defaultPageSize={10}
+      defaultPageSize={50}
       showPageSizeSelector
+      showSearch={false}
       showTotalCount
       title={'Bank Cheque Mapping List'}
       createLabel={'Create New'}

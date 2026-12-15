@@ -77,7 +77,26 @@ const columns = [
     key: 'REQUIRED_DATE',
     label: 'Required Date',
     sortable: true,
-    render: (value) => formatDateDdMmYyyy(value),
+    sortValue: (row) => {
+      const dates = (Array.isArray(row?.ITEMS) ? row.ITEMS : [])
+        .map((it) => String(it?.REQUIRED_DATE || '').trim())
+        .filter(Boolean)
+        .sort()
+      return dates[0] || ''
+    },
+    render: (value, row) => {
+      const items = Array.isArray(row?.ITEMS) ? row.ITEMS : []
+      if (items.length === 0) return value ? formatDateDdMmYyyy(value) : '-'
+      return (
+        <div className={'space-y-0.5 text-xs'}>
+          {items.map((it, idx) => (
+            <div key={it._key || it.ID || idx} className={'whitespace-nowrap'}>
+              {formatDateDdMmYyyy(it?.REQUIRED_DATE)}
+            </div>
+          ))}
+        </div>
+      )
+    },
   },
   {
     key: 'PR_BY_NAME',
@@ -367,8 +386,9 @@ function PurchaseReqList() {
       loading={loading}
       filters={filters}
       hideFilterPlaceholderOptions
-      defaultPageSize={10}
+      defaultPageSize={50}
       showPageSizeSelector
+      showSearch={false}
       showTotalCount
       columns={columns}
       rows={rows}

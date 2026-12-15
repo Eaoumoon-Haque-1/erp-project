@@ -74,7 +74,7 @@ function ItemAttributeView() {
 
   if (loading) {
     return (
-      <FormPage title={'View Item Attribute'} listTo={listPath} hideActions>
+      <FormPage title={'View Item Attribute'} listTo={listPath} hideCreate hideActions>
         <div className={'py-12 text-center text-xs text-gray-500'}>
           Loading attribute data...
         </div>
@@ -87,6 +87,7 @@ function ItemAttributeView() {
       title={`Item Attribute: ${values.ATTRIBUTE_NAME || ''}`}
       listTo={listPath}
       actions={[{ label: 'Bulk Entry', to: `${listPath}/bulk-create`, variant: 'primary' }]}
+      hideCreate
       hideActions
     >
       <ItemAttributeForm

@@ -2,6 +2,7 @@
  * @file Controlled Voucher and Payment Type Mapping entry form.
  * Arranged vertically, matching Payment Type Mapping layout and ERP design system.
  */
+import { afmLookupData } from '../../../../config/afmLookupData'
 
 function FieldError({ id, message }) {
   if (!message) return null
@@ -61,7 +62,7 @@ function VoucherTypeMappingForm({
               className={'block text-xs font-medium text-gray-700 mb-1'}
               htmlFor={'VOUCHER_TYPE_ID'}
             >
-              Voucher Type<span className={'text-rose-500 ml-0.5'}>*</span>
+              Voucher Type ({afmLookupData.voucherType})<span className={'text-rose-500 ml-0.5'}>*</span>
             </label>
             <select
               ref={voucherTypeRef}
@@ -85,7 +86,6 @@ function VoucherTypeMappingForm({
               {voucherTypeOptions.map((opt) => (
                 <option key={opt.value} value={opt.value}>
                   {opt.label}
-                  {opt.code ? ` (${opt.code})` : ''}
                 </option>
               ))}
             </select>
@@ -98,7 +98,7 @@ function VoucherTypeMappingForm({
               className={'block text-xs font-medium text-gray-700 mb-1'}
               htmlFor={'VMAP_PAYMENT_TYPE_ID'}
             >
-              Payment Type<span className={'text-rose-500 ml-0.5'}>*</span>
+              Payment Type ({afmLookupData.paymentType})<span className={'text-rose-500 ml-0.5'}>*</span>
             </label>
             <select
               id={'VMAP_PAYMENT_TYPE_ID'}
@@ -121,7 +121,6 @@ function VoucherTypeMappingForm({
               {paymentTypeOptions.map((opt) => (
                 <option key={opt.value} value={opt.value}>
                   {opt.label}
-                  {opt.code ? ` (${opt.code})` : ''}
                 </option>
               ))}
             </select>

@@ -148,6 +148,7 @@ function ItemSpecificationCreate() {
       backTo={listPath}
       backLabel={'Back to List'}
       actions={[{ label: 'Bulk Entry', to: `${listPath}/bulk-create`, variant: 'primary' }]}
+      hideCreate={true}
       hideActions={true}
     >
       <ItemSpecificationForm

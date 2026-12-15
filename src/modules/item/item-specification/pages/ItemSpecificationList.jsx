@@ -13,7 +13,6 @@ import { itemSpecificationApi } from '../api/itemSpecificationApi'
 import { mapItemSpecificationFromApi, mapItemSpecificationToApi } from '../data/itemSpecificationApiMapper'
 
 const listPath = '/item/item-specification'
-const createPath = `${listPath}/create`
 const bulkCreatePath = `${listPath}/bulk-create`
 
 const columns = [
@@ -154,14 +153,13 @@ function ItemSpecificationList() {
   return (
     <ListPage
       title={'Item Specification'}
-      createLabel={'Create New'}
-      createTo={createPath}
       actions={[{ label: 'Bulk Entry', to: bulkCreatePath, variant: 'primary' }]}
       loading={loading}
       filters={filters}
       hideFilterPlaceholderOptions
-      defaultPageSize={10}
+      defaultPageSize={50}
       showPageSizeSelector
+      showSearch={false}
       showTotalCount
       columns={columns}
       rows={rows}

@@ -253,6 +253,9 @@ function AssetItemInformationList() {
       createLabel={'New'}
       createTo={'/asset/asset-item-information/create'}
       filters={filters}
+      defaultPageSize={50}
+      showPageSizeSelector
+      showSearch={false}
       columns={columns}
       rows={rows}
       loading={loading}

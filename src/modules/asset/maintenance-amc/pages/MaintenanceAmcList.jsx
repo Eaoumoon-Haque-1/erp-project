@@ -124,6 +124,9 @@ function MaintenanceAmcList() {
       createLabel={'New'}
       createTo={'/asset/maintenance-amc/create'}
       filters={filters}
+      defaultPageSize={50}
+      showPageSizeSelector
+      showSearch={false}
       columns={columns}
       rows={rows}
       loading={loading}

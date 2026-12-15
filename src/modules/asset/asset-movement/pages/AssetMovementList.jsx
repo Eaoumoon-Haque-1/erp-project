@@ -319,8 +319,9 @@ function AssetMovementList() {
       createTo={`${basePath}/create`}
       filters={filters}
       hideFilterPlaceholderOptions
-      defaultPageSize={10}
+      defaultPageSize={50}
       showPageSizeSelector
+      showSearch={false}
       showTotalCount
       columns={columns}
       rows={rows}

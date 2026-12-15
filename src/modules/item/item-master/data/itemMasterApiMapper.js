@@ -112,12 +112,6 @@ export function mapItemMasterFromApi(
     IS_ASSET_ITEM: String(item.isAssetItem ?? '0'),
     IS_SALES_ITEM: String(item.isSalesItem ?? '0'),
     SALES_RATE_TYPE: item.salesRateType || 'Item wise',
-    SALES_WARRANTY: String(item.salesWarranty ?? '0'),
-    SALES_GUARANTEE: String(item.salesGuarantee ?? '0'),
-    WARRANTY_DAYS: item.warrantyDays || '',
-    WARRANTY_CRITERIA: item.warrantyCriteria || '',
-    GUARANTEE_DAYS: item.guaranteeDays || '',
-    GUARANTEE_CRITERIA: item.guaranteeCriteria || '',
     IS_IMPORT_ITEM: String(item.isImportItem ?? '0'),
     IS_SET_ITEM: String(item.isSetItem ?? '0'),
 
@@ -127,6 +121,7 @@ export function mapItemMasterFromApi(
     DEPRECIATION_RATE: item.depreciationRate != null ? String(item.depreciationRate) : '',
     DEPRECIATION_FREQUENCY: item.depreciationFrequency || '',
     ASSET_NATURE: item.assetNature || '',
+    ASSET_NO_PRE_FIX: item.assetNoPreFix || '',
     ASSET_OWNER_ID: item.assetOwnerId != null ? String(item.assetOwnerId) : '',
     ASSET_OWNER_NAME: item.assetOwnerName || '',
 
@@ -163,6 +158,14 @@ export function mapItemMasterFromApi(
           ITEM_MASTER_ID: s.itemMasterId != null ? String(s.itemMasterId) : '',
           ITEM_SPEC_ID: s.itemSpecId != null ? String(s.itemSpecId) : '',
           ITEM_SPEC_NAME: s.itemSpecName || '',
+          IS_WAR_GUAR_APPLICABLE:
+            String(s.isWarGuarApplicable || '').toLowerCase() === 'warranty'
+              ? 'Warranty'
+              : String(s.isWarGuarApplicable || '').toLowerCase() === 'guarantee'
+                ? 'Guarantee'
+                : 'None',
+          WAR_GUAR_DETAILS: s.warGuarDetails || '',
+          WAR_GUAR_NO_OF_DAYS: s.warGuarNoOfDays != null ? String(s.warGuarNoOfDays) : '',
           SORT_ORDER: s.sortOrder != null ? Number(s.sortOrder) : idx + 1,
           STATUS: s.status != null ? String(s.status) : '1',
         }))
@@ -260,24 +263,6 @@ export function mapItemMasterToApi(values, original = null) {
     isAssetItem: isAsset,
     isSalesItem: isSales,
     salesRateType: isSales === 1 ? (values.SALES_RATE_TYPE || 'Item wise') : null,
-    salesWarranty: isSales === 1 ? toIntFlag(values.SALES_WARRANTY) : 0,
-    salesGuarantee: isSales === 1 ? toIntFlag(values.SALES_GUARANTEE) : 0,
-    warrantyDays:
-      isSales === 1 && toIntFlag(values.SALES_WARRANTY) === 1
-        ? String(values.WARRANTY_DAYS || '').trim() || null
-        : null,
-    warrantyCriteria:
-      isSales === 1 && toIntFlag(values.SALES_WARRANTY) === 1
-        ? String(values.WARRANTY_CRITERIA || '').trim() || null
-        : null,
-    guaranteeDays:
-      isSales === 1 && toIntFlag(values.SALES_GUARANTEE) === 1
-        ? String(values.GUARANTEE_DAYS || '').trim() || null
-        : null,
-    guaranteeCriteria:
-      isSales === 1 && toIntFlag(values.SALES_GUARANTEE) === 1
-        ? String(values.GUARANTEE_CRITERIA || '').trim() || null
-        : null,
     isImportItem: isImport,
     isSetItem: toIntFlag(values.IS_SET_ITEM),
 
@@ -286,6 +271,7 @@ export function mapItemMasterToApi(values, original = null) {
     depreciationRate: isAsset === 1 ? toNum(values.DEPRECIATION_RATE) : null,
     depreciationFrequency: isAsset === 1 ? values.DEPRECIATION_FREQUENCY || null : null,
     assetNature: isAsset === 1 ? values.ASSET_NATURE || null : null,
+    assetNoPreFix: isAsset === 1 ? String(values.ASSET_NO_PRE_FIX || '') || null : null,
     assetOwnerId: isAsset === 1 ? toNum(values.ASSET_OWNER_ID) : null,
 
     hsCode: isImport === 1 ? values.HS_CODE || null : null,
@@ -316,12 +302,31 @@ export function mapItemMasterToApi(values, original = null) {
         : Array.isArray(values.ITEM_SPECIFICATIONS)
           ? values.ITEM_SPECIFICATIONS
               .filter((s) => s && s.ITEM_SPEC_ID)
-              .map((s, idx) => ({
-                id: toNum(s.ID),
-                itemSpecId: toNum(s.ITEM_SPEC_ID),
-                sortOrder: s.SORT_ORDER != null ? Number(s.SORT_ORDER) : idx + 1,
-                status: s.STATUS !== undefined && s.STATUS !== null ? Number(s.STATUS) : 1,
-              }))
+              .map((s, idx) => {
+                const warGuarType =
+                  isAsset !== 1
+                    ? 'None'
+                    : String(s.IS_WAR_GUAR_APPLICABLE || '').toLowerCase() === 'warranty'
+                      ? 'Warranty'
+                      : String(s.IS_WAR_GUAR_APPLICABLE || '').toLowerCase() === 'guarantee'
+                        ? 'Guarantee'
+                        : 'None'
+                const isApplicable =
+                  isAsset === 1 && (warGuarType === 'Warranty' || warGuarType === 'Guarantee')
+                return {
+                  id: toNum(s.ID),
+                  itemSpecId: toNum(s.ITEM_SPEC_ID),
+                  isWarGuarApplicable: warGuarType,
+                  warGuarDetails:
+                    isApplicable ? String(s.WAR_GUAR_DETAILS || '').trim() || null : null,
+                  warGuarNoOfDays:
+                    isApplicable && s.WAR_GUAR_NO_OF_DAYS !== '' && s.WAR_GUAR_NO_OF_DAYS != null
+                      ? toNum(s.WAR_GUAR_NO_OF_DAYS)
+                      : null,
+                  sortOrder: s.SORT_ORDER != null ? Number(s.SORT_ORDER) : idx + 1,
+                  status: s.STATUS !== undefined && s.STATUS !== null ? Number(s.STATUS) : 1,
+                }
+              })
           : [],
 
     itemSets:

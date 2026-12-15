@@ -196,6 +196,9 @@ function AssetLookupTypeList() {
       createLabel={'New Lookup Type'}
       createTo={createPath}
       filters={filters}
+      defaultPageSize={50}
+      showPageSizeSelector
+      showSearch={false}
       columns={columns}
       rows={rows}
       loading={loading}

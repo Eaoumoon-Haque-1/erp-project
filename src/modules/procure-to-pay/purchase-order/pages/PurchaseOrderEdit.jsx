@@ -85,6 +85,7 @@ function PurchaseOrderEdit() {
         const mapped = mapPurchaseOrderFromApi(record, userMap, empMap)
         setValues({
           ...mapped,
+          SUBJECT: mapped.SUBJECT || 'Purchase Order',
           BG_ID: mapped.BG_ID || sessionGroupId || '1',
           BU_ID: mapped.BU_ID || sessionBuId || '1',
         })
@@ -297,6 +298,7 @@ function PurchaseOrderEdit() {
       )
       setValues({
         ...mapped,
+        SUBJECT: mapped.SUBJECT || 'Purchase Order',
         BG_ID: mapped.BG_ID || sessionGroupId || '1',
         BU_ID: mapped.BU_ID || sessionBuId || '1',
       })

@@ -18,11 +18,6 @@ const bulkCreatePath = `${listPath}/bulk-create`
 
 const columns = [
   {
-    key: 'SL_NO',
-    label: 'SL No',
-    render: (value) => <span className={'font-mono text-gray-700 font-semibold'}>{value || '-'}</span>,
-  },
-  {
     key: 'TERM_CONDITION_CODE',
     label: 'Code',
     render: (value) => <span className={'font-mono font-bold text-teal-800'}>{value || '-'}</span>,
@@ -35,6 +30,11 @@ const columns = [
         {value || '-'}
       </span>
     ),
+  },
+  {
+    key: 'SORT_ORDER',
+    label: 'Sort Order',
+    render: (value) => <span className={'font-mono text-gray-700 font-semibold'}>{value || '-'}</span>,
   },
   {
     key: 'STATUS',
@@ -76,7 +76,7 @@ function PoTermsCondList() {
         const mapped = Array.isArray(data)
           ? data
               .map((d) => mapPoTermsCondFromApi(d))
-              .sort((a, b) => Number(a.SL_NO || 0) - Number(b.SL_NO || 0) || Number(b.ID || 0) - Number(a.ID || 0))
+              .sort((a, b) => Number(a.SORT_ORDER || 0) - Number(b.SORT_ORDER || 0) || Number(b.ID || 0) - Number(a.ID || 0))
           : []
         setRows(mapped)
       })
@@ -171,8 +171,9 @@ function PoTermsCondList() {
       loading={loading}
       filters={filters}
       hideFilterPlaceholderOptions
-      defaultPageSize={10}
+      defaultPageSize={50}
       showPageSizeSelector
+      showSearch={false}
       showTotalCount
       columns={columns}
       rows={rows}

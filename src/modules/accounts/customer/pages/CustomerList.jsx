@@ -291,8 +291,9 @@ function CustomerList() {
 
   return (
     <ListPage
-      defaultPageSize={10}
+      defaultPageSize={50}
       showPageSizeSelector
+      showSearch={false}
       showTotalCount
       title={'Customer Information'}
       createLabel={'New Customer'}

@@ -469,15 +469,6 @@ function AfmChartOfAccountsForm({
       <div className="bg-white rounded border border-gray-200 shadow-sm p-4 min-h-[620px]">
         <div className="flex items-center justify-between pb-3 mb-3 border-b border-gray-200">
           <h2 className="text-base font-semibold text-gray-800">{title}</h2>
-          {isEdit && onReset && (
-            <button
-              type="button"
-              className="px-2.5 py-1 text-xs font-semibold text-teal-700 hover:text-teal-900 bg-teal-50 hover:bg-teal-100 rounded border border-teal-200"
-              onClick={onReset}
-            >
-              + New Head
-            </button>
-          )}
         </div>
         <form onSubmit={onSubmit} noValidate>
           {formBody}

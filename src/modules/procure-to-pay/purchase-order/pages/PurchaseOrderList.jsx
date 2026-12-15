@@ -31,6 +31,12 @@ function formatDateDdMmYyyy(val) {
   return str
 }
 
+function formatStoreNameOnly(val) {
+  const str = String(val || '').trim()
+  if (!str) return '-'
+  return str.replace(/\s*\([^)]+\)\s*$/, '').trim() || str
+}
+
 function approvalStatusBadgeClass(status) {
   const s = String(status || 'Draft').trim().toLowerCase()
   if (s === 'approved') return 'bg-emerald-100 text-emerald-800 border-emerald-200'
@@ -41,9 +47,20 @@ function approvalStatusBadgeClass(status) {
 
 const columns = [
   {
+    key: 'PO_DATE',
+    label: 'PO Date',
+    sortable: true,
+    render: (value) => formatDateDdMmYyyy(value),
+  },
+  {
     key: 'PO_NO',
     label: 'PO No',
     render: (value) => <span className={'font-mono font-bold text-teal-800'}>{value || '-'}</span>,
+  },
+  {
+    key: 'ITEM_STORE_NAME',
+    label: 'Item Store',
+    render: (value) => formatStoreNameOnly(value),
   },
   {
     key: 'ITEMS',
@@ -82,17 +99,6 @@ const columns = [
         </div>
       )
     },
-  },
-  {
-    key: 'ITEM_STORE_NAME',
-    label: 'Item Store',
-    render: (value) => value || '-',
-  },
-  {
-    key: 'PO_DATE',
-    label: 'PO Date',
-    sortable: true,
-    render: (value) => formatDateDdMmYyyy(value),
   },
   {
     key: 'SUPPLIER_NAME',
@@ -262,9 +268,13 @@ function PurchaseOrderList() {
   }, [rows])
 
   const storeOptions = useMemo(() => {
-    const vals = Array.from(new Set(rows.map((r) => r.ITEM_STORE_NAME).filter(Boolean))).sort(
-      (a, b) => a.localeCompare(b),
-    )
+    const vals = Array.from(
+      new Set(
+        rows
+          .map((r) => (r.ITEM_STORE_NAME ? formatStoreNameOnly(r.ITEM_STORE_NAME) : ''))
+          .filter((v) => v && v !== '-'),
+      ),
+    ).sort((a, b) => a.localeCompare(b))
     return vals.map((v) => ({ value: v, label: v }))
   }, [rows])
 
@@ -425,8 +435,9 @@ function PurchaseOrderList() {
       loading={loading}
       filters={filters}
       hideFilterPlaceholderOptions
-      defaultPageSize={10}
+      defaultPageSize={50}
       showPageSizeSelector
+      showSearch={false}
       showTotalCount
       columns={columns}
       rows={rows}

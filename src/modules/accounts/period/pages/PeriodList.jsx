@@ -156,8 +156,9 @@ function PeriodList() {
 
   return (
     <ListPage
-      defaultPageSize={10}
+      defaultPageSize={50}
       showPageSizeSelector
+      showSearch={false}
       showTotalCount
       title={'Acc. Period Open/Close'}
       tableName={AFM_PERIOD_TABLE}

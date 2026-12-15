@@ -16,7 +16,7 @@ export function mapPoTermsCondFromApi(record, userMap = new Map(), empMap = new 
     GROUP_NAME: record.groupName || '',
     BU_ID: record.buId != null ? String(record.buId) : '',
     BUSINESS_UNIT: record.businessUnitName || '',
-    SL_NO: record.slNo != null ? String(record.slNo) : '',
+    SORT_ORDER: record.sortOrder != null ? String(record.sortOrder) : '',
     TERM_CONDITION_CODE: record.termConditionCode || '',
     TERM_CONDITION: record.termCondition || '',
     STATUS: record.status != null ? String(record.status) : '1',
@@ -43,9 +43,9 @@ export function mapPoTermsCondToApi(values, existingRecord = null) {
   return {
     bgId: values.BG_ID ? Number(values.BG_ID) : existingRecord?.bgId ?? null,
     buId: values.BU_ID ? Number(values.BU_ID) : existingRecord?.buId ?? null,
-    slNo:
-      values.SL_NO !== '' && values.SL_NO != null && !Number.isNaN(Number(values.SL_NO))
-        ? Math.floor(Number(values.SL_NO))
+    sortOrder:
+      values.SORT_ORDER !== '' && values.SORT_ORDER != null && !Number.isNaN(Number(values.SORT_ORDER))
+        ? Math.floor(Number(values.SORT_ORDER))
         : null,
     termConditionCode: values.TERM_CONDITION_CODE
       ? String(values.TERM_CONDITION_CODE).trim()

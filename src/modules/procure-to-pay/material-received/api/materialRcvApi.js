@@ -1,11 +1,11 @@
 /**
- * @file API client for Material Received (purchase_material_rcv).
- * Maps to backend PurchaseMaterialRcvController at /api/v1/purchase-material-rcvs.
+ * @file API client for Material Received (purchase_mrr).
+ * Maps to backend PurchaseMrrController at /api/v1/purchase-mrrs.
  */
 import apiClient from '../../../../api/client'
 import { createCrudApi, unwrapApiResponse } from '../../../../api/createCrudApi'
 
-const RESOURCE_PATH = '/purchase-material-rcvs'
+const RESOURCE_PATH = '/purchase-mrrs'
 const crud = createCrudApi(RESOURCE_PATH)
 
 export const materialRcvApi = {

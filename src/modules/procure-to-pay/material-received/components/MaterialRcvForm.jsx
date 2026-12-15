@@ -6,9 +6,15 @@
  * Right: Challan No, Challan Date, Gate Pass No., Gate Pass Date, Is Active?
  * Bottom: Remarks
  */
-import { useId, useRef, useState } from 'react'
+import { useId, useState } from 'react'
+import AutoResizeReadOnlyTextarea from '../../../../components/shared/AutoResizeReadOnlyTextarea'
 import SearchableSelect from '../../../../components/shared/SearchableSelect'
 import { MR_REFERENCE_TYPE_OPTIONS } from '../data/materialRcvOptions'
+import MaterialRcvItemModal from './MaterialRcvItemModal'
+import {
+  buildPurchaseOrderSpecSummary,
+  normalizeWarGuarApplicable,
+} from '../../purchase-order/data/purchaseOrderApiMapper'
 
 function FieldError({ id, message }) {
   if (!message) return null
@@ -59,11 +65,14 @@ function MaterialRcvForm({
   onReset,
   onEdit,
   onCancel,
+  onUpdateItemAsync,
   onDeleteItemAsync,
 }) {
   const formId = useId()
-  const qtyInputRefs = useRef({})
-  const [activeEditIdx, setActiveEditIdx] = useState(null)
+  const [itemModalOpen, setItemModalOpen] = useState(false)
+  const [editingItemIndex, setEditingItemIndex] = useState(null)
+  const [draggedItemIndex, setDraggedItemIndex] = useState(null)
+  const [dragOverItemIndex, setDragOverItemIndex] = useState(null)
 
   const mrItems = Array.isArray(values.ITEMS) ? values.ITEMS : []
   const refType = String(values.REFERENCE_TYPE || '').trim()
@@ -96,23 +105,14 @@ function MaterialRcvForm({
   }, 0)
 
   const formatItemSpecDisplay = (item) => {
-    if (item.ITEM_SPECIFICATION && String(item.ITEM_SPECIFICATION).trim()) {
-      return item.ITEM_SPECIFICATION
-    }
     const specs = Array.isArray(item.SPEC_DTLS) ? item.SPEC_DTLS : []
-    const groups = new Map()
-    specs.forEach((s) => {
-      const val = String(s.ITEM_SPEC_VALUE || '').trim()
-      if (!val) return
-      const itemLabel = String(s.ITEM_NAME || '').trim() || 'Item'
-      const specLabel = String(s.ITEM_SPEC_NAME || '').trim()
-      const pair = specLabel ? `${specLabel} = ${val}` : val
-      if (!groups.has(itemLabel)) groups.set(itemLabel, [])
-      groups.get(itemLabel).push(pair)
-    })
-    return Array.from(groups.entries())
-      .map(([itemLabel, pairs]) => `Item Name: ${itemLabel} , Item Specifications - ${pairs.join(', ')}.`)
-      .join('\n')
+    if (specs.length > 0) {
+      const built = buildPurchaseOrderSpecSummary(specs)
+      if (built) return built
+    }
+    return item.ITEM_SPECIFICATION && String(item.ITEM_SPECIFICATION).trim()
+      ? item.ITEM_SPECIFICATION
+      : ''
   }
 
   const handleSelectPurchaseOrder = (nextPoId) => {
@@ -146,6 +146,22 @@ function MaterialRcvForm({
           const price = it.price != null ? Number(it.price) : 0
           const defaultQty = available
           const totalPrice = Number((defaultQty * price).toFixed(2))
+          const mappedSpecs = Array.isArray(it.specDtls)
+            ? it.specDtls.map((sp, sIdx) => ({
+                ID: '',
+                SL_NO: sp.slNo ?? sIdx + 1,
+                ITEM_ID: sp.itemId != null ? String(sp.itemId) : '',
+                ITEM_NAME: sp.itemName || '',
+                ITEM_SPEC_ID: sp.itemSpecId != null ? String(sp.itemSpecId) : '',
+                ITEM_SPEC_NAME: sp.itemSpecName || '',
+                ITEM_SPEC_VALUE: sp.itemSpecValue || '',
+                IS_WAR_GUAR_APPLICABLE: normalizeWarGuarApplicable(sp.isWarGuarApplicable),
+                WAR_GUAR_DETAILS: sp.warGuarDetails || '',
+                WAR_GUAR_NO_OF_DAYS:
+                  sp.warGuarNoOfDays != null ? String(sp.warGuarNoOfDays) : '',
+                STATUS: '1',
+              }))
+            : []
           return {
             _key: `mr-item-${it.id || idx}-${Date.now()}`,
             ID: '',
@@ -153,7 +169,11 @@ function MaterialRcvForm({
             PO_NO: poOpt.poNo || '',
             ITEM_ID: it.itemId != null ? String(it.itemId) : '',
             ITEM_NAME: it.itemName || '',
-            ITEM_SPECIFICATION: it.itemSpecification || '',
+            IS_ASSET_ITEM: it.isAssetItem != null ? String(it.isAssetItem) : '0',
+            ITEM_SPECIFICATION:
+              (mappedSpecs.length > 0 ? buildPurchaseOrderSpecSummary(mappedSpecs) : '') ||
+              it.itemSpecification ||
+              '',
             ITEM_UOM_ID: it.itemUomId != null ? String(it.itemUomId) : '',
             ITEM_UOM_NAME: it.itemUomName || '',
             PO_QTY: String(poQty),
@@ -163,23 +183,13 @@ function MaterialRcvForm({
             PRICE: String(price),
             TOTAL_PRICE: String(totalPrice),
             STATUS: '1',
-            SPEC_DTLS: Array.isArray(it.specDtls)
-              ? it.specDtls.map((sp, sIdx) => ({
-                  ID: '',
-                  SL_NO: sp.slNo ?? sIdx + 1,
-                  ITEM_ID: sp.itemId != null ? String(sp.itemId) : '',
-                  ITEM_NAME: sp.itemName || '',
-                  ITEM_SPEC_ID: sp.itemSpecId != null ? String(sp.itemSpecId) : '',
-                  ITEM_SPEC_NAME: sp.itemSpecName || '',
-                  ITEM_SPEC_VALUE: sp.itemSpecValue || '',
-                  STATUS: '1',
-                }))
-              : [],
+            SPEC_DTLS: mappedSpecs,
           }
         })
         .filter(Boolean)
       onChange('ITEMS', nextItems)
-      setActiveEditIdx(null)
+      setEditingItemIndex(null)
+      setItemModalOpen(false)
     } else {
       onChange('PO_NO', '')
       onChange('ITEM_STORE_ID', '')
@@ -188,47 +198,50 @@ function MaterialRcvForm({
       onChange('SUPPLIER_NAME', '')
       onChange('SUPPLIER_ADDRESS', '')
       onChange('ITEMS', [])
-      setActiveEditIdx(null)
+      setEditingItemIndex(null)
+      setItemModalOpen(false)
     }
   }
 
-  const handleQtyChange = (index, rawValue) => {
-    const nextItems = mrItems.map((it, idx) => {
-      if (idx !== index) return it
-      const qtyNum = rawValue === '' ? 0 : Number(rawValue)
-      const availNum =
-        it.AVAILABLE_QTY !== '' && it.AVAILABLE_QTY != null
-          ? Number(it.AVAILABLE_QTY)
-          : (Number(it.QTY) || 0) + (Number(it.BALANCE_QTY) || 0)
-      const priceNum = Number(it.PRICE) || 0
-      const nextBalance =
-        rawValue === ''
-          ? availNum
-          : Math.max(0, Number((availNum - (Number.isFinite(qtyNum) ? qtyNum : 0)).toFixed(4)))
-      const nextTotal =
-        rawValue === '' || !Number.isFinite(qtyNum)
-          ? 0
-          : Number((qtyNum * priceNum).toFixed(2))
-      return {
-        ...it,
-        QTY: rawValue,
-        BALANCE_QTY: String(nextBalance),
-        TOTAL_PRICE: String(nextTotal),
-      }
-    })
+  const handleOpenEditItem = (index) => {
+    setEditingItemIndex(index)
+    setItemModalOpen(true)
+  }
+
+  const handleSaveEditedItem = async (updatedItem) => {
+    if (
+      editingItemIndex == null ||
+      editingItemIndex < 0 ||
+      editingItemIndex >= mrItems.length
+    ) {
+      return true
+    }
+    if (isEdit && updatedItem?.ID && onUpdateItemAsync) {
+      const ok = await onUpdateItemAsync(updatedItem, editingItemIndex)
+      if (ok !== false) setEditingItemIndex(null)
+      return ok
+    }
+    const nextItems = mrItems.map((it, idx) => (idx === editingItemIndex ? updatedItem : it))
     onChange('ITEMS', nextItems)
-    onChange(`ITEM_QTY_${index}`, undefined)
-    onChange(`ITEM_PRICE_${index}`, undefined)
-    onChange(`ITEM_TOTAL_${index}`, undefined)
+    onChange(`ITEM_QTY_${editingItemIndex}`, undefined)
+    onChange(`ITEM_PRICE_${editingItemIndex}`, undefined)
+    onChange(`ITEM_TOTAL_${editingItemIndex}`, undefined)
+    setEditingItemIndex(null)
+    return true
   }
 
-  const handleEditItemRow = (index) => {
-    setActiveEditIdx(index)
-    const el = qtyInputRefs.current[index]
-    if (el) {
-      el.focus()
-      el.select?.()
+  const handleItemDrop = (targetIndex) => {
+    if (draggedItemIndex === null || draggedItemIndex === targetIndex) {
+      setDraggedItemIndex(null)
+      setDragOverItemIndex(null)
+      return
     }
+    const reordered = [...mrItems]
+    const [moved] = reordered.splice(draggedItemIndex, 1)
+    reordered.splice(targetIndex, 0, moved)
+    onChange('ITEMS', reordered)
+    setDraggedItemIndex(null)
+    setDragOverItemIndex(null)
   }
 
   const handleRemoveItem = async (index) => {
@@ -240,7 +253,6 @@ function MaterialRcvForm({
     }
     const nextItems = mrItems.filter((_, idx) => idx !== index)
     onChange('ITEMS', nextItems)
-    if (activeEditIdx === index) setActiveEditIdx(null)
   }
 
   return (
@@ -754,6 +766,11 @@ function MaterialRcvForm({
                 Material Received Details
                 {mrItems.length > 0 ? ` (${mrItems.length})` : ''}
               </h3>
+              {!readOnly && mrItems.length > 1 && (
+                <span className={'text-[11px] text-gray-400'}>
+                  Drag rows using ≡ to reorder
+                </span>
+              )}
             </div>
             <FieldError id={`${formId}-items-err`} message={errors.ITEMS} />
           </div>
@@ -762,9 +779,14 @@ function MaterialRcvForm({
             <table className={'w-full text-left border-collapse text-xs'}>
               <thead>
                 <tr className={'bg-[#3f4b5b] text-white font-semibold select-none'}>
+                  {!readOnly && (
+                    <th className={'py-2.5 px-2 w-9 text-center'} title={'Drag to reorder'}>
+                      ≡
+                    </th>
+                  )}
                   <th className={'py-2.5 px-2.5 w-10 text-center'}>#</th>
                   <th className={'py-2.5 px-3 min-w-[160px]'}>Item Name</th>
-                  <th className={'py-2.5 px-3 min-w-[260px]'}>Item Specifications</th>
+                  <th className={'py-2.5 px-3 min-w-[320px]'}>Item Specifications</th>
                   <th className={'py-2.5 px-3 w-24'}>Unit</th>
                   <th className={'py-2.5 px-3 w-28 text-center'}>Qty</th>
                   <th className={'py-2.5 px-3 w-28 text-center'}>Balance Qty</th>
@@ -777,7 +799,7 @@ function MaterialRcvForm({
                 {mrItems.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={readOnly ? 8 : 9}
+                      colSpan={readOnly ? 8 : 10}
                       className={'py-6 text-center text-gray-400 italic'}
                     >
                       {readOnly
@@ -787,6 +809,8 @@ function MaterialRcvForm({
                   </tr>
                 ) : (
                   mrItems.map((it, idx) => {
+                    const isDragging = draggedItemIndex === idx
+                    const isDragTarget = dragOverItemIndex === idx && draggedItemIndex !== idx
                     const qtyErr = errors[`ITEM_QTY_${idx}`]
                     const priceErr = errors[`ITEM_PRICE_${idx}`]
                     const totalErr = errors[`ITEM_TOTAL_${idx}`]
@@ -798,19 +822,48 @@ function MaterialRcvForm({
                         : baseItemName
                     const displaySpecs = formatItemSpecDisplay(it) || '-'
                     const displayUnit = it.ITEM_UOM_NAME || '-'
-                    const availMax =
-                      it.AVAILABLE_QTY !== '' && it.AVAILABLE_QTY != null
-                        ? it.AVAILABLE_QTY
-                        : undefined
 
                     return (
                       <tr
                         key={it._key || it.ID || idx}
+                        draggable={!readOnly && !submitting}
+                        onDragStart={(e) => {
+                          if (readOnly) return
+                          setDraggedItemIndex(idx)
+                          e.dataTransfer.effectAllowed = 'move'
+                        }}
+                        onDragOver={(e) => {
+                          if (readOnly) return
+                          e.preventDefault()
+                          e.dataTransfer.dropEffect = 'move'
+                          if (dragOverItemIndex !== idx) setDragOverItemIndex(idx)
+                        }}
+                        onDragLeave={() => {
+                          if (dragOverItemIndex === idx) setDragOverItemIndex(null)
+                        }}
+                        onDrop={(e) => {
+                          if (readOnly) return
+                          e.preventDefault()
+                          handleItemDrop(idx)
+                        }}
+                        onDragEnd={() => {
+                          setDraggedItemIndex(null)
+                          setDragOverItemIndex(null)
+                        }}
                         className={[
                           'transition-colors align-top',
-                          activeEditIdx === idx ? 'bg-teal-50/40' : 'hover:bg-gray-50/70',
+                          isDragging ? 'opacity-45 bg-gray-50' : 'hover:bg-gray-50/70',
+                          isDragTarget ? 'bg-teal-50/70 border-t-2 border-teal-500' : '',
                         ].join(' ')}
                       >
+                        {!readOnly && (
+                          <td
+                            className={'py-2.5 px-2 text-center text-gray-400 hover:text-teal-700 cursor-grab active:cursor-grabbing select-none text-base'}
+                            title={'Drag to reorder'}
+                          >
+                            ≡
+                          </td>
+                        )}
                         <td className={'py-2.5 px-2.5 text-center font-mono font-semibold text-gray-600'}>
                           {idx + 1}
                         </td>
@@ -820,9 +873,13 @@ function MaterialRcvForm({
                           </div>
                         </td>
                         <td className={'py-2.5 px-3'}>
-                          <div className={'px-2.5 py-1.5 rounded border border-gray-200 bg-gray-100 text-gray-700 whitespace-pre-line leading-relaxed'}>
-                            {displaySpecs}
-                          </div>
+                          <AutoResizeReadOnlyTextarea
+                            value={displaySpecs}
+                            ariaLabel={'Item Specifications'}
+                            className={
+                              'w-full px-2.5 py-1.5 rounded border border-gray-200 bg-gray-100 text-xs text-gray-700 leading-relaxed resize-none overflow-hidden cursor-default focus:outline-none block'
+                            }
+                          />
                         </td>
                         <td className={'py-2.5 px-3'}>
                           <div className={'px-2.5 py-1.5 rounded border border-gray-200 bg-gray-100 text-gray-700 font-medium'}>
@@ -830,33 +887,18 @@ function MaterialRcvForm({
                           </div>
                         </td>
                         <td className={'py-2.5 px-3'}>
-                          {readOnly ? (
-                            <div className={'px-2.5 py-1.5 rounded border border-gray-200 bg-gray-100 text-gray-800 font-mono font-bold text-center'}>
-                              {it.QTY !== '' && it.QTY != null ? it.QTY : '-'}
-                            </div>
-                          ) : (
-                            <div>
-                              <input
-                                ref={(el) => {
-                                  qtyInputRefs.current[idx] = el
-                                }}
-                                type={'number'}
-                                step={'any'}
-                                min={'0'}
-                                max={availMax}
-                                value={it.QTY ?? ''}
-                                onChange={(e) => handleQtyChange(idx, e.target.value)}
-                                className={[
-                                  'w-full h-8 px-2 py-1 border rounded text-xs font-mono font-bold text-center bg-white text-gray-900 focus:outline-none focus:ring-1 focus:ring-teal-500 focus:border-teal-500',
-                                  qtyErr ? 'border-rose-500 bg-rose-50/20' : 'border-teal-400',
-                                ].join(' ')}
-                              />
-                              {qtyErr && (
-                                <p className={'text-[11px] text-rose-600 mt-1 font-medium text-center'}>
-                                  {qtyErr}
-                                </p>
-                              )}
-                            </div>
+                          <div
+                            className={[
+                              'px-2.5 py-1.5 rounded border text-gray-800 font-mono font-bold text-center',
+                              qtyErr ? 'border-rose-500 bg-rose-50/20' : 'border-gray-200 bg-gray-100',
+                            ].join(' ')}
+                          >
+                            {it.QTY !== '' && it.QTY != null ? it.QTY : '-'}
+                          </div>
+                          {qtyErr && (
+                            <p className={'text-[11px] text-rose-600 mt-1 font-medium text-center'}>
+                              {qtyErr}
+                            </p>
                           )}
                         </td>
                         <td className={'py-2.5 px-3'}>
@@ -899,7 +941,7 @@ function MaterialRcvForm({
                             <div className={'inline-flex items-center gap-1.5'}>
                               <button
                                 type={'button'}
-                                onClick={() => handleEditItemRow(idx)}
+                                onClick={() => handleOpenEditItem(idx)}
                                 disabled={submitting}
                                 className={
                                   'px-2.5 py-1 text-[11px] font-semibold rounded bg-[#038b8d] hover:bg-[#027577] text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50'
@@ -933,7 +975,7 @@ function MaterialRcvForm({
               {mrItems.length > 0 && (
                 <tfoot>
                   <tr className={'bg-gray-50 border-t-2 border-gray-200 font-semibold text-gray-800'}>
-                    <td colSpan={7} className={'py-2.5 px-3 text-right text-xs'}>
+                    <td colSpan={readOnly ? 7 : 8} className={'py-2.5 px-3 text-right text-xs'}>
                       All Item Total Price
                     </td>
                     <td className={'py-2.5 px-3'}>
@@ -1012,6 +1054,27 @@ function MaterialRcvForm({
           </div>
         )}
       </div>
+
+      {/* Edit Material Received Item Popup Modal */}
+      <MaterialRcvItemModal
+        open={itemModalOpen}
+        onClose={() => {
+          setItemModalOpen(false)
+          setEditingItemIndex(null)
+        }}
+        mrNo={values.MR_NO || ''}
+        poNo={values.PO_NO || selectedPoOpt?.poNo || ''}
+        initialItem={editingItemIndex != null ? mrItems[editingItemIndex] : null}
+        fallbackSpecs={
+          editingItemIndex != null && mrItems[editingItemIndex]?.PURCHASE_ORDER_DTLS_ID
+            ? (selectedPoOpt?.items || []).find(
+                (poIt) =>
+                  String(poIt.id) === String(mrItems[editingItemIndex].PURCHASE_ORDER_DTLS_ID),
+              )?.specDtls || []
+            : []
+        }
+        onSave={handleSaveEditedItem}
+      />
 
       {/* Audit Log Block */}
       {auditLog && (

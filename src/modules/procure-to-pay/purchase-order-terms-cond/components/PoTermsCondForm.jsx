@@ -71,33 +71,33 @@ function PoTermsCondForm({
               readOnly={readOnly}
               value={values.TERM_CONDITION_CODE || ''}
               onChange={(e) => onChange('TERM_CONDITION_CODE', e.target.value)}
-              placeholder={'e.g. TC-001'}
+              placeholder={'e.g. POTC0001'}
               className={inputClass(errors.TERM_CONDITION_CODE, readOnly)}
             />
             <FieldError id={`${formId}-code-err`} message={errors.TERM_CONDITION_CODE} />
           </div>
 
-          {/* 2. SL No */}
+          {/* 2. Sort Order */}
           <div className={'sm:col-span-3'}>
             <label
-              htmlFor={`${formId}-sl-no`}
+              htmlFor={`${formId}-sort-order`}
               className={'block text-xs font-semibold text-gray-700 mb-1'}
             >
-              SL No
+              Sort Order
             </label>
             <input
-              id={`${formId}-sl-no`}
-              name={'SL_NO'}
+              id={`${formId}-sort-order`}
+              name={'SORT_ORDER'}
               type={'number'}
               min={'0'}
               step={'1'}
               readOnly={readOnly}
-              value={values.SL_NO ?? ''}
-              onChange={(e) => onChange('SL_NO', e.target.value)}
+              value={values.SORT_ORDER ?? ''}
+              onChange={(e) => onChange('SORT_ORDER', e.target.value)}
               placeholder={'Auto'}
-              className={inputClass(errors.SL_NO, readOnly)}
+              className={inputClass(errors.SORT_ORDER, readOnly)}
             />
-            <FieldError id={`${formId}-sl-no-err`} message={errors.SL_NO} />
+            <FieldError id={`${formId}-sort-order-err`} message={errors.SORT_ORDER} />
           </div>
 
           {/* 3. Is Active? */}

@@ -11,6 +11,9 @@ export function createDefaultSpecificationRow(index = 0) {
     SPEC_NAME: '',
     SPEC_VALUE: '',
     IS_REQUIRED: '0',
+    IS_WAR_GUAR_APPLICABLE: 'None',
+    WAR_GUAR_DETAILS: '',
+    WAR_GUAR_NO_OF_DAYS: '',
     STATUS: '1',
     SORT_ORDER: index + 1,
   }
@@ -50,12 +53,6 @@ export const initialItemMasterValues = {
   IS_ASSET_ITEM: '0',
   IS_SALES_ITEM: '0',
   SALES_RATE_TYPE: 'Item wise',
-  SALES_WARRANTY: '0',
-  SALES_GUARANTEE: '0',
-  WARRANTY_DAYS: '',
-  WARRANTY_CRITERIA: '',
-  GUARANTEE_DAYS: '',
-  GUARANTEE_CRITERIA: '',
   IS_IMPORT_ITEM: '0',
   IS_SET_ITEM: '0',
 
@@ -64,6 +61,7 @@ export const initialItemMasterValues = {
   DEPRECIATION_RATE: '',
   DEPRECIATION_FREQUENCY: '',
   ASSET_NATURE: '',
+  ASSET_NO_PRE_FIX: '',
   ASSET_OWNER_ID: '',
   ASSET_OWNER_NAME: '',
 
@@ -127,6 +125,17 @@ export function validateItemMaster(values) {
   if (isAsset && (!values.ASSET_OWNER_ID || !String(values.ASSET_OWNER_ID).trim())) {
     errors.ASSET_OWNER_ID = 'Asset Owner is required'
   }
+  if (isAsset) {
+    const rawPrefix = values.ASSET_NO_PRE_FIX != null ? String(values.ASSET_NO_PRE_FIX) : ''
+    if (!rawPrefix) {
+      errors.ASSET_NO_PRE_FIX = 'Asset No (Prefix) is required'
+    } else if (rawPrefix.length > 50) {
+      errors.ASSET_NO_PRE_FIX = 'Asset No (Prefix) cannot exceed 50 characters'
+    } else if (!/^[A-Z0-9]+$/.test(rawPrefix)) {
+      errors.ASSET_NO_PRE_FIX =
+        'Asset No (Prefix) must contain only capital letters and numbers (no spaces or special characters)'
+    }
+  }
 
   // Duplicate item validation in Item Set
   const isSet = String(values.IS_SET_ITEM) === '1' || String(values.IS_SET_ITEM).toLowerCase() === 'yes'
@@ -174,24 +183,19 @@ export function validateItemMaster(values) {
     })
   }
 
-  // Sales Warranty / Guarantee criteria word limit validation (max 1000 words)
-  const countWords = (text) => {
-    const trimmed = String(text || '').trim()
-    return trimmed ? trimmed.split(/\s+/).length : 0
-  }
-  const isSalesWarranty =
-    isSales &&
-    (String(values.SALES_WARRANTY) === '1' ||
-      String(values.SALES_WARRANTY).toLowerCase() === 'yes')
-  if (isSalesWarranty && countWords(values.WARRANTY_CRITERIA) > 1000) {
-    errors.WARRANTY_CRITERIA = 'Warranty Criteria cannot exceed 1000 words'
-  }
-  const isSalesGuarantee =
-    isSales &&
-    (String(values.SALES_GUARANTEE) === '1' ||
-      String(values.SALES_GUARANTEE).toLowerCase() === 'yes')
-  if (isSalesGuarantee && countWords(values.GUARANTEE_CRITERIA) > 1000) {
-    errors.GUARANTEE_CRITERIA = 'Guarantee Criteria cannot exceed 1000 words'
+  // Validate Warranty / Guarantee No. of Days on Item Specifications when applicable
+  if (!isSet && isAsset && Array.isArray(values.ITEM_SPECIFICATIONS)) {
+    values.ITEM_SPECIFICATIONS.forEach((row, idx) => {
+      const warGuarType = String(row?.IS_WAR_GUAR_APPLICABLE || 'None').trim()
+      if (warGuarType !== 'Warranty' && warGuarType !== 'Guarantee') return
+      const rawDays = String(row?.WAR_GUAR_NO_OF_DAYS ?? '').trim()
+      if (rawDays !== '') {
+        const parsed = Number(rawDays)
+        if (!Number.isInteger(parsed) || parsed < 0) {
+          errors[`SPEC_DAYS_${idx}`] = 'No. of Days must be a non-negative integer'
+        }
+      }
+    })
   }
 
   return {

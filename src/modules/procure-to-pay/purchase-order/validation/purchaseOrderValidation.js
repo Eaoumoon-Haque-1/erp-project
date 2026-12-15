@@ -18,7 +18,7 @@ export const initialPurchaseOrderValues = {
   SUPPLIER_ID: '',
   SUPPLIER_NAME: '',
   SUPPLIER_ADDRESS: '',
-  SUBJECT: '',
+  SUBJECT: 'Purchase Order',
 
   DELIVERY_DATE: '',
   PURCHASE_TYPE: 'Local',

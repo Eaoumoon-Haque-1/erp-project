@@ -165,6 +165,9 @@ function AssetDisposalList() {
       createLabel={'New'}
       createTo={'/asset/asset-disposal-retirement/create'}
       filters={filters}
+      defaultPageSize={50}
+      showPageSizeSelector
+      showSearch={false}
       columns={columns}
       rows={rows}
       loading={loading}

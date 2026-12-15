@@ -234,6 +234,7 @@ function ListPage({
   showPageSizeSelector = false,
   pageSizeOptions = [10, 25, 50, 100],
   showTotalCount = false,
+  showSearch = true,
 }) {
   const [query, setQuery] = useState('')
   const [filterValues, setFilterValues] = useState({})
@@ -440,17 +441,19 @@ function ListPage({
       <div>
         {showPageSizeSelector ? (
           <div className={'flex flex-wrap items-center justify-between gap-3 mb-2'}>
-            <input
-              type={'search'}
-              className={'erp-list-control !w-full sm:!w-64'}
-              placeholder={'Search....'}
-              aria-label={'Search records'}
-              value={query}
-              onChange={(event) => {
-                setQuery(event.target.value)
-                setCurrentPage(1)
-              }}
-            />
+            {showSearch && (
+              <input
+                type={'search'}
+                className={'erp-list-control !w-full sm:!w-64'}
+                placeholder={'Search....'}
+                aria-label={'Search records'}
+                value={query}
+                onChange={(event) => {
+                  setQuery(event.target.value)
+                  setCurrentPage(1)
+                }}
+              />
+            )}
             <div className={'flex items-center gap-2 text-xs text-gray-700 ml-auto'}>
               <span className={'font-medium'}>Show</span>
               <select
@@ -473,7 +476,7 @@ function ListPage({
               <span className={'font-medium'}>entries</span>
             </div>
           </div>
-        ) : (
+        ) : showSearch ? (
           <div className={'erp-list-search-row'}>
             <input
               type={'search'}
@@ -487,7 +490,7 @@ function ListPage({
               }}
             />
           </div>
-        )}
+        ) : null}
 
         <div className={'erp-table-wrap'}>
           {/* The wrapper owns horizontal overflow for genuinely wide tables. */}

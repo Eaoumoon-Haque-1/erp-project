@@ -100,6 +100,7 @@ function VoucherTypeMappingCreate() {
       listTo={listPath}
       tableName={AFM_V_TYPE_P_TYPE_MAP_TABLE}
       submitLabel={'Submit'}
+      skipConfirm
       hideActions
       onSubmit={handleSubmit}
       onValidate={() =>

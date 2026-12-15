@@ -20,6 +20,11 @@ export const procureToPayMenu = [
         path: '/procure-to-pay/material-received',
       },
       {
+        label: 'Pending MRR for Asset',
+        key: 'pending-mrr-for-asset',
+        path: '/procure-to-pay/pending-mrr-for-asset',
+      },
+      {
         label: 'Procurement Settings',
         key: 'procurement-settings',
         children: [

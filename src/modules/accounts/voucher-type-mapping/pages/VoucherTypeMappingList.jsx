@@ -8,6 +8,7 @@ import { getApiErrorMessage } from '../../../../api/errors'
 import useAuth from '../../../../auth/useAuth'
 import ListPage from '../../../../components/shared/ListPage'
 import ListRowActions from '../../../../components/shared/ListRowActions'
+import { afmLookupData } from '../../../../config/afmLookupData'
 import { businessGroupsApi } from '../../../super-admin/business-group/api/businessGroupApi'
 import { businessUnitsApi } from '../../../super-admin/business-unit/api/businessUnitApi'
 import { afmLookupApi } from '../../afm-lookup/api/afmLookupApi'
@@ -25,30 +26,16 @@ const createPath = '/accounts/voucher-setup/voucher-type-mapping/create'
 const columns = [
   {
     key: 'VOUCHER_TYPE_VALUE',
-    label: 'Voucher Type',
-    render: (value, row) => (
-      <div className={'flex items-center gap-1.5'}>
-        <span className={'font-medium text-gray-800'}>{value || '-'}</span>
-        {row.VOUCHER_TYPE_CODE && (
-          <span className={'px-1.5 py-0.2 rounded bg-teal-50 text-teal-700 text-[10px] font-mono font-semibold'}>
-            {row.VOUCHER_TYPE_CODE}
-          </span>
-        )}
-      </div>
+    label: `Voucher Type (${afmLookupData.voucherType})`,
+    render: (value) => (
+      <span className={'font-medium text-gray-800'}>{value || '-'}</span>
     ),
   },
   {
     key: 'PAYMENT_TYPE_VALUE',
-    label: 'Payment Type',
-    render: (value, row) => (
-      <div className={'flex items-center gap-1.5'}>
-        <span className={'font-medium text-gray-800'}>{value || '-'}</span>
-        {row.PAYMENT_TYPE_CODE && (
-          <span className={'px-1.5 py-0.2 rounded bg-blue-50 text-blue-700 text-[10px] font-mono font-semibold'}>
-            {row.PAYMENT_TYPE_CODE}
-          </span>
-        )}
-      </div>
+    label: `Payment Type (${afmLookupData.paymentType})`,
+    render: (value) => (
+      <span className={'font-medium text-gray-800'}>{value || '-'}</span>
     ),
   },
   {
@@ -218,7 +205,6 @@ function VoucherTypeMappingList() {
         map.set(val.toLowerCase(), {
           value: val,
           label: val,
-          code: item.valueCode || '',
         })
       }
     })
@@ -228,7 +214,6 @@ function VoucherTypeMappingList() {
         map.set(val.toLowerCase(), {
           value: val,
           label: val,
-          code: row.VOUCHER_TYPE_CODE || '',
         })
       }
     })
@@ -243,7 +228,6 @@ function VoucherTypeMappingList() {
         map.set(val.toLowerCase(), {
           value: val,
           label: val,
-          code: item.valueCode || '',
         })
       }
     })
@@ -253,7 +237,6 @@ function VoucherTypeMappingList() {
         map.set(val.toLowerCase(), {
           value: val,
           label: val,
-          code: row.PAYMENT_TYPE_CODE || '',
         })
       }
     })
@@ -264,40 +247,30 @@ function VoucherTypeMappingList() {
     () => [
       {
         key: 'VOUCHER_TYPE_VALUE',
-        label: 'Search by Voucher Type',
-        placeholder: '--Search by Voucher Type--',
+        label: `Search by Voucher Type (${afmLookupData.voucherType})`,
+        placeholder: `--Search by Voucher Type (${afmLookupData.voucherType})--`,
         options: voucherTypeOptions,
         searchable: true,
         matches: (row, value) => {
           const query = String(value ?? '').trim().toLowerCase()
           if (!query) return true
-          return (
-            String(row.VOUCHER_TYPE_VALUE ?? '')
-              .toLowerCase()
-              .includes(query) ||
-            String(row.VOUCHER_TYPE_CODE ?? '')
-              .toLowerCase()
-              .includes(query)
-          )
+          return String(row.VOUCHER_TYPE_VALUE ?? '')
+            .toLowerCase()
+            .includes(query)
         },
       },
       {
         key: 'PAYMENT_TYPE_VALUE',
-        label: 'Search by Payment Type',
-        placeholder: '--Search by Payment Type--',
+        label: `Search by Payment Type (${afmLookupData.paymentType})`,
+        placeholder: `--Search by Payment Type (${afmLookupData.paymentType})--`,
         options: paymentTypeOptions,
         searchable: true,
         matches: (row, value) => {
           const query = String(value ?? '').trim().toLowerCase()
           if (!query) return true
-          return (
-            String(row.PAYMENT_TYPE_VALUE ?? '')
-              .toLowerCase()
-              .includes(query) ||
-            String(row.PAYMENT_TYPE_CODE ?? '')
-              .toLowerCase()
-              .includes(query)
-          )
+          return String(row.PAYMENT_TYPE_VALUE ?? '')
+            .toLowerCase()
+            .includes(query)
         },
       },
       {
@@ -350,8 +323,9 @@ function VoucherTypeMappingList() {
 
   return (
     <ListPage
-      defaultPageSize={10}
+      defaultPageSize={50}
       showPageSizeSelector
+      showSearch={false}
       showTotalCount
       title={'Voucher and Payment Type Mapping List'}
       createLabel={'New Mapping'}

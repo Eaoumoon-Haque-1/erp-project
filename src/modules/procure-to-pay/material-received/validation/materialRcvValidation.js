@@ -1,5 +1,5 @@
 /**
- * @file Validation schema and initial values for Material Received (purchase_material_rcv).
+ * @file Validation schema and initial values for Material Received (purchase_mrr).
  */
 
 export const initialMaterialRcvValues = {

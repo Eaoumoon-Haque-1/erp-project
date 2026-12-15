@@ -142,6 +142,7 @@ function ItemAttributeCreate() {
       listTo={listPath}
       actions={[{ label: 'Bulk Entry', to: `${listPath}/bulk-create`, variant: 'primary' }]}
       submitLabel={'Save'}
+      hideCreate
       hideActions
       onSubmit={handleSubmit}
       onValidate={handleValidate}

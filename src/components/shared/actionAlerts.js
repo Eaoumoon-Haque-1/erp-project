@@ -138,7 +138,7 @@ const nextPaint = () => new Promise((resolve) => requestAnimationFrame(resolve))
 
 export async function runConfirmedFormSubmit(
   event,
-  { action = 'create', entityName = 'Record', successText } = {},
+  { action = 'create', entityName = 'Record', successText, skipConfirm = false } = {},
   submitHandler,
 ) {
   event.preventDefault()
@@ -156,8 +156,10 @@ export async function runConfirmedFormSubmit(
     return false
   }
 
-  const confirmed = await confirmAction({ action, entityName })
-  if (!confirmed) return false
+  if (!skipConfirm) {
+    const confirmed = await confirmAction({ action, entityName })
+    if (!confirmed) return false
+  }
 
   const token = beginAction({ action, entityName })
   try {

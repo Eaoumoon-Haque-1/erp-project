@@ -96,6 +96,9 @@ export function mapPurchaseOrderFromApi(record, userMap = new Map(), empMap = ne
                 ITEM_SPEC_ID: sp.itemSpecId != null ? String(sp.itemSpecId) : '',
                 ITEM_SPEC_NAME: sp.itemSpecName || '',
                 ITEM_SPEC_VALUE: sp.itemSpecValue || '',
+                IS_WAR_GUAR_APPLICABLE: normalizeWarGuarApplicable(sp.isWarGuarApplicable),
+                WAR_GUAR_DETAILS: sp.warGuarDetails || '',
+                WAR_GUAR_NO_OF_DAYS: sp.warGuarNoOfDays != null ? String(sp.warGuarNoOfDays) : '',
                 STATUS: sp.status != null ? String(sp.status) : '1',
               }))
             : [],
@@ -106,7 +109,7 @@ export function mapPurchaseOrderFromApi(record, userMap = new Map(), empMap = ne
       ? record.termsConditions.map((tc, idx) => ({
           _key: `po-tc-${tc.id ?? idx}`,
           ID: tc.id != null ? String(tc.id) : '',
-          SL_NO: tc.slNo != null ? String(tc.slNo) : String(idx + 1),
+          SORT_ORDER: tc.sortOrder != null ? String(tc.sortOrder) : String(idx + 1),
           TERM_CONDITION_CODE: tc.termConditionCode || '',
           TERM_CONDITION: tc.termCondition || '',
           STATUS: tc.status != null ? String(tc.status) : '1',
@@ -131,32 +134,100 @@ export function mapPurchaseOrderFromApi(record, userMap = new Map(), empMap = ne
   }
 }
 
+export function normalizeWarGuarApplicable(value) {
+  const clean = String(value || '').trim().toLowerCase()
+  if (clean === 'warranty') return 'Warranty'
+  if (clean === 'guarantee') return 'Guarantee'
+  return 'None'
+}
+
+export function buildPurchaseOrderSpecSummary(specRows = []) {
+  const groups = new Map()
+  ;(Array.isArray(specRows) ? specRows : []).forEach((s) => {
+    if (!s) return
+    const val = String(s.ITEM_SPEC_VALUE ?? s.itemSpecValue ?? '').trim()
+    const warGuarType = normalizeWarGuarApplicable(
+      s.IS_WAR_GUAR_APPLICABLE ?? s.isWarGuarApplicable,
+    )
+    const isWarGuar = warGuarType === 'Warranty' || warGuarType === 'Guarantee'
+    const warGuarDetails = isWarGuar
+      ? String(s.WAR_GUAR_DETAILS ?? s.warGuarDetails ?? '').trim()
+      : ''
+    const rawDaysVal = s.WAR_GUAR_NO_OF_DAYS ?? s.warGuarNoOfDays
+    const rawDays =
+      isWarGuar && rawDaysVal !== '' && rawDaysVal != null ? String(rawDaysVal).trim() : ''
+
+    if (!val && !isWarGuar) return
+
+    const itemLabel = String(s.ITEM_NAME ?? s.itemName ?? '').trim() || 'Item'
+    const specLabel = String(s.ITEM_SPEC_NAME ?? s.itemSpecName ?? '').trim()
+    let entry = val ? (specLabel ? `${specLabel} = ${val}` : val) : specLabel || ''
+
+    if (isWarGuar) {
+      const wgDetailsAndDays = [warGuarDetails, rawDays ? `${rawDays} Days` : '']
+        .filter(Boolean)
+        .join(', ')
+      const wgText = wgDetailsAndDays ? `${warGuarType}: ${wgDetailsAndDays}` : warGuarType
+      entry = entry ? `${entry} [${wgText}]` : `[${wgText}]`
+    }
+
+    if (!entry) return
+    if (!groups.has(itemLabel)) {
+      groups.set(itemLabel, [])
+    }
+    groups.get(itemLabel).push(entry)
+  })
+
+  return Array.from(groups.entries())
+    .map(
+      ([itemLabel, entries]) =>
+        `Item Name: ${itemLabel} , Item Specifications - ${entries.join(', ')}.`,
+    )
+    .join('\n')
+}
+
 export function mapPurchaseOrderItemToApi(it) {
   const qty = toNumericOrNull(it.QTY)
   const price = toNumericOrNull(it.PRICE)
   const totalPrice =
     toNumericOrNull(it.TOTAL_PRICE) ??
     (qty != null && price != null ? Number((qty * price).toFixed(2)) : null)
+  const rawSpecSummary = it.ITEM_SPECIFICATION ? String(it.ITEM_SPECIFICATION).trim() : ''
+  const itemSpecification = rawSpecSummary
+    ? rawSpecSummary.length > 1000
+      ? `${rawSpecSummary.slice(0, 997)}...`
+      : rawSpecSummary
+    : null
 
   return {
     id: it.ID ? Number(it.ID) : null,
     purchaseReqDtlsId: it.PURCHASE_REQ_DTLS_ID ? Number(it.PURCHASE_REQ_DTLS_ID) : null,
     itemId: it.ITEM_ID ? Number(it.ITEM_ID) : null,
-    itemSpecification: it.ITEM_SPECIFICATION ? String(it.ITEM_SPECIFICATION).trim() : null,
+    itemSpecification,
     itemUomId: it.ITEM_UOM_ID ? Number(it.ITEM_UOM_ID) : null,
     qty,
     price,
     totalPrice,
     status: it.STATUS !== '' && it.STATUS != null ? Number(it.STATUS) : 1,
     specDtls: Array.isArray(it.SPEC_DTLS)
-      ? it.SPEC_DTLS.filter((sp) => sp && sp.ITEM_SPEC_ID).map((sp, sIdx) => ({
-          id: sp.ID ? Number(sp.ID) : null,
-          slNo: sp.SL_NO != null ? Number(sp.SL_NO) : sIdx + 1,
-          itemId: sp.ITEM_ID ? Number(sp.ITEM_ID) : it.ITEM_ID ? Number(it.ITEM_ID) : null,
-          itemSpecId: Number(sp.ITEM_SPEC_ID),
-          itemSpecValue: sp.ITEM_SPEC_VALUE != null ? String(sp.ITEM_SPEC_VALUE).trim() : '',
-          status: sp.STATUS !== '' && sp.STATUS != null ? Number(sp.STATUS) : 1,
-        }))
+      ? it.SPEC_DTLS.filter((sp) => sp && sp.ITEM_SPEC_ID).map((sp, sIdx) => {
+          const warGuarType = normalizeWarGuarApplicable(sp.IS_WAR_GUAR_APPLICABLE)
+          const isApplicable = warGuarType === 'Warranty' || warGuarType === 'Guarantee'
+          return {
+            id: sp.ID ? Number(sp.ID) : null,
+            slNo: sp.SL_NO != null ? Number(sp.SL_NO) : sIdx + 1,
+            itemId: sp.ITEM_ID ? Number(sp.ITEM_ID) : it.ITEM_ID ? Number(it.ITEM_ID) : null,
+            itemSpecId: Number(sp.ITEM_SPEC_ID),
+            itemSpecValue: sp.ITEM_SPEC_VALUE != null ? String(sp.ITEM_SPEC_VALUE).trim() : '',
+            isWarGuarApplicable: warGuarType,
+            warGuarDetails: isApplicable ? String(sp.WAR_GUAR_DETAILS || '').trim() || null : null,
+            warGuarNoOfDays:
+              isApplicable && sp.WAR_GUAR_NO_OF_DAYS !== '' && sp.WAR_GUAR_NO_OF_DAYS != null
+                ? toNumericOrNull(sp.WAR_GUAR_NO_OF_DAYS)
+                : null,
+            status: sp.STATUS !== '' && sp.STATUS != null ? Number(sp.STATUS) : 1,
+          }
+        })
       : [],
   }
 }
@@ -164,9 +235,9 @@ export function mapPurchaseOrderItemToApi(it) {
 export function mapPurchaseOrderTermToApi(t, index = 0) {
   return {
     id: t.ID ? Number(t.ID) : null,
-    slNo:
-      t.SL_NO !== '' && t.SL_NO != null && !Number.isNaN(Number(t.SL_NO))
-        ? Math.floor(Number(t.SL_NO))
+    sortOrder:
+      t.SORT_ORDER !== '' && t.SORT_ORDER != null && !Number.isNaN(Number(t.SORT_ORDER))
+        ? Math.floor(Number(t.SORT_ORDER))
         : index + 1,
     termConditionCode: t.TERM_CONDITION_CODE ? String(t.TERM_CONDITION_CODE).trim() : null,
     termCondition: t.TERM_CONDITION ? String(t.TERM_CONDITION).trim() : null,

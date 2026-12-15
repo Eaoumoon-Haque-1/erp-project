@@ -29,6 +29,12 @@ function formatDateDdMmYyyy(val) {
   return str
 }
 
+function formatStoreNameOnly(val) {
+  const str = String(val || '').trim()
+  if (!str) return '-'
+  return str.replace(/\s*\([^)]+\)\s*$/, '').trim() || str
+}
+
 const columns = [
   {
     key: 'MR_NO',
@@ -47,24 +53,56 @@ const columns = [
     render: (value) => value || '-',
   },
   {
-    key: 'REFERENCE_TYPE',
-    label: 'Reference Type',
+    key: 'ITEMS',
+    label: 'Item Name (Order Qty) (PO No)',
     render: (value, row) => {
-      if (!value) return '-'
-      if (String(value).trim().toLowerCase() === 'purchase order' && row?.PO_NO) {
-        return (
-          <span>
-            {value} <span className={'font-mono font-semibold text-teal-700'}>({row.PO_NO})</span>
+      const items = Array.isArray(value) ? value : []
+      const isPoRef =
+        String(row?.REFERENCE_TYPE || '').trim().toLowerCase() === 'purchase order' ||
+        Boolean(row?.PURCHASE_ORDER_ID)
+      const fallbackPoNo = isPoRef ? String(row?.PO_NO || '').trim() : ''
+      if (items.length === 0) {
+        return fallbackPoNo ? (
+          <span className={'font-bold font-mono'} style={{ color: 'oklch(0.74 0.21 151.05)' }}>
+            [{fallbackPoNo}]
           </span>
+        ) : (
+          '-'
         )
       }
-      return value
+      return (
+        <div className={'space-y-0.5 text-xs'}>
+          {items.map((it, idx) => {
+            const name = it.ITEM_NAME || `Item #${it.ITEM_ID || idx + 1}`
+            const poNo = String(it.PO_NO || '').trim() || fallbackPoNo
+            const qty = it.QTY !== '' && it.QTY != null ? Number(it.QTY) : 0
+            const unit = it.ITEM_UOM_NAME ? ` ${it.ITEM_UOM_NAME}` : ''
+            return (
+              <div key={it._key || it.ID || idx} className={'whitespace-nowrap'}>
+                <span className={'font-medium text-gray-800'}>{name}</span>{' '}
+                <span className={'text-blue-600 font-semibold'}>
+                  ({qty}
+                  {unit})
+                </span>
+                {poNo && (
+                  <span
+                    className={'font-bold font-mono ml-1'}
+                    style={{ color: 'oklch(0.74 0.21 151.05)' }}
+                  >
+                    [{poNo}]
+                  </span>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      )
     },
   },
   {
     key: 'ITEM_STORE_NAME',
     label: 'Item Store',
-    render: (value) => value || '-',
+    render: (value) => formatStoreNameOnly(value),
   },
   {
     key: 'SUPPLIER_NAME',
@@ -169,6 +207,29 @@ function MaterialRcvList() {
     return vals.map((v) => ({ value: v, label: v }))
   }, [rows])
 
+  const poNoOptions = useMemo(() => {
+    const set = new Set()
+    rows.forEach((r) => {
+      const isPoRef =
+        String(r.REFERENCE_TYPE ?? '').trim().toLowerCase() === 'purchase order' ||
+        Boolean(r.PURCHASE_ORDER_ID)
+      if (isPoRef && r.PO_NO) {
+        set.add(String(r.PO_NO).trim())
+      }
+      if (Array.isArray(r.ITEMS)) {
+        r.ITEMS.forEach((it) => {
+          if (it?.PO_NO && (isPoRef || it?.PURCHASE_ORDER_DTLS_ID)) {
+            set.add(String(it.PO_NO).trim())
+          }
+        })
+      }
+    })
+    return Array.from(set)
+      .filter(Boolean)
+      .sort((a, b) => a.localeCompare(b))
+      .map((v) => ({ value: v, label: v }))
+  }, [rows])
+
   const mrByOptions = useMemo(() => {
     const vals = Array.from(new Set(rows.map((r) => r.MR_BY_NAME).filter(Boolean))).sort((a, b) =>
       a.localeCompare(b),
@@ -177,9 +238,13 @@ function MaterialRcvList() {
   }, [rows])
 
   const storeOptions = useMemo(() => {
-    const vals = Array.from(new Set(rows.map((r) => r.ITEM_STORE_NAME).filter(Boolean))).sort(
-      (a, b) => a.localeCompare(b),
-    )
+    const vals = Array.from(
+      new Set(
+        rows
+          .map((r) => (r.ITEM_STORE_NAME ? formatStoreNameOnly(r.ITEM_STORE_NAME) : ''))
+          .filter((v) => v && v !== '-'),
+      ),
+    ).sort((a, b) => a.localeCompare(b))
     return vals.map((v) => ({ value: v, label: v }))
   }, [rows])
 
@@ -270,6 +335,31 @@ function MaterialRcvList() {
         },
       },
       {
+        key: 'PO_NO',
+        label: 'PO No',
+        placeholder: '--Select/Write PO No--',
+        searchable: true,
+        options: poNoOptions,
+        matches: (row, value) => {
+          const q = String(value ?? '').trim().toLowerCase()
+          if (!q) return true
+          const isPoRef =
+            String(row.REFERENCE_TYPE ?? '').trim().toLowerCase() === 'purchase order' ||
+            Boolean(row.PURCHASE_ORDER_ID)
+          if (isPoRef && String(row.PO_NO ?? '').toLowerCase().includes(q)) {
+            return true
+          }
+          return (
+            Array.isArray(row.ITEMS) &&
+            row.ITEMS.some(
+              (it) =>
+                (isPoRef || it?.PURCHASE_ORDER_DTLS_ID) &&
+                String(it?.PO_NO ?? '').toLowerCase().includes(q),
+            )
+          )
+        },
+      },
+      {
         key: 'MR_BY_NAME',
         label: 'Received By',
         placeholder: '--Select/Write Received By--',
@@ -319,7 +409,7 @@ function MaterialRcvList() {
         },
       },
     ],
-    [mrNoOptions, mrByOptions, storeOptions, supplierOptions],
+    [mrNoOptions, poNoOptions, mrByOptions, storeOptions, supplierOptions],
   )
 
   return (
@@ -330,8 +420,9 @@ function MaterialRcvList() {
       loading={loading}
       filters={filters}
       hideFilterPlaceholderOptions
-      defaultPageSize={10}
+      defaultPageSize={50}
       showPageSizeSelector
+      showSearch={false}
       showTotalCount
       columns={columns}
       rows={rows}

@@ -12,15 +12,16 @@ import { departmentsApi } from '../../../hris/department/api/departmentApi'
 import { departmentGroupsApi } from '../../../hris/department-group/api/departmentGroupApi'
 import { employeesApi } from '../../../hris/employee-information/api/employeeApi'
 import { itemStoreApi } from '../../../item/item-store/api/itemStoreApi'
+import { materialRcvApi } from '../../../procure-to-pay/material-received/api/materialRcvApi'
 import { assetLocationsApi } from '../../../../api/assetLocation'
 import { suppliersApi } from '../../../../api/supplier'
 import { readAuthSession } from '../../../../api/authStorage'
+import { normalizeWarGuarApplicable } from '../../../procure-to-pay/purchase-order/data/purchaseOrderApiMapper'
 import {
   ALLOCATION_TYPE_OPTIONS,
   ASSET_CONDITION_OPTIONS,
   ASSET_STATUS_OPTIONS,
   GUARANTEE_PROVIDER_TYPE_OPTIONS,
-  PURCHASE_THROUGH_OPTIONS,
   USAGE_STATUS_OPTIONS,
   WARRANTY_PROVIDER_TYPE_OPTIONS,
   WARRANTY_TERMS_OPTIONS,
@@ -31,7 +32,6 @@ export {
   ASSET_CONDITION_OPTIONS,
   ASSET_STATUS_OPTIONS,
   GUARANTEE_PROVIDER_TYPE_OPTIONS,
-  PURCHASE_THROUGH_OPTIONS,
   USAGE_STATUS_OPTIONS,
   USAGE_STATUS_OPTIONS as USAGES_STATUS_OPTIONS,
   WARRANTY_PROVIDER_TYPE_OPTIONS,
@@ -94,6 +94,7 @@ export async function loadAssetBookRegisterReferences(buId, bgId) {
     rawLocations,
     rawStores,
     rawSuppliers,
+    rawMaterialRcvs,
   ] = await Promise.all([
     itemMasterApi.list(itemMasterParams).catch(() => []),
     itemMasterApi.list().catch(() => []),
@@ -113,6 +114,7 @@ export async function loadAssetBookRegisterReferences(buId, bgId) {
       .list(buIdParam ? { buId: buIdParam, status: 1 } : { status: 1 })
       .catch(() => []),
     suppliersApi.list(buIdParam).catch(() => []),
+    materialRcvApi.list(itemMasterParams).catch(() => []),
   ])
 
   const lookupValuesList = Array.isArray(rawLookupValues)
@@ -423,6 +425,11 @@ export async function loadAssetBookRegisterReferences(buId, bgId) {
               lookupNameByIdMap.get(specId) ||
               (specId ? `Spec #${specId}` : '')
 
+            const warGuarType = normalizeWarGuarApplicable(
+              spec.isWarGuarApplicable ?? spec.is_war_guar_applicable,
+            )
+            const isWarGuarApplicable = warGuarType === 'Warranty' || warGuarType === 'Guarantee'
+            const rawDays = spec.warGuarNoOfDays ?? spec.war_guar_no_of_days
             specificationTemplates.push({
               key: `${setRow.id ?? setIdx}::${spec.id ?? specIdx}::${childItemId}::${specId}`,
               ITEM_SET_ID: setRow.id != null ? String(setRow.id) : '',
@@ -432,6 +439,14 @@ export async function loadAssetBookRegisterReferences(buId, bgId) {
               SPEC_NAME: specName,
               ITEM_SPEC_ID: specId,
               SPEC_VALUE: '',
+              IS_WAR_GUAR_APPLICABLE: warGuarType,
+              WAR_GUAR_DETAILS: isWarGuarApplicable
+                ? String(spec.warGuarDetails ?? spec.war_guar_details ?? '')
+                : '',
+              WAR_GUAR_NO_OF_DAYS:
+                isWarGuarApplicable && rawDays != null && String(rawDays) !== ''
+                  ? String(rawDays)
+                  : '',
               IS_REQUIRED: '1',
             })
           })
@@ -476,6 +491,11 @@ export async function loadAssetBookRegisterReferences(buId, bgId) {
           if (seenSpecNames.has(normName)) return
           seenSpecNames.add(normName)
 
+          const warGuarType = normalizeWarGuarApplicable(
+            spec.isWarGuarApplicable ?? spec.is_war_guar_applicable,
+          )
+          const isWarGuarApplicable = warGuarType === 'Warranty' || warGuarType === 'Guarantee'
+          const rawDays = spec.warGuarNoOfDays ?? spec.war_guar_no_of_days
           specificationTemplates.push({
             key: `direct-map::${spec.id ?? specIdx}::${id}::${specId}`,
             ITEM_SET_ID: '',
@@ -485,6 +505,14 @@ export async function loadAssetBookRegisterReferences(buId, bgId) {
             SPEC_NAME: specName,
             ITEM_SPEC_ID: specId,
             SPEC_VALUE: '',
+            IS_WAR_GUAR_APPLICABLE: warGuarType,
+            WAR_GUAR_DETAILS: isWarGuarApplicable
+              ? String(spec.warGuarDetails ?? spec.war_guar_details ?? '')
+              : '',
+            WAR_GUAR_NO_OF_DAYS:
+              isWarGuarApplicable && rawDays != null && String(rawDays) !== ''
+                ? String(rawDays)
+                : '',
             IS_REQUIRED: '1',
           })
         })
@@ -518,6 +546,9 @@ export async function loadAssetBookRegisterReferences(buId, bgId) {
           SPEC_NAME: specName,
           ITEM_SPEC_ID: resolvedSpecId,
           SPEC_VALUE: '',
+          IS_WAR_GUAR_APPLICABLE: 'None',
+          WAR_GUAR_DETAILS: '',
+          WAR_GUAR_NO_OF_DAYS: '',
           IS_REQUIRED: '1',
         })
       })
@@ -607,6 +638,9 @@ export async function loadAssetBookRegisterReferences(buId, bgId) {
             SPEC_NAME: spec.specName,
             ITEM_SPEC_ID: itemSpecId,
             SPEC_VALUE: '',
+            IS_WAR_GUAR_APPLICABLE: 'None',
+            WAR_GUAR_DETAILS: '',
+            WAR_GUAR_NO_OF_DAYS: '',
             IS_REQUIRED: '1',
           })
         })
@@ -760,6 +794,32 @@ export async function loadAssetBookRegisterReferences(buId, bgId) {
       }
     })
 
+  const mrrOptions = (Array.isArray(rawMaterialRcvs) ? rawMaterialRcvs : rawMaterialRcvs?.data || [])
+    .filter((m) => {
+      const isActive = String(m.status ?? m.STATUS ?? '') === '1'
+      const mBgId = String(m.bgId ?? m.bg_id ?? '')
+      const mBuId = String(m.buId ?? m.bu_id ?? '')
+      const matchesBg = effectiveBgId && mBgId ? mBgId === String(effectiveBgId) : true
+      const matchesBu = effectiveBuId && mBuId ? mBuId === String(effectiveBuId) : true
+      return isActive && matchesBg && matchesBu
+    })
+    .map((m) => {
+      const id = String(m.id ?? m.ID ?? '')
+      const mrNo = String(m.mrNo ?? m.mr_no ?? '').trim()
+      const mrDate = String(m.mrDate ?? m.mr_date ?? '').slice(0, 10)
+      return {
+        value: id,
+        label: mrNo || id,
+        mrNo,
+        mrDate,
+        purchaseOrderId: m.purchaseOrderId != null ? String(m.purchaseOrderId) : '',
+        purchaseOrderNo: String(m.poNo ?? m.po_no ?? '').trim(),
+        supplierId: m.supplierId != null ? String(m.supplierId) : '',
+        supplierName: String(m.supplierName ?? m.supplier_name ?? '').trim(),
+      }
+    })
+    .sort((a, b) => Number(b.value) - Number(a.value))
+
   return {
     itemOptions,
     categoryOptions,
@@ -768,7 +828,7 @@ export async function loadAssetBookRegisterReferences(buId, bgId) {
     locationOptions,
     storeOptions,
     supplierOptions,
-    purchaseThroughOptions: PURCHASE_THROUGH_OPTIONS,
+    mrrOptions,
     unitOptions: ASSET_UNIT_OPTIONS,
     allocationTypeOptions: ALLOCATION_TYPE_OPTIONS,
     usageStatusOptions: USAGE_STATUS_OPTIONS,

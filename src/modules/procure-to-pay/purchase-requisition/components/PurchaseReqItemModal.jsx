@@ -33,6 +33,7 @@ function PurchaseReqItemModal({
   onClose,
   itemOptions = [],
   selectedStoreId = '',
+  prDate = '',
   uomOptions = [],
   initialItem = null,
   onSave = () => {},
@@ -43,9 +44,15 @@ function PurchaseReqItemModal({
   const [uomName, setUomName] = useState('')
   const [qty, setQty] = useState('')
   const [priority, setPriority] = useState('Medium')
+  const [requiredDate, setRequiredDate] = useState('')
   const [specRows, setSpecRows] = useState([])
   const [errors, setErrors] = useState({})
   const [saving, setSaving] = useState(false)
+
+  const now = new Date()
+  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  const prDateStr = String(prDate || '').trim()
+  const minRequiredDate = prDateStr && prDateStr > todayStr ? prDateStr : todayStr
 
   useEffect(() => {
     if (!open) return
@@ -56,6 +63,7 @@ function PurchaseReqItemModal({
       setUomName(initialItem.ITEM_UOM_NAME || '')
       setQty(initialItem.QTY != null ? String(initialItem.QTY) : '')
       setPriority(initialItem.PRIORITY || 'Medium')
+      setRequiredDate(initialItem.REQUIRED_DATE || '')
 
       // Merge saved spec values with item's specification templates if needed
       const matchedOpt = itemOptions.find((o) => String(o.value) === String(initialItem.ITEM_ID))
@@ -91,6 +99,7 @@ function PurchaseReqItemModal({
       setUomName('')
       setQty('')
       setPriority('Medium')
+      setRequiredDate('')
       setSpecRows([])
     }
     setErrors({})
@@ -164,6 +173,15 @@ function PurchaseReqItemModal({
       nextErrors.QTY = 'Qty must be greater than 0'
     }
 
+    if (requiredDate && String(requiredDate).trim()) {
+      const reqDateStr = String(requiredDate).trim()
+      if (prDateStr && reqDateStr < prDateStr) {
+        nextErrors.REQUIRED_DATE = 'Required Date cannot be earlier than Requisition Date'
+      } else if (reqDateStr < todayStr) {
+        nextErrors.REQUIRED_DATE = 'Required Date cannot be earlier than current date'
+      }
+    }
+
     specRows.forEach((row, idx) => {
       const isReq = String(row.IS_REQUIRED ?? '1') === '1'
       if (isReq && !String(row.ITEM_SPEC_VALUE || '').trim()) {
@@ -195,6 +213,7 @@ function PurchaseReqItemModal({
       ITEM_UOM_NAME: resolvedUomName,
       QTY: String(qty),
       PRIORITY: priority,
+      REQUIRED_DATE: requiredDate ? String(requiredDate).trim() : '',
       STATUS: initialItem?.STATUS ?? '1',
       SPEC_DTLS: normalizedSpecs,
     }
@@ -229,7 +248,7 @@ function PurchaseReqItemModal({
             </h4>
           </div>
 
-          <div className={'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-start'}>
+          <div className={'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 items-start'}>
             {/* 1. Item Dropdown */}
             <div>
               <label className={'block text-xs font-semibold text-gray-700 mb-1'}>
@@ -302,7 +321,43 @@ function PurchaseReqItemModal({
               )}
             </div>
 
-            {/* 4. Priority */}
+            {/* 4. Required Date */}
+            <div>
+              <label className={'block text-xs font-semibold text-gray-700 mb-1'}>
+                Required Date
+              </label>
+              <input
+                type={'date'}
+                min={minRequiredDate}
+                value={requiredDate}
+                onChange={(e) => {
+                  const nextVal = e.target.value
+                  setRequiredDate(nextVal)
+                  const clean = String(nextVal || '').trim()
+                  if (clean && prDateStr && clean < prDateStr) {
+                    setErrors((prev) => ({
+                      ...prev,
+                      REQUIRED_DATE: 'Required Date cannot be earlier than Requisition Date',
+                    }))
+                  } else if (clean && clean < todayStr) {
+                    setErrors((prev) => ({
+                      ...prev,
+                      REQUIRED_DATE: 'Required Date cannot be earlier than current date',
+                    }))
+                  } else if (errors.REQUIRED_DATE) {
+                    setErrors((prev) => ({ ...prev, REQUIRED_DATE: undefined }))
+                  }
+                }}
+                className={`w-full h-8 px-2.5 py-1 border rounded text-xs text-gray-800 focus:outline-none focus:ring-1 focus:ring-teal-500 focus:border-teal-500 ${
+                  errors.REQUIRED_DATE ? 'border-rose-500 bg-rose-50/20' : 'border-gray-300 bg-white'
+                }`}
+              />
+              {errors.REQUIRED_DATE && (
+                <p className={'text-xs text-rose-600 mt-1 font-medium'}>{errors.REQUIRED_DATE}</p>
+              )}
+            </div>
+
+            {/* 5. Priority */}
             <div>
               <label className={'block text-xs font-semibold text-gray-700 mb-1'}>
                 Priority

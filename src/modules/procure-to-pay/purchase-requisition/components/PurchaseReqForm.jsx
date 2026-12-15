@@ -38,6 +38,14 @@ function approvalStatusBadgeClass(status) {
   return 'bg-slate-100 text-slate-700 border-slate-200'
 }
 
+function formatDisplayDateDdMmYyyy(val) {
+  const str = String(val || '').trim()
+  if (!str) return '-'
+  const match = str.match(/^(\d{4})-(\d{2})-(\d{2})/)
+  if (match) return `${match[3]}-${match[2]}-${match[1]}`
+  return str
+}
+
 function formatAuditDateTime(value) {
   if (!value) return '-'
   const date = new Date(value)
@@ -81,10 +89,6 @@ function PurchaseReqForm({
   const [dragOverItemIndex, setDragOverItemIndex] = useState(null)
 
   const reqItems = Array.isArray(values.ITEMS) ? values.ITEMS : []
-  const now = new Date()
-  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-  const prDateStr = String(values.PR_DATE || '').trim()
-  const minRequiredDate = prDateStr && prDateStr > todayStr ? prDateStr : todayStr
   const selectedStoreId = String(values.ITEM_STORE_ID || '').trim()
   const hasMandatoryHeaderData = Boolean(
     String(values.PR_DATE || '').trim() &&
@@ -264,7 +268,7 @@ function PurchaseReqForm({
           </div>
         </div>
 
-        {/* Row 2: Item Store, Required Date, Is Active? */}
+        {/* Row 2: Item Store, Is Active?, Approval Status */}
         <div className={'grid grid-cols-1 sm:grid-cols-12 gap-4 items-start'}>
           {/* 4. Item Store (Dropdown) */}
           <div className={'sm:col-span-4'}>
@@ -301,30 +305,8 @@ function PurchaseReqForm({
             <FieldError id={`${formId}-item-store-err`} message={errors.ITEM_STORE_ID} />
           </div>
 
-          {/* 5. Required Date */}
+          {/* 5. Is Active? */}
           <div className={'sm:col-span-3'}>
-            <label
-              htmlFor={`${formId}-required-date`}
-              className={'block text-xs font-semibold text-gray-700 mb-1'}
-            >
-              Required Date
-            </label>
-            <input
-              id={`${formId}-required-date`}
-              name={'REQUIRED_DATE'}
-              type={'date'}
-              min={readOnly ? undefined : minRequiredDate}
-              readOnly={readOnly}
-              disabled={readOnly}
-              value={values.REQUIRED_DATE || ''}
-              onChange={(e) => onChange('REQUIRED_DATE', e.target.value)}
-              className={inputClass(errors.REQUIRED_DATE, readOnly)}
-            />
-            <FieldError id={`${formId}-required-date-err`} message={errors.REQUIRED_DATE} />
-          </div>
-
-          {/* 6. Is Active? */}
-          <div className={'sm:col-span-2'}>
             <label className={'block text-xs font-semibold text-gray-700 mb-1'}>
               Is Active?
             </label>
@@ -453,6 +435,7 @@ function PurchaseReqForm({
                 <th className={'py-2.5 px-3 min-w-[300px]'}>Item Specifications</th>
                 <th className={'py-2.5 px-3 w-24'}>Unit</th>
                 <th className={'py-2.5 px-3 w-20 text-center'}>Qty</th>
+                <th className={'py-2.5 px-3 w-28 text-center'}>Required Date</th>
                 <th className={'py-2.5 px-3 w-24 text-center'}>Priority</th>
                 {!readOnly && <th className={'py-2.5 px-3 w-28 text-center'}>Action</th>}
               </tr>
@@ -461,7 +444,7 @@ function PurchaseReqForm({
               {reqItems.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={readOnly ? 6 : 8}
+                    colSpan={readOnly ? 7 : 9}
                     className={'py-6 text-center text-gray-400 italic'}
                   >
                     {readOnly
@@ -545,6 +528,11 @@ function PurchaseReqForm({
                       <td className={'py-2.5 px-3'}>
                         <div className={'px-2.5 py-1.5 rounded border border-gray-200 bg-gray-100 text-gray-800 font-mono font-bold text-center'}>
                           {it.QTY || '-'}
+                        </div>
+                      </td>
+                      <td className={'py-2.5 px-3'}>
+                        <div className={'px-2.5 py-1.5 rounded border border-gray-200 bg-gray-100 text-gray-800 font-medium text-center whitespace-nowrap'}>
+                          {formatDisplayDateDdMmYyyy(it.REQUIRED_DATE)}
                         </div>
                       </td>
                       <td className={'py-2.5 px-3'}>
@@ -649,6 +637,7 @@ function PurchaseReqForm({
         }}
         itemOptions={modalItemOptions}
         selectedStoreId={selectedStoreId}
+        prDate={values.PR_DATE || ''}
         uomOptions={uomOptions}
         initialItem={editingItemIndex != null ? reqItems[editingItemIndex] : null}
         onSave={handleSaveItem}

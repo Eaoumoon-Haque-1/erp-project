@@ -264,6 +264,9 @@ function LocationMasterList() {
       createLabel={'New'}
       createTo={'/asset/location-master/create'}
       filters={filters}
+      defaultPageSize={50}
+      showPageSizeSelector
+      showSearch={false}
       columns={columns}
       rows={rows}
       loading={loading}

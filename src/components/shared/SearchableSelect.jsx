@@ -15,6 +15,7 @@ function SearchableSelect({
   error = false,
   allowClear = true,
   hidePlaceholderOption = false,
+  hideOptionCode = false,
   fallbackDisplay = '',
   onChange = () => {},
   className = '',
@@ -303,7 +304,7 @@ function SearchableSelect({
                   >
                     <div className={'flex items-center gap-1.5 truncate'}>
                       <span className={'truncate'}>{optLabel}</span>
-                      {opt.code && (
+                      {!hideOptionCode && opt.code && (
                         <span
                           className={
                             'px-1.5 py-0.2 rounded bg-gray-100 text-gray-600 text-[10px] font-mono font-semibold shrink-0'
