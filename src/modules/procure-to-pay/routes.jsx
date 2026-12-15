@@ -11,6 +11,10 @@ import PoTermsCondCreate from './purchase-order-terms-cond/pages/PoTermsCondCrea
 import PoTermsCondEdit from './purchase-order-terms-cond/pages/PoTermsCondEdit'
 import PoTermsCondList from './purchase-order-terms-cond/pages/PoTermsCondList'
 import PoTermsCondView from './purchase-order-terms-cond/pages/PoTermsCondView'
+import PurchaseCsCreate from './purchase-cs/pages/PurchaseCsCreate'
+import PurchaseCsEdit from './purchase-cs/pages/PurchaseCsEdit'
+import PurchaseCsList from './purchase-cs/pages/PurchaseCsList'
+import PurchaseCsView from './purchase-cs/pages/PurchaseCsView'
 import PurchaseOrderCreate from './purchase-order/pages/PurchaseOrderCreate'
 import PurchaseOrderEdit from './purchase-order/pages/PurchaseOrderEdit'
 import PurchaseOrderList from './purchase-order/pages/PurchaseOrderList'
@@ -52,6 +56,22 @@ export const procureToPayRoutes = [
   {
     path: 'procure-to-pay/purchase-order/:id/edit',
     element: <PurchaseOrderEdit />,
+  },
+  {
+    path: 'procure-to-pay/purchase-cs',
+    element: <PurchaseCsList />,
+  },
+  {
+    path: 'procure-to-pay/purchase-cs/create',
+    element: <PurchaseCsCreate />,
+  },
+  {
+    path: 'procure-to-pay/purchase-cs/:id/view',
+    element: <PurchaseCsView />,
+  },
+  {
+    path: 'procure-to-pay/purchase-cs/:id/edit',
+    element: <PurchaseCsEdit />,
   },
   {
     path: 'procure-to-pay/material-received',

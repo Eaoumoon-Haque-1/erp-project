@@ -24,6 +24,8 @@ function PurchaseOrderItemModal({
   open,
   onClose,
   poNo = '',
+  docLabel = 'Order',
+  hidePriceFields = false,
   itemOptions = [],
   allItemOptions = [],
   selectedStoreId = '',
@@ -280,9 +282,11 @@ function PurchaseOrderItemModal({
     } else if (isPurchaseReqRef && maxQty != null && qtyNum > maxQty) {
       nextErrors.QTY = `Qty cannot exceed remaining requisition qty (${maxQty})`
     }
-    const priceNum = Number(price)
-    if (price === '' || Number.isNaN(priceNum) || priceNum < 0) {
-      nextErrors.PRICE = 'Price is required'
+    if (!hidePriceFields) {
+      const priceNum = Number(price)
+      if (price === '' || Number.isNaN(priceNum) || priceNum < 0) {
+        nextErrors.PRICE = 'Price is required'
+      }
     }
 
     specRows.forEach((row, idx) => {
@@ -330,7 +334,7 @@ function PurchaseOrderItemModal({
 
     const resolvedUomName =
       uomName || uomOptions.find((u) => String(u.value) === String(uomId))?.label || ''
-    const resolvedTotal = totalPrice || calcTotalPrice(qty, price)
+    const resolvedTotal = hidePriceFields ? '' : (totalPrice || calcTotalPrice(qty, price))
 
     const itemData = {
       _key: initialItem?._key || `po-item-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -343,8 +347,8 @@ function PurchaseOrderItemModal({
       ITEM_UOM_ID: uomId,
       ITEM_UOM_NAME: resolvedUomName,
       QTY: String(qty),
-      PRICE: String(price),
-      TOTAL_PRICE: String(resolvedTotal),
+      PRICE: hidePriceFields ? '' : String(price),
+      TOTAL_PRICE: hidePriceFields ? '' : String(resolvedTotal),
       STATUS: initialItem?.STATUS ?? '1',
       SPEC_DTLS: normalizedSpecs,
     }
@@ -364,8 +368,8 @@ function PurchaseOrderItemModal({
 
   const cleanPoNo = String(poNo || '').trim()
   const modalTitle = initialItem
-    ? `Edit Item for Order${cleanPoNo ? ` (${cleanPoNo})` : ''}`
-    : `Add New Item for Order${cleanPoNo ? ` (${cleanPoNo})` : ''}`
+    ? `Edit Item for ${docLabel}${cleanPoNo ? ` (${cleanPoNo})` : ''}`
+    : `Add New Item for ${docLabel}${cleanPoNo ? ` (${cleanPoNo})` : ''}`
 
   const modalContent = (
     <Modal
@@ -428,7 +432,7 @@ function PurchaseOrderItemModal({
           </div>
 
           {/* Row 2: Unit, Qty, Price, Total Price */}
-          <div className={'grid grid-cols-2 sm:grid-cols-4 gap-3 items-start'}>
+          <div className={`grid grid-cols-2 ${hidePriceFields ? 'sm:grid-cols-2' : 'sm:grid-cols-4'} gap-3 items-start`}>
             {/* 2. Unit */}
             <div>
               <label className={'block text-xs font-semibold text-gray-700 mb-1'}>
@@ -472,43 +476,47 @@ function PurchaseOrderItemModal({
               )}
             </div>
 
-            {/* 4. Price */}
-            <div>
-              <label className={'block text-xs font-semibold text-gray-700 mb-1'}>
-                Price<span className={'text-rose-500 ml-0.5'}>*</span>
-              </label>
-              <input
-                type={'number'}
-                min={'0'}
-                step={'any'}
-                value={price}
-                onChange={(e) => handlePriceChange(e.target.value)}
-                placeholder={'Enter Price'}
-                className={`w-full h-8 px-2.5 py-1 border rounded text-xs text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-teal-500 focus:border-teal-500 ${
-                  errors.PRICE ? 'border-rose-500 bg-rose-50/20' : 'border-gray-300 bg-white'
-                }`}
-              />
-              {errors.PRICE && (
-                <p className={'text-xs text-rose-600 mt-1 font-medium'}>{errors.PRICE}</p>
-              )}
-            </div>
+            {!hidePriceFields && (
+              <>
+                {/* 4. Price */}
+                <div>
+                  <label className={'block text-xs font-semibold text-gray-700 mb-1'}>
+                    Price<span className={'text-rose-500 ml-0.5'}>*</span>
+                  </label>
+                  <input
+                    type={'number'}
+                    min={'0'}
+                    step={'any'}
+                    value={price}
+                    onChange={(e) => handlePriceChange(e.target.value)}
+                    placeholder={'Enter Price'}
+                    className={`w-full h-8 px-2.5 py-1 border rounded text-xs text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-teal-500 focus:border-teal-500 ${
+                      errors.PRICE ? 'border-rose-500 bg-rose-50/20' : 'border-gray-300 bg-white'
+                    }`}
+                  />
+                  {errors.PRICE && (
+                    <p className={'text-xs text-rose-600 mt-1 font-medium'}>{errors.PRICE}</p>
+                  )}
+                </div>
 
-            {/* 5. Total Price */}
-            <div>
-              <label className={'block text-xs font-semibold text-gray-700 mb-1'}>
-                Total Price
-              </label>
-              <input
-                type={'text'}
-                value={totalPrice}
-                readOnly
-                tabIndex={-1}
-                placeholder={'0.00'}
-                className={
-                  'w-full h-8 px-2.5 py-1 border border-gray-300 rounded text-xs bg-gray-100 text-gray-800 font-semibold cursor-not-allowed focus:outline-none'
-                }
-              />
-            </div>
+                {/* 5. Total Price */}
+                <div>
+                  <label className={'block text-xs font-semibold text-gray-700 mb-1'}>
+                    Total Price
+                  </label>
+                  <input
+                    type={'text'}
+                    value={totalPrice}
+                    readOnly
+                    tabIndex={-1}
+                    placeholder={'0.00'}
+                    className={
+                      'w-full h-8 px-2.5 py-1 border border-gray-300 rounded text-xs bg-gray-100 text-gray-800 font-semibold cursor-not-allowed focus:outline-none'
+                    }
+                  />
+                </div>
+              </>
+            )}
           </div>
         </div>
 

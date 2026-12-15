@@ -255,6 +255,21 @@ function PendingMrrAssetList() {
     return vals.map((v) => ({ value: v, label: v }))
   }, [rows])
 
+  const itemNameOptions = useMemo(() => {
+    const set = new Set()
+    rows.forEach((r) => {
+      if (Array.isArray(r.ITEMS)) {
+        r.ITEMS.forEach((it) => {
+          const name = String(it?.ITEM_NAME || '').trim()
+          if (name) set.add(name)
+        })
+      }
+    })
+    return Array.from(set)
+      .sort((a, b) => a.localeCompare(b))
+      .map((v) => ({ value: v, label: v }))
+  }, [rows])
+
   const storeOptions = useMemo(() => {
     const vals = Array.from(
       new Set(
@@ -390,6 +405,21 @@ function PendingMrrAssetList() {
         },
       },
       {
+        key: 'ITEM_NAME',
+        label: 'Item Name',
+        placeholder: '--Select/Write Item Name--',
+        searchable: true,
+        options: itemNameOptions,
+        matches: (row, value) => {
+          const q = String(value ?? '').trim().toLowerCase()
+          if (!q) return true
+          return (
+            Array.isArray(row.ITEMS) &&
+            row.ITEMS.some((it) => String(it?.ITEM_NAME ?? '').toLowerCase().includes(q))
+          )
+        },
+      },
+      {
         key: 'ITEM_STORE_NAME',
         label: 'Item Store',
         placeholder: '--Select/Write Item Store--',
@@ -427,7 +457,7 @@ function PendingMrrAssetList() {
         },
       },
     ],
-    [mrNoOptions, poNoOptions, mrByOptions, storeOptions, supplierOptions],
+    [mrNoOptions, poNoOptions, mrByOptions, itemNameOptions, storeOptions, supplierOptions],
   )
 
   return (
