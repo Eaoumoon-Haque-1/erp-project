@@ -1,108 +1,202 @@
-/** @file API-backed Department list page. */
-import { useEffect, useState } from 'react'
+/**
+ * @file Department List page (mirrors ItemSpecificationList).
+ * Displays all departments scoped to logged-in user's bg_id and bu_id with search filters and actions.
+ */
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getApiErrorMessage } from '../../../../api/errors'
 import useAuth from '../../../../auth/useAuth'
 import ListPage from '../../../../components/shared/ListPage'
 import ListRowActions from '../../../../components/shared/ListRowActions'
-import { departmentGroupsApi } from '../../department-group/api/departmentGroupApi'
+import { showError } from '../../../../components/shared/actionAlerts'
 import { departmentsApi } from '../api/departmentApi'
 import { mapDepartmentFromApi, mapDepartmentToApi } from '../data/departmentApiMapper'
 
-const basePath = '/hris/employee-settings/department'
+const listPath = '/hris/employee-settings/department'
+const bulkCreatePath = `${listPath}/bulk-create`
 
 const columns = [
-  { key: 'DEPARTMENT_NAME', label: 'Department Name' },
-  { key: 'SHORT_NAME', label: 'Short Name', render: (value) => value || 'N/A' },
-  { key: 'SORT_ORDER', label: 'Sort Order', render: (value) => value || 'N/A' },
+  {
+    key: 'DEPARTMENT_NAME',
+    label: 'Department Name',
+    render: (value) => <span className={'font-bold text-gray-900'}>{value || '-'}</span>,
+  },
+  {
+    key: 'SHORT_NAME',
+    label: 'Short Name',
+    render: (value) => <span className={'font-medium text-gray-700'}>{value || '-'}</span>,
+  },
+  {
+    key: 'SORT_ORDER',
+    label: 'Sort Order',
+    render: (value) => <span className={'font-mono text-gray-700'}>{value ?? '-'}</span>,
+  },
   {
     key: 'STATUS',
     label: 'Status',
-    render: (value) => <span className={['inline-flex rounded-[5px] px-[5px] py-[3px] text-xs font-bold leading-none text-white shadow-sm', value === '1' ? 'bg-action-success' : 'bg-action-danger'].join(' ')}>{value === '1' ? 'Active' : 'Inactive'}</span>,
+    render: (value) => (
+      <span
+        className={[
+          'inline-flex rounded-[4px] px-2 py-0.5 text-[11px] font-bold leading-none',
+          String(value) === '1' ? 'bg-emerald-600 text-white' : 'bg-gray-400 text-white',
+        ].join(' ')}
+      >
+        {String(value) === '1' ? 'Active' : 'Inactive'}
+      </span>
+    ),
   },
 ]
-
-const filters = [
-  { key: 'DEPARTMENT_NAME', label: 'Search by Department Name', placeholder: '--Search by Department Name--', searchable: true, matches: (row, value) => row.DEPARTMENT_NAME.toLowerCase().includes(value.toLowerCase()) },
-  { key: 'STATUS', label: 'Search by Status', placeholder: '--Search by Status--', options: [{ label: 'Active', value: '1' }, { label: 'Inactive', value: '0' }] },
-]
-
-function bySortOrder(left, right) {
-  const leftOrder = Number(left.SORT_ORDER)
-  const rightOrder = Number(right.SORT_ORDER)
-  const safeLeftOrder = Number.isFinite(leftOrder) ? leftOrder : Number.POSITIVE_INFINITY
-  const safeRightOrder = Number.isFinite(rightOrder) ? rightOrder : Number.POSITIVE_INFINITY
-
-  return safeLeftOrder - safeRightOrder
-    || left.DEPARTMENT_NAME.localeCompare(right.DEPARTMENT_NAME)
-}
 
 function DepartmentList() {
   const navigate = useNavigate()
   const { session } = useAuth()
-  const sessionGroupId = String(session?.bgId ?? '')
-  const sessionBusinessUnitId = String(session?.buId ?? '')
-  const hasSessionScope = Boolean(sessionGroupId && sessionBusinessUnitId)
+  const sessionBuId = String(session?.buId ?? session?.businessUnitId ?? '').trim()
+  const sessionBgId = String(session?.bgId ?? session?.businessGroupId ?? '').trim()
+
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    if (!hasSessionScope) return undefined
-
     let active = true
-    Promise.all([
-      departmentsApi.list(sessionGroupId),
-      departmentGroupsApi.list(),
-    ])
-      .then(([departments, assignments]) => {
+    setLoading(true)
+
+    const params = {}
+    if (sessionBuId) params.buId = sessionBuId
+    if (sessionBgId) params.bgId = sessionBgId
+
+    departmentsApi
+      .list(params)
+      .then((data) => {
         if (!active) return
-
-        const assignedDepartmentIds = new Set(
-          assignments
-            .filter((assignment) =>
-              String(assignment.buId ?? '') === sessionBusinessUnitId
-              && Number(assignment.status ?? 1) === 1)
-            .map((assignment) => String(assignment.deptId ?? '')),
-        )
-
-        setRows(
-          departments
-            .filter((department) => assignedDepartmentIds.has(String(department.id ?? '')))
-            .map((department) => mapDepartmentFromApi(department))
-            .sort(bySortOrder),
-        )
+        const mapped = Array.isArray(data)
+          ? data
+              .map((d) => mapDepartmentFromApi(d))
+              .sort((a, b) => Number(b.ID || 0) - Number(a.ID || 0))
+          : []
+        setRows(mapped)
       })
-      .catch((error) => {
-        if (active) getApiErrorMessage(error, 'Unable to load Departments.')
+      .catch((err) => {
+        if (!active) return
+        showError(getApiErrorMessage(err, 'Unable to load departments.'))
+        setRows([])
       })
-      .finally(() => { if (active) setLoading(false) })
-    return () => { active = false }
-  }, [hasSessionScope, sessionBusinessUnitId, sessionGroupId])
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [sessionBuId, sessionBgId])
 
   const handleDelete = async (row) => {
     try {
       await departmentsApi.remove(row.ID)
-      setRows((current) => current.filter((item) => item.ID !== row.ID))
-    } catch (error) {
-      getApiErrorMessage(error, 'Unable to delete Department.')
+      setRows((items) => items.filter((item) => item.ID !== row.ID))
+      return true
+    } catch (err) {
+      const msg = getApiErrorMessage(err, 'Unable to delete department.')
+      showError(msg)
+      throw new Error(msg, { cause: err })
     }
   }
 
   const handleStatusChange = async (row) => {
     try {
-      const updated = await departmentsApi.update(row.ID, mapDepartmentToApi({ ...row, STATUS: row.STATUS === '1' ? '0' : '1' }))
-      setRows((current) => current.map((item) => item.ID === row.ID
-        ? mapDepartmentFromApi(updated, new Map([[row.BG_ID, row.GROUP_NAME]]))
-        : item))
-    } catch (error) {
-      getApiErrorMessage(error, 'Unable to update Department status.')
+      const newStatus = String(row.STATUS) === '1' ? '0' : '1'
+      const updated = { ...row, STATUS: newStatus }
+      await departmentsApi.update(row.ID, mapDepartmentToApi(updated))
+      setRows((items) =>
+        items.map((item) => (item.ID === row.ID ? { ...item, STATUS: newStatus } : item)),
+      )
+      return true
+    } catch (err) {
+      const msg = getApiErrorMessage(err, 'Unable to change status.')
+      showError(msg)
+      throw new Error(msg, { cause: err })
     }
   }
 
+  const deptNameOptions = useMemo(() => {
+    const names = Array.from(new Set(rows.map((r) => r.DEPARTMENT_NAME).filter(Boolean))).sort()
+    return names.map((name) => ({ value: name, label: name }))
+  }, [rows])
+
+  const shortNameOptions = useMemo(() => {
+    const shorts = Array.from(new Set(rows.map((r) => r.SHORT_NAME).filter(Boolean))).sort()
+    return shorts.map((name) => ({ value: name, label: name }))
+  }, [rows])
+
+  const filters = useMemo(
+    () => [
+      {
+        key: 'DEPARTMENT_NAME',
+        label: 'Search by Department Name',
+        placeholder: '--Select/Write Department Name--',
+        searchable: true,
+        hidePlaceholderOption: true,
+        options: deptNameOptions,
+        matches: (row, value) => {
+          const q = String(value ?? '').trim().toLowerCase()
+          if (!q) return true
+          return String(row.DEPARTMENT_NAME ?? '').toLowerCase().includes(q)
+        },
+      },
+      {
+        key: 'SHORT_NAME',
+        label: 'Search by Short Name',
+        placeholder: '--Select/Write Short Name--',
+        searchable: true,
+        hidePlaceholderOption: true,
+        options: shortNameOptions,
+        matches: (row, value) => {
+          const q = String(value ?? '').trim().toLowerCase()
+          if (!q) return true
+          return String(row.SHORT_NAME ?? '').toLowerCase().includes(q)
+        },
+      },
+      {
+        key: 'STATUS',
+        label: 'Status',
+        placeholder: '--Select Status--',
+        hidePlaceholderOption: true,
+        options: [
+          { value: '1', label: 'Active' },
+          { value: '0', label: 'Inactive' },
+        ],
+        matches: (row, value) => {
+          if (value === '' || value == null) return true
+          return String(row.STATUS) === String(value)
+        },
+      },
+    ],
+    [deptNameOptions, shortNameOptions],
+  )
+
   return (
-    <ListPage title={'Department List'} createLabel={'New'} createTo={`${basePath}/create`} filters={filters} columns={columns} rows={hasSessionScope ? rows : []} loading={hasSessionScope && loading} renderActions={(row) => (
-      <ListRowActions row={row} onView={() => navigate(`${basePath}/${row.ID}/view`)} onEdit={() => navigate(`${basePath}/${row.ID}/edit`)} onDelete={handleDelete} onStatusChange={handleStatusChange} />
-    )} />
+    <ListPage
+      title={'Department'}
+      actions={[{ label: 'Bulk Entry', to: bulkCreatePath, variant: 'primary' }]}
+      loading={loading}
+      filters={filters}
+      hideFilterPlaceholderOptions
+      defaultPageSize={50}
+      showPageSizeSelector
+      showSearch={false}
+      showTotalCount
+      columns={columns}
+      rows={rows}
+      renderActions={(row) => (
+        <ListRowActions
+          row={row}
+          entityName={'Department'}
+          onView={() => navigate(`${listPath}/${row.ID}/view`)}
+          onEdit={() => navigate(`${listPath}/${row.ID}/edit`)}
+          onDelete={handleDelete}
+          onStatusChange={handleStatusChange}
+        />
+      )}
+    />
   )
 }
 

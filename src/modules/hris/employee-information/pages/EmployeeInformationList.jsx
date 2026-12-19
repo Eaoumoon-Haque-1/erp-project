@@ -1,4 +1,4 @@
-﻿/**
+/**
  * @file List-page controller for Employee Information.
  * Sections: filter/column/temporary-row configuration, row handlers, and ListPage composition.
  * Edit here when list columns, filters, navigation, API rows, or enabled actions change.
@@ -109,32 +109,49 @@ function EmployeeInformationList() {
   // from the login session). A session without a unit id (e.g. a group-level
   // admin) still sees every unit.
   const { session } = useAuth()
-  const userBuId = session?.buId ?? null
+  const sessionBgId = String(session?.bgId ?? session?.businessGroupId ?? '').trim()
+  const sessionBuId = String(session?.buId ?? session?.businessUnitId ?? '').trim()
 
   useEffect(() => {
     let active = true
-    Promise.all([employeesApi.list(userBuId), loadEmployeeReferences()])
+    setLoading(true)
+
+    if (!sessionBgId || !sessionBuId) {
+      setRows([])
+      setLoading(false)
+      return () => { active = false }
+    }
+
+    Promise.all([
+      employeesApi.list({ bgId: sessionBgId, buId: sessionBuId }),
+      loadEmployeeReferences({ bgId: sessionBgId, buId: sessionBuId }),
+    ])
       .then(([records, referenceResult]) => {
         if (!active) return
         const names = createEmployeeReferenceNames(referenceResult.references)
-        setRows(records.map((record) => mapEmployeeListFromApi(record, names)))
+        const scopedRecords = (Array.isArray(records) ? records : []).filter(
+          (record) =>
+            String(record.bgId ?? '') === sessionBgId &&
+            String(record.buId ?? '') === sessionBuId,
+        )
+        setRows(scopedRecords.map((record) => mapEmployeeListFromApi(record, names)))
         setOptions(referenceResult.options)
       })
       .catch((error) => getApiErrorMessage(error, 'Unable to load Employees.'))
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [userBuId])
+  }, [sessionBgId, sessionBuId])
 
   const filters = useMemo(() => [
     // The Business Unit filter only makes sense when the user can see several units.
-    ...(userBuId ? [] : [
+    ...(sessionBuId ? [] : [
       { key: 'BUSINESS_UNIT_ID', label: 'Business Unit', placeholder: '--Search by Business Unit--', options: options.businessUnitOptions || [] },
     ]),
     { key: 'DEPARTMENT_ID', label: 'Department', placeholder: '--Search by Department--', searchable: true,
       options: [...new Map(rows.filter((row) => row.DEPARTMENT_ID && row.DEPARTMENT_NAME)
         .map((row) => [row.DEPARTMENT_ID, { value: row.DEPARTMENT_ID, label: row.DEPARTMENT_NAME }])).values()] },
     { key: 'EMPLOYMENT_STATUS', label: 'Employment Status', placeholder: '--Search by Employment Status--', options: options.employmentStatusOptions || [] },
-  ], [options, rows, userBuId])
+  ], [options, rows, sessionBuId])
 
   return (
     <ListPage

@@ -1,8 +1,9 @@
-﻿/**
+/**
  * @file Controlled form presentation for Employee Information.
  * Sections: field helpers, feature field groups, validation display, and exported form component.
  * Receive values/errors/callbacks through props; saving, navigation, and API calls stay in the page.
  */
+import { getTodayIsoDate, shiftIsoDate } from "../../../../utils/dateFormat";
 import EmployeeField from "./EmployeeField";
 import EmployeePhotoField from "./EmployeePhotoField";
 import EmployeeSectionCard from "./EmployeeSectionCard";
@@ -39,20 +40,6 @@ import {
 const yesNoOptions = [
   { value: "NO", label: "No" },
   { value: "YES", label: "Yes" },
-];
-
-const workScheduleOptions = [
-  { value: "FULL_TIME", label: "Full Time" },
-  { value: "PART_TIME", label: "Part Time" },
-  { value: "SHIFT", label: "Shift" },
-  { value: "FLEXIBLE", label: "Flexible" },
-];
-
-const probationStatusOptions = [
-  { value: "IN_PROGRESS", label: "In-Progress" },
-  { value: "COMPLETED", label: "Completed" },
-  { value: "EXTENDED", label: "Extended" },
-  { value: "NOT_APPLICABLE", label: "Not Applicable" },
 ];
 
 const contactOwnerOptions = [
@@ -121,6 +108,8 @@ function EmployeeInformationForm({
   onAddRow,
   onRemoveRow,
   onReorderRows,
+  onDateReject,
+  onRowDateReject,
   referenceOptions = {},
   showBusinessUnitField = true,
   businessUnitReadOnly = false,
@@ -139,6 +128,8 @@ function EmployeeInformationForm({
     educationLevelOptions = defaultEducationLevelOptions,
     employmentStatusOptions = defaultEmploymentStatusOptions,
     employmentTypeOptions = defaultEmploymentTypeOptions,
+    workScheduleOptions = [],
+    probationStatusOptions = [],
     genderOptions = defaultGenderOptions,
     nationalityOptions = defaultNationalityOptions,
     religionOptions = defaultReligionOptions,
@@ -149,9 +140,15 @@ function EmployeeInformationForm({
   const selectedUnit = businessUnitOptions.find(
     (item) => item.value === values.BUSINESS_UNIT_ID,
   );
-  const selectedGroupId = selectedUnit?.bgId;
+  const selectedGroupId = values.BG_ID || selectedUnit?.bgId;
   const forSelectedGroup = (items) => items.filter(
     (item) => !selectedGroupId || !item.bgId || item.bgId === selectedGroupId,
+  );
+  const forSelectedScope = (items) => forSelectedGroup(items).filter(
+    (item) =>
+      !values.BUSINESS_UNIT_ID ||
+      (!item.buId && !item.businessUnitId) ||
+      (item.buId || item.businessUnitId) === values.BUSINESS_UNIT_ID,
   );
   const groupLookupOptions = (items) => selectedGroupId
     ? items.filter((item) => item.bgId === selectedGroupId)
@@ -159,22 +156,36 @@ function EmployeeInformationForm({
   const officer = reportingOfficerOptions.find(
     (item) => item.value === values.REPORTING_OFFICER_ID,
   );
-  const departments = forSelectedGroup(departmentOptions).filter(
-    (item) =>
-      !values.BUSINESS_UNIT_ID ||
-      !item.businessUnitId ||
-      item.businessUnitId === values.BUSINESS_UNIT_ID,
-  );
+  const departments = forSelectedScope(departmentOptions);
   const designations = forSelectedGroup(designationOptions).filter(
     (item) =>
       item.businessUnitId === values.BUSINESS_UNIT_ID &&
       item.departmentId === values.DEPARTMENT_ID,
   );
-  const reportingOfficers = forSelectedGroup(reportingOfficerOptions);
-  const selectedEmploymentStatus = employmentStatusOptions.find(
+  const reportingOfficers = reportingOfficerOptions.filter((item) => {
+    if (values.ID && String(item.value) === String(values.ID)) return false;
+    if (selectedGroupId && String(item.bgId ?? "") !== String(selectedGroupId)) return false;
+    const itemBuId = String(item.buId || item.businessUnitId || "");
+    if (values.BUSINESS_UNIT_ID && itemBuId !== String(values.BUSINESS_UNIT_ID)) return false;
+    return true;
+  });
+  const reportingOfficerSelectOptions = reportingOfficers.map((item) => ({
+    value: item.value,
+    code: item.code || item.employeeId || "",
+    label:
+      item.label ||
+      (item.employeeId && item.name
+        ? `${item.employeeId}: ${item.name}`
+        : item.name || item.employeeId || item.value),
+  }));
+  const scopedEmploymentTypes = forSelectedScope(employmentTypeOptions);
+  const scopedWorkSchedules = forSelectedScope(workScheduleOptions);
+  const scopedProbationStatuses = forSelectedScope(probationStatusOptions);
+  const scopedEmploymentStatuses = forSelectedScope(employmentStatusOptions);
+  const selectedEmploymentStatus = scopedEmploymentStatuses.find(
     (item) => item.value === values.EMPLOYMENT_STATUS,
   );
-  const isSeparated = /separat|resign|terminat|retir/i.test(selectedEmploymentStatus?.label || '');
+  const todayIso = getTodayIsoDate();
   const field = (name, label, props = {}) => (
     <EmployeeField
       key={name}
@@ -183,6 +194,7 @@ function EmployeeInformationForm({
       value={values[name]}
       error={fieldErrors[name]}
       onChange={onChange}
+      onDateReject={onDateReject}
       {...props}
       readOnly={readOnly || props.readOnly}
       disabled={readOnly || props.disabled}
@@ -306,8 +318,7 @@ function EmployeeInformationForm({
       key: "DURATION",
       label: "Duration",
       type: "text",
-      min: "0.01",
-      step: "any",
+      maxLength: 150,
     },
     { key: "LOCATION", label: "Location", maxLength: 150 },
   ];
@@ -355,11 +366,18 @@ function EmployeeInformationForm({
     },
     { key: "DESIGNATION", label: "Designation", maxLength: 150 },
     { key: "DEPARTMENT", label: "Department", maxLength: 200 },
-    { key: "EMPLOYMENT_PERIOD_START_DT", label: "Start Date", type: "date" },
+    {
+      key: "EMPLOYMENT_PERIOD_START_DT",
+      label: "Start Date",
+      type: "date",
+      max: () => getTodayIsoDate(),
+    },
     {
       key: "EMPLOYMENT_PERIOD_END_DT",
       label: "End Date",
       type: "date",
+      min: (row) => row.EMPLOYMENT_PERIOD_START_DT || undefined,
+      max: () => getTodayIsoDate(),
       disabled: (row) => row.CURRENTLY_WORKING === "1",
     },
     {
@@ -380,12 +398,11 @@ function EmployeeInformationForm({
   return (
     <>
       <EmployeeSectionCard
-        title={"Employee Information"}
         className={"erp-employee-primary-section"}
       >
         <div className={"erp-employee-information-layout"}>
           <Grid className={"erp-employee-information-fields"}>
-            <CompoundFieldGroup columns={"minmax(0, 1fr) minmax(0, 1.4fr)"} ariaLabel={"Employee code and name"} compactLabels>
+            <CompoundFieldGroup columns={"minmax(0, 0.95fr) minmax(0, 1.45fr)"} ariaLabel={"Employee code and name"} compactLabels>
               {field("EMPLOYEE_ID", "ID", {
                 required: true,
                 readOnly: true,
@@ -418,10 +435,15 @@ function EmployeeInformationForm({
             {field("HIGHEST_EDUCATION_ID", "Highest Education", {
               options: toSelectOptions(educationLevelOptions),
             })}
-            {field("REPORTING_OFFICER_DISPLAY", "Reporting Officer", {
-              displayValue: officer?.name || "",
-              placeholder: "Select a reporting officer below",
-              readOnly: true,
+            {field("REPORTING_OFFICER_ID", "Reporting Officer", {
+              options: reportingOfficerSelectOptions,
+              searchable: true,
+              placeholder: "--Select Reporting Officer--",
+              displayValue:
+                officer?.label ||
+                (officer?.employeeId && officer?.name
+                  ? `${officer.employeeId}: ${officer.name}`
+                  : officer?.name || ""),
             })}
             <CompoundFieldGroup columns={"minmax(0, 1fr) minmax(0, 1fr)"} ariaLabel={"Joining and notice details"} compactLabels>
               {field("JOINING_DATE", "Joining Date", {
@@ -434,40 +456,45 @@ function EmployeeInformationForm({
                 placeholder: "Enter months",
               })}
             </CompoundFieldGroup>
-            <CompoundFieldGroup columns={"minmax(0, 1fr) minmax(0, 1fr)"} ariaLabel={"Employment details"}>
+            <CompoundFieldGroup columns={"minmax(0, 1fr) minmax(0, 1fr)"} ariaLabel={"Employment details"} compactLabels>
               {field("EMPLOYMENT_TYPE_ID", "Employment Type", {
-                options: employmentTypeOptions,
+                options: scopedEmploymentTypes,
                 placeholder: "Select...",
               })}
               {field("WORK_SCHEDULE", "Work Schedule", {
-                options: workScheduleOptions,
+                options: scopedWorkSchedules,
                 placeholder: "Select...",
               })}
             </CompoundFieldGroup>
-            <CompoundFieldGroup columns={"minmax(0, 1.35fr) minmax(78px, .45fr) minmax(0, 1.3fr)"} ariaLabel={"Probation details"}>
+            <CompoundFieldGroup columns={"minmax(0, 1.15fr) minmax(0, 0.7fr) minmax(0, 1.15fr)"} ariaLabel={"Probation details"} compactLabels>
               {field("PROBATION_STATUS", "Probation Status", {
-                options: probationStatusOptions,
+                options: scopedProbationStatuses,
                 placeholder: "Select...",
               })}
               {field("PROBATIONARY_PERIOD", "Months", {
                 type: "number",
                 min: "1",
                 step: "1",
-                placeholder: "Enter months",
+                placeholder: "Months",
               })}
-              {field("CONFIRMATION_DATE", "Completion Date", { type: "date" })}
+              {field("CONFIRMATION_DATE", "Completion Date", {
+                type: "date",
+                readOnly: true,
+                placeholder: "dd/mm/yyyy",
+              })}
             </CompoundFieldGroup>
-            <CompoundFieldGroup columns={"minmax(0, 1fr) minmax(0, 1fr)"} ariaLabel={"Employee status details"}>
+            <CompoundFieldGroup columns={"minmax(0, 1fr) minmax(0, 1fr)"} ariaLabel={"Employee status details"} compactLabels>
               {field("EMPLOYMENT_STATUS", "Employee Status", {
-                options: employmentStatusOptions,
+                options: scopedEmploymentStatuses,
                 placeholder: "Select...",
               })}
               {field("SEPARATION_DATE", "Resigned Date", {
                 type: "date",
-                disabled: !isSeparated,
+                required: Boolean(selectedEmploymentStatus?.isDateFieldRequired),
+                placeholder: "dd/mm/yyyy",
               })}
             </CompoundFieldGroup>
-            <CompoundFieldGroup columns={"minmax(0, 1fr) minmax(0, 1fr)"} ariaLabel={"Contact mobile details"}>
+            <CompoundFieldGroup columns={"minmax(0, 1.15fr) minmax(0, 0.85fr)"} ariaLabel={"Contact mobile details"} compactLabels>
               {field("OFFICE_MOBILE_NO", "Contact Mobile No", {
                 type: "tel",
                 inputMode: "numeric",
@@ -480,17 +507,18 @@ function EmployeeInformationForm({
                 placeholder: "Select...",
               })}
             </CompoundFieldGroup>
-            <CompoundFieldGroup columns={"minmax(0, 1fr) minmax(105px, .45fr)"} ariaLabel={"Contact email details"}>
+            <CompoundFieldGroup columns={"minmax(0, 1.15fr) minmax(0, 0.85fr)"} ariaLabel={"Contact email details"} compactLabels>
               {field("OFFICE_EMAIL", "Contact Email", {
                 type: "email",
                 maxLength: 150,
+                placeholder: "Enter contact email",
               })}
               {field("EMAIL_OWNER", "Email Owner", {
                 options: contactOwnerOptions,
                 placeholder: "Select...",
               })}
             </CompoundFieldGroup>
-            <CompoundFieldGroup columns={"minmax(0, 1.25fr) repeat(2, minmax(0, 1fr))"} ariaLabel={"Religion, gender, and blood group"} compactLabels>
+            <CompoundFieldGroup columns={"minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)"} ariaLabel={"Religion, gender, and blood group"} compactLabels>
               {field("RELIGION_ID", "Religion", {
                 options: toSelectOptions(religionOptions),
                 placeholder: "Select...",
@@ -583,10 +611,14 @@ function EmployeeInformationForm({
             <EmployeeSectionCard title={"Reporting Officer"}>
               <Grid>
                 {field("REPORTING_OFFICER_ID", "Reporting Officer", {
-                  options: reportingOfficers.map((item) => ({
-                    value: item.value,
-                    label: `${item.employeeId} â€” ${item.name}`,
-                  })),
+                  options: reportingOfficerSelectOptions,
+                  searchable: true,
+                  placeholder: "--Select Reporting Officer--",
+                  displayValue:
+                    officer?.label ||
+                    (officer?.employeeId && officer?.name
+                      ? `${officer.employeeId}: ${officer.name}`
+                      : officer?.name || ""),
                 })}
                 <DerivedOfficerFields officer={officer} />
               </Grid>
@@ -607,6 +639,7 @@ function EmployeeInformationForm({
                 {field("DATE_OF_BIRTH", "Date of Birth", {
                   // required: true,
                   type: "date",
+                  max: todayIso,
                 })}
                 {/* {field('BIRTH_PLACE', 'Birth Place', { required: true, maxLength: 150 })} */}
                 {field("NATIONALITY_ID", "Nationality", {
@@ -615,15 +648,20 @@ function EmployeeInformationForm({
                   disabled: !values.BUSINESS_UNIT_ID,
                 })}
                 {field("HEIGHT_ID", "Height (Feet)", {
-                  // required: true,
+                  inputMode: "decimal",
+                  decimalOnly: true,
+                  placeholder: "Enter height",
                 })}
                 {field("WEIGHT_ID", "Weight (Kg)", {
-                  // required: true,
+                  inputMode: "decimal",
+                  decimalOnly: true,
+                  placeholder: "Enter weight",
                 })}
                 {field("NID", "NID", {
-                  // required: true,
-                  maxLength: 17,
-                  placeholder: "10, 13, or 17 digits",
+                  inputMode: "numeric",
+                  digitsOnly: true,
+                  maxLength: 20,
+                  placeholder: "Enter NID",
                 })}
                 {field("PASSPORT_NO", "Passport No", { maxLength: 20 })}
                 {field("DRIVING_LICENSE_NO", "Driving License No", {
@@ -684,6 +722,8 @@ function EmployeeInformationForm({
                 {field("DATE_OF_MARRIAGE", "Date of Marriage", {
                   // required: values.MARITAL_STATUS === "Married",
                   type: "date",
+                  min: shiftIsoDate(values.DATE_OF_BIRTH, 1) || undefined,
+                  max: todayIso,
                   disabled: values.MARITAL_STATUS !== "Married",
                 })}
                 {field("NO_OF_CHILD", "No. of Child", {
@@ -834,6 +874,9 @@ function EmployeeInformationForm({
               columns={jobColumns}
               onChange={(index, key, value) =>
                 onRowChange("jobExperience", index, key, value)
+              }
+              onDateReject={(index, key, detail) =>
+                onRowDateReject?.("jobExperience", index, key, detail)
               }
               onAdd={() => onAddRow("jobExperience")}
               onRemove={(index) => onRemoveRow("jobExperience", index)}

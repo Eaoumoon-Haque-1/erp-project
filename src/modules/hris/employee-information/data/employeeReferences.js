@@ -73,23 +73,60 @@ function mappedBusinessUnitOptions(
   return [...uniqueOptions.values()]
 }
 
-export async function loadEmployeeReferences() {
+export async function loadEmployeeReferences({ bgId = '', buId = '' } = {}) {
+  const cleanBgId = String(bgId ?? '').trim()
+  const cleanBuId = String(buId ?? '').trim()
+  const scopeParams = {}
+  if (cleanBgId) scopeParams.bgId = cleanBgId
+  if (cleanBuId) scopeParams.buId = cleanBuId
+  const listParams = Object.keys(scopeParams).length > 0 ? scopeParams : undefined
+
   const [
-    businessUnits, departments, designations, departmentDesignationMappings,
-    employmentTypes, employmentStatuses, shifts, employees, levels, degrees, lookupTypes,
+    rawBusinessUnits, rawDepartments, rawDesignations, rawDepartmentDesignationMappings,
+    rawEmploymentTypes, rawEmploymentStatuses, rawShifts, rawEmployees, levels, degrees, lookupTypes,
   ] = await Promise.all([
-    businessUnitsApi.list(), departmentsApi.list(), designationsApi.list(),
-    designationDepartmentMappingsApi.list(), employmentTypesApi.list(),
-    employmentStatusesApi.list(), shiftsApi.list(), employeesApi.list(),
-    levelOfEducationsApi.list(), degreesApi.list(), hrLookupTypesApi.list(),
+    businessUnitsApi.list(),
+    departmentsApi.list(listParams),
+    designationsApi.list(listParams),
+    designationDepartmentMappingsApi.list(listParams),
+    employmentTypesApi.list(listParams),
+    employmentStatusesApi.list(cleanBuId || undefined),
+    shiftsApi.list(cleanBuId || undefined),
+    employeesApi.list(listParams),
+    levelOfEducationsApi.list(),
+    degreesApi.list(),
+    hrLookupTypesApi.list(),
   ])
+
+  const matchesScope = (item) => {
+    if (cleanBgId && item?.bgId != null && String(item.bgId) !== cleanBgId) return false
+    if (cleanBuId && item?.buId != null && String(item.buId) !== cleanBuId) return false
+    return true
+  }
+
+  const businessUnits = (Array.isArray(rawBusinessUnits) ? rawBusinessUnits : []).filter((unit) => {
+    if (cleanBgId && String(unit.bgId ?? '') !== cleanBgId) return false
+    if (cleanBuId && String(unit.id ?? '') !== cleanBuId) return false
+    return true
+  })
+  const departments = (Array.isArray(rawDepartments) ? rawDepartments : []).filter(matchesScope)
+  const designations = (Array.isArray(rawDesignations) ? rawDesignations : []).filter(matchesScope)
+  const departmentDesignationMappings = (Array.isArray(rawDepartmentDesignationMappings)
+    ? rawDepartmentDesignationMappings
+    : []).filter(matchesScope)
+  const employmentTypes = (Array.isArray(rawEmploymentTypes) ? rawEmploymentTypes : []).filter(matchesScope)
+  const employmentStatuses = (Array.isArray(rawEmploymentStatuses) ? rawEmploymentStatuses : []).filter(matchesScope)
+  const shifts = (Array.isArray(rawShifts) ? rawShifts : []).filter(matchesScope)
+  const employees = (Array.isArray(rawEmployees) ? rawEmployees : []).filter(matchesScope)
 
   const relevantLookupTypes = lookupTypes.filter((type) => (
     Object.values(lookupAliases).some((aliases) => (
       aliases.includes(normalized(type.code)) || aliases.includes(normalized(type.typeName))
     ))
   ))
-  const businessGroupIds = [...new Set(businessUnits.map((unit) => String(unit.bgId ?? '')).filter(Boolean))]
+  const businessGroupIds = cleanBgId
+    ? [cleanBgId]
+    : [...new Set(businessUnits.map((unit) => String(unit.bgId ?? '')).filter(Boolean))]
   const lookupRequests = relevantLookupTypes.flatMap((type) => {
     const typeCode = String(type.code ?? '').trim()
     if (!typeCode) return []
@@ -141,15 +178,64 @@ export async function loadEmployeeReferences() {
     genderOptions: toSelectOptions(fixedGenderOptions),
     religionOptions: toSelectOptions(fixedReligionOptions),
     bloodGroupOptions: toSelectOptions(fixedBloodGroupOptions),
-    employmentTypeOptions: employmentTypes.filter(active).map((item) => option(item.id, item.typeName)),
-    employmentStatusOptions: employmentStatuses.filter(active).map((item) => option(item.id, item.statusName)),
-    shiftOptions: shifts.filter(active).map((item) => option(item.id, item.shiftTitle, { businessUnitId: String(item.buId ?? '') })),
-    reportingOfficerOptions: employees.filter(active).map((item) => ({
-      value: String(item.id), employeeId: item.employeeCode ?? '', name: item.employeeName ?? '',
-      department: departments.find((department) => String(department.id) === String(item.deptId))?.departmentName ?? '',
-      designation: designations.find((designation) => String(designation.id) === String(item.desigId))?.designationName ?? '',
+    employmentTypeOptions: employmentTypes
+      .filter((item) => active(item) && (!item.category || String(item.category).toUpperCase() === 'ET'))
+      .map((item) => option(item.id, item.typeName, {
+        bgId: String(item.bgId ?? ''),
+        buId: String(item.buId ?? ''),
+      })),
+    workScheduleOptions: employmentTypes
+      .filter((item) => active(item) && String(item.category ?? '').toUpperCase() === 'WS')
+      .map((item) => option(item.id, item.typeName, {
+        bgId: String(item.bgId ?? ''),
+        buId: String(item.buId ?? ''),
+      })),
+    probationStatusOptions: employmentTypes
+      .filter((item) => active(item) && String(item.category ?? '').toUpperCase() === 'PS')
+      .map((item) => option(item.id, item.typeName, {
+        bgId: String(item.bgId ?? ''),
+        buId: String(item.buId ?? ''),
+      })),
+    employmentStatusOptions: (() => {
+      const esFromTypes = employmentTypes
+        .filter((item) => active(item) && String(item.category ?? '').toUpperCase() === 'ES')
+        .map((item) => option(item.id, item.typeName, {
+          bgId: String(item.bgId ?? ''),
+          buId: String(item.buId ?? ''),
+          isDateFieldRequired: Boolean(item.isDateFieldRequired),
+          dateFieldLabel: item.dateFieldLabel || '',
+        }))
+      if (esFromTypes.length > 0) return esFromTypes
+      return employmentStatuses
+        .filter(active)
+        .map((item) => option(item.id, item.statusName, {
+          bgId: String(item.bgId ?? ''),
+          buId: String(item.buId ?? ''),
+          isDateFieldRequired: false,
+        }))
+    })(),
+    shiftOptions: shifts.filter(active).map((item) => option(item.id, item.shiftTitle, {
       bgId: String(item.bgId ?? ''),
+      businessUnitId: String(item.buId ?? ''),
     })),
+    reportingOfficerOptions: employees.filter(active).map((item) => {
+      const employeeCode = String(item.employeeCode ?? '').trim()
+      const employeeName = String(item.employeeName ?? '').trim()
+      const label = employeeCode && employeeName
+        ? `${employeeCode}: ${employeeName}`
+        : (employeeName || employeeCode || String(item.id))
+      return {
+        value: String(item.id),
+        code: employeeCode,
+        employeeId: employeeCode,
+        name: employeeName,
+        label,
+        department: departments.find((department) => String(department.id) === String(item.deptId))?.departmentName ?? '',
+        designation: designations.find((designation) => String(designation.id) === String(item.desigId))?.designationName ?? '',
+        bgId: String(item.bgId ?? ''),
+        buId: String(item.buId ?? ''),
+      }
+    }),
     educationLevelOptions: levels.filter(active).map((item) => option(item.id, item.levelOfEdu)),
     degreeTitleOptions: degrees.filter(active).map((item) => option(item.id, item.degreeName, { levelOfEducationId: String(item.levelOfEduId ?? '') })),
   }
@@ -163,12 +249,18 @@ export async function loadEmployeeReferences() {
 
 export function createEmployeeReferenceNames(references = {}) {
   const toMap = (records = [], labelKey) => new Map(records.map((item) => [String(item.id), item[labelKey] ?? '']))
+  const employmentStatusNames = new Map([
+    ...(references.employmentStatuses || []).map((item) => [String(item.id), item.statusName ?? '']),
+    ...(references.employmentTypes || [])
+      .filter((item) => String(item.category ?? '').toUpperCase() === 'ES')
+      .map((item) => [String(item.id), item.typeName ?? '']),
+  ])
   return {
     businessUnits: toMap(references.businessUnits, 'businessUnit'),
     departments: toMap(references.departments, 'departmentName'),
     designations: toMap(references.designations, 'designationName'),
     employmentTypes: toMap(references.employmentTypes, 'typeName'),
-    employmentStatuses: toMap(references.employmentStatuses, 'statusName'),
+    employmentStatuses: employmentStatusNames,
     shifts: toMap(references.shifts, 'shiftTitle'),
     levels: toMap(references.levels, 'levelOfEdu'),
     employees: toMap(references.employees, 'employeeName'),

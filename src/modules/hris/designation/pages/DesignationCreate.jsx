@@ -1,112 +1,127 @@
-/** @file API-backed Designation create page. */
-import { useEffect, useRef, useState } from 'react'
+/**
+ * @file Designation Create page (mirrors DepartmentCreate / ItemSpecificationCreate).
+ * bg_id and bu_id are hidden and automatically populated from the logged-in user session.
+ */
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { applyApiFormErrors, getApiErrorMessage } from '../../../../api/errors'
+import { getApiErrorMessage } from '../../../../api/errors'
 import useAuth from '../../../../auth/useAuth'
 import FormPage from '../../../../components/shared/FormPage'
+import { showError, showSuccess } from '../../../../components/shared/actionAlerts'
 import { getNextSortOrder } from '../../../../utils/sortOrder'
-import { designationGroupsApi } from '../../designation-group/api/designationGroupApi'
-import { mapDesignationGroupToApi } from '../../designation-group/data/designationGroupApiMapper'
 import { designationsApi } from '../api/designationApi'
 import DesignationForm from '../components/DesignationForm'
 import { mapDesignationToApi } from '../data/designationApiMapper'
-import { DESIGNATION_TABLE, initialDesignationValues, validateDesignation } from '../validation/designationValidation'
+import {
+  initialDesignationValues,
+  validateDesignation,
+} from '../validation/designationValidation'
 
 const listPath = '/hris/employee-settings/designation'
 
 function DesignationCreate() {
   const navigate = useNavigate()
   const { session } = useAuth()
-  const sessionGroupId = String(session?.bgId ?? '')
-  const sessionBusinessUnitId = String(session?.buId ?? '')
-  const designationNameRef = useRef(null)
+  const sessionGroupId = String(session?.bgId ?? session?.businessGroupId ?? '').trim()
+  const sessionBuId = String(session?.buId ?? session?.businessUnitId ?? '').trim()
+  const sessionGroupName = session?.groupName || session?.businessGroupName || ''
+  const sessionBuName = session?.businessUnitName || session?.buName || ''
+
   const [values, setValues] = useState(() => ({
     ...initialDesignationValues,
-    BG_ID: sessionGroupId,
+    BG_ID: sessionGroupId || '1',
+    BU_ID: sessionBuId || '1',
+    GROUP_NAME: sessionGroupName,
+    BUSINESS_UNIT: sessionBuName,
   }))
-  const [existingDesignations, setExistingDesignations] = useState([])
-  const [businessUnitDesignations, setBusinessUnitDesignations] = useState([])
+
   const [errors, setErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
+  const [autoSortOrder, setAutoSortOrder] = useState('1')
+
+  useEffect(() => {
+    if (sessionGroupId || sessionBuId) {
+      setValues((prev) => ({
+        ...prev,
+        BG_ID: prev.BG_ID || sessionGroupId || '1',
+        BU_ID: prev.BU_ID || sessionBuId || '1',
+        GROUP_NAME: prev.GROUP_NAME || sessionGroupName,
+        BUSINESS_UNIT: prev.BUSINESS_UNIT || sessionBuName,
+      }))
+    }
+  }, [sessionGroupId, sessionBuId, sessionGroupName, sessionBuName])
 
   useEffect(() => {
     let active = true
+    const effectiveBuId = sessionBuId || values.BU_ID || '1'
+
     Promise.all([
-      designationsApi.list(sessionGroupId),
-      designationGroupsApi.list(),
-    ])
-      .then(([records, assignments]) => {
-        if (!active) return
+      designationsApi.getNextCode(effectiveBuId).catch(() => null),
+      designationsApi.list({ buId: effectiveBuId }).catch(() => []),
+    ]).then(([nextCodeRes, records]) => {
+      if (!active) return
 
-        const assignedDesignationIds = new Set(
-          assignments
-            .filter((assignment) =>
-              String(assignment.buId ?? '') === sessionBusinessUnitId
-              && Number(assignment.status ?? 1) === 1)
-            .map((assignment) => String(assignment.desigId ?? '')),
-        )
-        const scopedRecords = records.filter((record) =>
-          assignedDesignationIds.has(String(record.id ?? '')),
-        )
+      let computedSortOrder = '1'
+      if (nextCodeRes?.nextSortOrder != null) {
+        computedSortOrder = String(nextCodeRes.nextSortOrder)
+      } else if (Array.isArray(records) && records.length > 0) {
+        computedSortOrder = getNextSortOrder(records)
+      }
 
-        setExistingDesignations(records)
-        setBusinessUnitDesignations(scopedRecords)
-        setValues((current) => ({
-          ...current,
-          SORT_ORDER: getNextSortOrder(scopedRecords),
-        }))
+      setAutoSortOrder(computedSortOrder)
+
+      setValues((prev) => ({
+        ...prev,
+        SORT_ORDER: prev.SORT_ORDER || computedSortOrder,
+      }))
+    })
+
+    return () => {
+      active = false
+    }
+  }, [sessionBuId, values.BU_ID])
+
+  const handleChange = (field, value) => {
+    setValues((prev) => ({ ...prev, [field]: value }))
+    if (errors[field]) {
+      setErrors((prev) => {
+        const copy = { ...prev }
+        delete copy[field]
+        return copy
       })
-      .catch((error) => {
-        if (active) getApiErrorMessage(error, 'Unable to load existing Designations.')
-      })
-    return () => { active = false }
-  }, [sessionBusinessUnitId, sessionGroupId])
-
-  const handleChange = (event) => {
-    const { name, type, value, checked } = event.target
-    setValues((current) => ({ ...current, [name]: type === 'checkbox' ? (checked ? '1' : '0') : value }))
-    setErrors((current) => ({ ...current, [name]: undefined }))
+    }
   }
 
-  const handleSubmit = async (event) => {
-    event.preventDefault()
-    const result = validateDesignation(
-      { ...values, BG_ID: sessionGroupId },
-      existingDesignations,
-    )
-    setValues(result.values)
-    setErrors(result.errors)
-    if (!result.isValid) {
-      if (result.errors.DESIGNATION_NAME) designationNameRef.current?.focus()
-      return
+  const handleValidate = () => {
+    const validation = validateDesignation(values, { isEdit: false })
+    if (!validation.isValid) {
+      setErrors(validation.errors)
+      return false
     }
+    setErrors({})
+    return true
+  }
+
+  const handleSubmit = async (e) => {
+    e?.preventDefault?.()
+    if (!handleValidate()) return
+
+    const effectiveBgId = values.BG_ID || sessionGroupId || '1'
+    const effectiveBuId = values.BU_ID || sessionBuId || '1'
 
     setSubmitting(true)
     try {
-      const created = await designationsApi.create(mapDesignationToApi(result.values))
-      // The list shows only designations assigned to the user's Business Unit, so
-      // assign the new one right away; otherwise it would be saved but not listed.
-      // (The backend accepts an assignment only for an active designation.)
-      if (sessionBusinessUnitId && created?.id && Number(created.status ?? 1) === 1) {
-        try {
-          await designationGroupsApi.create(mapDesignationGroupToApi({
-            BG_ID: sessionGroupId,
-            BU_ID: sessionBusinessUnitId,
-            DESIG_ID: String(created.id),
-            STATUS: '1',
-          }))
-        } catch (assignError) {
-          getApiErrorMessage(
-            assignError,
-            'The Designation was saved but could not be assigned to your Business Unit. Assign it from the Edit page.',
-          )
-        }
-      }
-      navigate(listPath)
-    } catch (error) {
-      applyApiFormErrors(error, setErrors, 'Unable to create Designation.', {
-        bgId: 'BG_ID', designationName: 'DESIGNATION_NAME', shortName: 'SHORT_NAME', sortOrder: 'SORT_ORDER', status: 'STATUS',
+      const payload = mapDesignationToApi({
+        ...values,
+        BG_ID: effectiveBgId,
+        BU_ID: effectiveBuId,
       })
+      await designationsApi.create(payload)
+      showSuccess('Designation created successfully.')
+      navigate(listPath)
+    } catch (err) {
+      const msg = getApiErrorMessage(err, 'Unable to create designation.')
+      showError(msg)
     } finally {
       setSubmitting(false)
     }
@@ -115,16 +130,36 @@ function DesignationCreate() {
   const handleReset = () => {
     setValues({
       ...initialDesignationValues,
-      BG_ID: sessionGroupId,
-      SORT_ORDER: getNextSortOrder(businessUnitDesignations),
+      BG_ID: sessionGroupId || '1',
+      BU_ID: sessionBuId || '1',
+      GROUP_NAME: sessionGroupName,
+      BUSINESS_UNIT: sessionBuName,
+      SORT_ORDER: autoSortOrder,
     })
     setErrors({})
-    requestAnimationFrame(() => designationNameRef.current?.focus())
   }
 
   return (
-    <FormPage title={'Designation Create'} listTo={listPath} tableName={DESIGNATION_TABLE} onSubmit={handleSubmit} onReset={handleReset} submitting={submitting}>
-      <DesignationForm values={values} errors={errors} onChange={handleChange} designationNameRef={designationNameRef} />
+    <FormPage
+      title={'Create Designation'}
+      subtitle={'Define a new designation and sort order'}
+      backTo={listPath}
+      backLabel={'Back to List'}
+      actions={[{ label: 'Bulk Entry', to: `${listPath}/bulk-create`, variant: 'primary' }]}
+      hideCreate={true}
+      hideActions={true}
+    >
+      <DesignationForm
+        values={values}
+        errors={errors}
+        submitting={submitting}
+        readOnly={false}
+        isEdit={false}
+        onChange={handleChange}
+        onSubmit={handleSubmit}
+        onReset={handleReset}
+        onCancel={() => navigate(listPath)}
+      />
     </FormPage>
   )
 }

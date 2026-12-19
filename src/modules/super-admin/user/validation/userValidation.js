@@ -1,4 +1,4 @@
-﻿/**
+/**
  * @file Backend-facing data contract and client validation for User.
  * Sections: exact table constant, temporary options/records, initial values, normalization, and rules.
  * Keep spreadsheet table/column identifiers exact and return { values, errors, isValid }.
@@ -53,6 +53,9 @@ export const createInitialUserValues = (businessGroupId) => ({
   })(),
   BG_ID: String(businessGroupId ?? ''),
   BU_ID: '',
+  EMPLOYEE_ID: '',
+  DEPT_ID: '',
+  DESIG_ID: '',
   USER_NAME: '',
   FULL_NAME: '',
   EMAIL: '',
@@ -68,6 +71,51 @@ export const createInitialUserValues = (businessGroupId) => ({
 
 // const isBangladeshMobile = (value) => /^01[3-9]\d{8}$/.test(text(value));
 
+export function shiftIsoDate(isoDate, deltaDays) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(isoDate ?? ''))
+  if (!match) return ''
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]) + deltaDays))
+  return formatDateInput(
+    date.getUTCFullYear(),
+    date.getUTCMonth() + 1,
+    date.getUTCDate(),
+  )
+}
+
+export function getValidityDateOrderError(fromDate, toDate, changedField = 'TO_DATE') {
+  const from = String(fromDate ?? '').trim()
+  const to = String(toDate ?? '').trim()
+  if (!from || !to) return undefined
+  if (from >= to) {
+    return changedField === 'FROM_DATE'
+      ? 'Validate From Date must be shorter than Validate To Date.'
+      : 'Validate To Date must be greater than Validate From Date.'
+  }
+  return undefined
+}
+
+export function getPasswordFormatError(password) {
+  const value = String(password ?? '')
+  if (!value) return undefined
+  if (value.length < 8 || value.length > 64) {
+    return 'Password must be 8 to 64 characters.'
+  }
+  if (!/(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9])/.test(value)) {
+    return 'Password must include uppercase, lowercase, number, and special characters.'
+  }
+  return undefined
+}
+
+export function getConfirmPasswordError(password, confirmPassword) {
+  const pwd = String(password ?? '')
+  const confirm = String(confirmPassword ?? '')
+  if (!confirm) return undefined
+  if (confirm !== pwd) {
+    return 'Confirm Password must match Password.'
+  }
+  return undefined
+}
+
 export function validateUser(
   values,
   existingUserNames = [],
@@ -77,6 +125,9 @@ export function validateUser(
   const normalizedValues = {
     BG_ID: String(values.BG_ID ?? ''),
     BU_ID: String(values.BU_ID ?? ''),
+    EMPLOYEE_ID: String(values.EMPLOYEE_ID ?? ''),
+    DEPT_ID: String(values.DEPT_ID ?? ''),
+    DESIG_ID: String(values.DESIG_ID ?? ''),
     USER_NAME: String(values.USER_NAME ?? '').trim(),
     FULL_NAME: String(values.FULL_NAME ?? '').trim(),
     EMAIL: String(values.EMAIL ?? '').trim(),
@@ -153,8 +204,8 @@ export function validateUser(
     errors.CONFIRM_PASSWORD = 'Confirm Password must match Password.'
   }
 
-  if (normalizedValues.FROM_DATE && normalizedValues.TO_DATE && normalizedValues.TO_DATE < normalizedValues.FROM_DATE) {
-    errors.TO_DATE = 'To Date must be on or after From Date.'
+  if (normalizedValues.FROM_DATE && normalizedValues.TO_DATE && normalizedValues.FROM_DATE >= normalizedValues.TO_DATE) {
+    errors.TO_DATE = 'Validate To Date must be greater than Validate From Date.'
   }
 
   if (normalizedValues.ANDROID_ID.length > 100) {

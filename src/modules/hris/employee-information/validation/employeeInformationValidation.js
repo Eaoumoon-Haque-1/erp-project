@@ -1,4 +1,4 @@
-﻿/**
+/**
  * @file Backend-facing data contract and client validation for Employee Information.
  * Sections: exact table constant, temporary options/records, initial values, normalization, and rules.
  * Keep spreadsheet table/column identifiers exact and return { values, errors, isValid }.
@@ -124,6 +124,7 @@ const today = () => {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 };
 const isWhole = (value) => /^\d+$/.test(value);
+const isNumericValue = (value) => /^(?:\d+(?:\.\d+)?|\.\d+)$/.test(text(value));
 const isPositiveNumber = (value) =>
   Number.isFinite(Number(value)) && Number(value) > 0;
 const isBangladeshMobile = (value) => /^01[3-9]\d{8}$/.test(text(value));
@@ -235,8 +236,7 @@ function validateTraining(rows) {
       200,
       "Institute Name",
     );
-    if (row.DURATION && !isPositiveNumber(row.DURATION))
-      errors.DURATION = "Duration must be greater than 0.";
+    max(errors, "DURATION", row.DURATION, 150, "Duration");
     max(errors, "LOCATION", row.LOCATION, 150, "Location");
     return errors;
   });
@@ -282,6 +282,9 @@ function validateJobExperience(rows) {
     if (row.EMPLOYMENT_PERIOD_START_DT > today())
       errors.EMPLOYMENT_PERIOD_START_DT =
         "Employment Start Date cannot be in the future.";
+    if (row.EMPLOYMENT_PERIOD_END_DT && row.EMPLOYMENT_PERIOD_END_DT > today())
+      errors.EMPLOYMENT_PERIOD_END_DT =
+        "Employment end date cannot be a future date.";
     if (
       row.EMPLOYMENT_PERIOD_END_DT &&
       row.EMPLOYMENT_PERIOD_END_DT < row.EMPLOYMENT_PERIOD_START_DT
@@ -382,12 +385,13 @@ export function validateEmployeeInformation(inputValues) {
       "Probationary Period must be a whole number greater than 0.";
   if (values.NOTICE_PERIOD && !isWhole(values.NOTICE_PERIOD))
     fields.NOTICE_PERIOD = "Notice Period must be a whole number of 0 or more.";
-  if (values.HEIGHT_ID && !isPositiveNumber(values.HEIGHT_ID))
-    fields.HEIGHT_ID = "Height must be greater than 0.";
-  if (values.WEIGHT_ID && !isPositiveNumber(values.WEIGHT_ID))
-    fields.WEIGHT_ID = "Weight must be greater than 0.";
-  if (values.NID && !/^(?:\d{10}|\d{13}|\d{17})$/.test(values.NID))
-    fields.NID = "NID must contain 10, 13, or 17 digits.";
+  if (values.HEIGHT_ID && !isNumericValue(values.HEIGHT_ID))
+    fields.HEIGHT_ID = "Height (Feet) must be a valid number.";
+  if (values.WEIGHT_ID && !isNumericValue(values.WEIGHT_ID))
+    fields.WEIGHT_ID = "Weight (Kg) must be a valid number.";
+  if (values.NID && !/^\d+$/.test(values.NID))
+    fields.NID = "NID must contain numbers only.";
+  max(fields, "NID", values.NID, 20, "NID");
   if (values.PASSPORT_NO && !/^[A-Za-z0-9]+$/.test(values.PASSPORT_NO))
     fields.PASSPORT_NO = "Passport No must contain letters and numbers only.";
   max(fields, "PASSPORT_NO", values.PASSPORT_NO, 20, "Passport No");

@@ -1,117 +1,389 @@
-﻿/**
- * @file Controlled form presentation for Department.
- * Sections: field helpers, feature field groups, validation display, and exported form component.
- * Receive values/errors/callbacks through props; saving, navigation, and API calls stay in the page.
- */
 /**
- * REFERENCE FORM COMPONENT
- *
- * This file demonstrates the standard field markup to copy into another
- * feature: label, required star, controlled value, validation styling,
- * accessibility attributes, onChange, and a field-level error message.
+ * @file Controlled Department Form (mirrors ItemSpecificationForm layout).
+ * Layout:
+ * - Department Name (required text input)
+ * - Short Name (optional text input)
+ * - Sort Order (numeric text input)
+ * - Is Active? (Active / Inactive switch)
+ * - Action buttons: Save, Update, Reset, Back to List
+ * - Audit Log Block (when editing or viewing)
  */
+import { useId } from 'react'
+
 function FieldError({ id, message }) {
   if (!message) return null
-  return <p id={id} className={'erp-field-error'}>{message}</p>
+  return (
+    <p id={id} className={'text-xs text-rose-600 mt-1 font-medium'}>
+      {message}
+    </p>
+  )
 }
 
-function fieldClass(error, extra = '') {
+function inputClass(error, readOnly = false, extraClasses = '') {
   return [
-    'erp-form-control',
-    extra,
-    error ? 'erp-form-control-invalid' : '',
-  ].filter(Boolean).join(' ')
+    'w-full h-8 px-2.5 py-1 border rounded text-xs text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-teal-500 focus:border-teal-500 transition-colors',
+    readOnly ? 'bg-gray-100 text-gray-700 cursor-not-allowed' : 'bg-white',
+    error ? 'border-rose-500 bg-rose-50/20' : 'border-gray-300',
+    extraClasses,
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
+
+function formatAuditDateTime(value) {
+  if (!value) return '-'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return String(value)
+  const day = String(date.getDate()).padStart(2, '0')
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const year = date.getFullYear()
+  const time = date.toLocaleTimeString('en-US', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: true,
+  })
+  return `${day}/${month}/${year} ${time}`
 }
 
 function DepartmentForm({
   values,
-  errors,
-  onChange,
-  departmentNameRef,
+  errors = {},
+  auditLog = null,
+  submitting = false,
+  readOnly = false,
+  isEdit = false,
+  onChange = () => {},
+  onSubmit = () => {},
+  onReset,
+  onEdit,
+  onCancel,
 }) {
+  const formId = useId()
+
   return (
-    // erp-form-grid supplies the project's responsive equal-width columns.
-    <div className={'erp-form-grid'}>
-      {/* Standard required text-field pattern. */}
-      <div>
-        <label className={'erp-field-label'} htmlFor={'DEPARTMENT_NAME'}>
-          Department Name
-          <span className={'erp-required'} aria-hidden={'true'}>*</span>
-        </label>
-        <input
-          ref={departmentNameRef}
-          id={'DEPARTMENT_NAME'}
-          name={'DEPARTMENT_NAME'}
-          type={'text'}
-          className={fieldClass(errors.DEPARTMENT_NAME)}
-          placeholder={'Enter department name'}
-          value={values.DEPARTMENT_NAME}
-          maxLength={100}
-          required
-          aria-invalid={Boolean(errors.DEPARTMENT_NAME)}
-          aria-describedby={
-            errors.DEPARTMENT_NAME ? 'DEPARTMENT_NAME-error' : undefined
-          }
-          onChange={onChange}
-        />
-        <FieldError
-          id={'DEPARTMENT_NAME-error'}
-          message={errors.DEPARTMENT_NAME}
-        />
+    <div className={'space-y-5 max-w-4xl'}>
+      {/* Department Form Card (bg_id and bu_id are hidden and resolved from login session) */}
+      <div className={'bg-white rounded-lg border border-gray-200 shadow-sm p-5 space-y-4'}>
+        {/* Department Name */}
+        <div>
+          <label className={'block text-xs font-semibold text-gray-700 mb-1'}>
+            Department Name<span className={'text-rose-500 ml-0.5'}>*</span>
+          </label>
+          {readOnly ? (
+            <input
+              type={'text'}
+              value={values.DEPARTMENT_NAME || '-'}
+              readOnly
+              className={inputClass(null, true)}
+            />
+          ) : (
+            <input
+              type={'text'}
+              maxLength={150}
+              value={values.DEPARTMENT_NAME || ''}
+              onChange={(e) => onChange('DEPARTMENT_NAME', e.target.value)}
+              placeholder={'Enter department name (e.g. Human Resources, Information Technology)'}
+              className={inputClass(errors.DEPARTMENT_NAME, false)}
+            />
+          )}
+          <FieldError id={`${formId}-dname-err`} message={errors.DEPARTMENT_NAME} />
+        </div>
+
+        {/* Short Name */}
+        <div>
+          <label className={'block text-xs font-semibold text-gray-700 mb-1'}>
+            Short Name
+          </label>
+          {readOnly ? (
+            <input
+              type={'text'}
+              value={values.SHORT_NAME || '-'}
+              readOnly
+              className={inputClass(null, true)}
+            />
+          ) : (
+            <input
+              type={'text'}
+              maxLength={100}
+              value={values.SHORT_NAME || ''}
+              onChange={(e) => onChange('SHORT_NAME', e.target.value)}
+              placeholder={'Enter short name (e.g. HR, IT, FIN)'}
+              className={inputClass(errors.SHORT_NAME, false)}
+            />
+          )}
+          <FieldError id={`${formId}-sname-err`} message={errors.SHORT_NAME} />
+        </div>
+
+        {/* Sort Order */}
+        <div>
+          <label className={'block text-xs font-semibold text-gray-700 mb-1'}>
+            Sort Order
+          </label>
+          {readOnly ? (
+            <input
+              type={'text'}
+              value={values.SORT_ORDER || '1'}
+              readOnly
+              className={inputClass(null, true)}
+            />
+          ) : (
+            <input
+              type={'number'}
+              value={values.SORT_ORDER || ''}
+              onChange={(e) => onChange('SORT_ORDER', e.target.value)}
+              placeholder={'Enter sort order (e.g. 1, 2, 3)'}
+              className={inputClass(errors.SORT_ORDER, false)}
+            />
+          )}
+          <FieldError id={`${formId}-sorder-err`} message={errors.SORT_ORDER} />
+        </div>
+
+        {/* Is Active? */}
+        <div>
+          <label className={'block text-xs font-semibold text-gray-700 mb-1'}>
+            Is Active?
+          </label>
+          {readOnly ? (
+            <input
+              type={'text'}
+              value={String(values.STATUS) === '1' ? 'Active' : 'Inactive'}
+              readOnly
+              className={inputClass(null, true)}
+            />
+          ) : (
+            <div className={'flex items-center h-8'}>
+              <label className={'erp-switch-field cursor-pointer !h-8 !w-auto !text-xs gap-2 flex items-center'}>
+                <input
+                  id={`${formId}-status`}
+                  className={'erp-switch-control'}
+                  type={'checkbox'}
+                  role={'switch'}
+                  name={'STATUS'}
+                  checked={String(values.STATUS ?? '1') === '1'}
+                  onChange={(e) => onChange('STATUS', e.target.checked ? '1' : '0')}
+                />
+                <span className={'text-xs font-medium text-gray-700 select-none'}>
+                  {String(values.STATUS ?? '1') === '1' ? 'Active' : 'Inactive'}
+                </span>
+              </label>
+            </div>
+          )}
+        </div>
+
+        {/* Buttons / Actions */}
+        {readOnly && (
+          <div className={'flex items-center gap-2 pt-2'}>
+            {onCancel && (
+              <button
+                type={'button'}
+                onClick={onCancel}
+                className={
+                  'px-4 py-1.5 text-xs font-medium text-gray-700 bg-white hover:bg-gray-50 border border-gray-300 rounded shadow-xs transition-colors'
+                }
+              >
+                Back to List
+              </button>
+            )}
+            {onEdit && (
+              <button
+                type={'button'}
+                onClick={onEdit}
+                className={
+                  'inline-flex items-center px-4 py-1.5 text-xs font-semibold rounded bg-[#038b8d] hover:bg-[#027577] text-white shadow-xs focus:outline-none transition-colors'
+                }
+              >
+                Edit Department
+              </button>
+            )}
+          </div>
+        )}
+
+        {!readOnly && isEdit && (
+          <div className={'flex items-center gap-2 pt-2'}>
+            {onReset && (
+              <button
+                type={'button'}
+                onClick={onReset}
+                disabled={submitting}
+                className={
+                  'px-4 py-1.5 text-xs font-medium text-gray-700 bg-white hover:bg-gray-50 border border-gray-300 rounded shadow-xs transition-colors'
+                }
+              >
+                Reset
+              </button>
+            )}
+            <button
+              type={'button'}
+              onClick={onSubmit}
+              disabled={submitting}
+              className={
+                'inline-flex items-center px-4 py-1.5 text-xs font-semibold rounded bg-[#038b8d] hover:bg-[#027577] text-white shadow-xs focus:outline-none disabled:opacity-50 transition-colors'
+              }
+            >
+              {submitting ? 'Updating...' : 'Update'}
+            </button>
+          </div>
+        )}
+
+        {!readOnly && !isEdit && (
+          <div className={'flex items-center gap-2 pt-2'}>
+            {onReset && (
+              <button
+                type={'button'}
+                onClick={onReset}
+                disabled={submitting}
+                className={
+                  'px-4 py-1.5 text-xs font-medium text-gray-700 bg-white hover:bg-gray-50 border border-gray-300 rounded shadow-xs transition-colors'
+                }
+              >
+                Reset
+              </button>
+            )}
+            <button
+              type={'button'}
+              onClick={onSubmit}
+              disabled={submitting}
+              className={
+                'inline-flex items-center px-4 py-1.5 text-xs font-semibold rounded bg-[#038b8d] hover:bg-[#027577] text-white shadow-xs focus:outline-none disabled:opacity-50 transition-colors'
+              }
+            >
+              {submitting ? 'Saving...' : 'Save'}
+            </button>
+          </div>
+        )}
       </div>
 
-      {/* Optional fields have no red star but still show validation errors. */}
-      <div>
-        <label className={'erp-field-label'} htmlFor={'SHORT_NAME'}>Short Name</label>
-        <input
-          id={'SHORT_NAME'}
-          name={'SHORT_NAME'}
-          type={'text'}
-          className={fieldClass(errors.SHORT_NAME)}
-          placeholder={'Enter short name'}
-          value={values.SHORT_NAME}
-          aria-invalid={Boolean(errors.SHORT_NAME)}
-          aria-describedby={errors.SHORT_NAME ? 'SHORT_NAME-error' : undefined}
-          onChange={onChange}
-        />
-        <FieldError id={'SHORT_NAME-error'} message={errors.SHORT_NAME} />
-      </div>
+      {/* Audit Log Block */}
+      {auditLog && (
+        <div className={'bg-white p-3.5 rounded border border-gray-200 shadow-xs'}>
+          <div className={'flex items-center justify-between pb-2 mb-3 border-b border-gray-100'}>
+            <div className={'flex items-center gap-2'}>
+              <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+              <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
+                Audit Log :
+              </h3>
+            </div>
+            <span
+              data-column={'STATUS'}
+              className={[
+                'inline-flex rounded-[4px] px-2 py-0.5 text-[11px] font-bold leading-none text-white',
+                String(values.STATUS ?? auditLog.STATUS ?? '1') === '1'
+                  ? 'bg-[#32c497]'
+                  : 'bg-[#fa5c70]',
+              ].join(' ')}
+            >
+              {String(values.STATUS ?? auditLog.STATUS ?? '1') === '1'
+                ? 'Active'
+                : 'Inactive'}
+            </span>
+          </div>
 
-      {/* HTML constraints help input, while validation remains authoritative. */}
-      <div>
-        <label className={'erp-field-label'} htmlFor={'SORT_ORDER'}>Sort Order</label>
-        <input
-          id={'SORT_ORDER'}
-          name={'SORT_ORDER'}
-          type={'number'}
-          className={fieldClass(errors.SORT_ORDER)}
-          placeholder={'Enter sort order'}
-          value={values.SORT_ORDER}
-          min={'1'}
-          step={'1'}
-          inputMode={'numeric'}
-          aria-invalid={Boolean(errors.SORT_ORDER)}
-          aria-describedby={errors.SORT_ORDER ? 'SORT_ORDER-error' : undefined}
-          onChange={onChange}
-        />
-        <FieldError id={'SORT_ORDER-error'} message={errors.SORT_ORDER} />
-      </div>
+          <div className={'space-y-3 text-xs'}>
+            {/* Row 1: Created Audit Info */}
+            <div className={'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3'}>
+              <div
+                data-column={'CREATED_USER_ID'}
+                className={'p-2.5 rounded border border-gray-100 bg-gray-50/70'}
+              >
+                <span className={'block text-[11px] font-medium text-gray-500 mb-0.5'}>
+                  Created By (User):
+                </span>
+                <span className={'font-semibold text-gray-800 break-words'}>
+                  {auditLog.CREATED_USER_NAME || auditLog.CREATED_USER_ID || '-'}
+                </span>
+              </div>
 
-      {/* Status switches use string flags and normally default to "1". */}
-      <div>
-        <span className={'erp-field-label'} aria-hidden={'true'}>&nbsp;</span>
-        <label className={'erp-switch-field'}>
-          <input
-            className={'erp-switch-control'}
-            type={'checkbox'}
-            role={'switch'}
-            name={'STATUS'}
-            checked={values.STATUS === '1'}
-            onChange={onChange}
-          />
-          <span>Is Active</span>
-        </label>
-      </div>
+              <div
+                data-column={'CREATED_EMP_ID'}
+                className={'p-2.5 rounded border border-gray-100 bg-gray-50/70'}
+              >
+                <span className={'block text-[11px] font-medium text-gray-500 mb-0.5'}>
+                  Created By (Employee):
+                </span>
+                <span className={'font-semibold text-gray-800 break-words'}>
+                  {auditLog.CREATED_EMP_NAME || auditLog.CREATED_EMP_ID || '-'}
+                </span>
+              </div>
+
+              <div
+                data-column={'CREATED_DATETIME'}
+                className={'p-2.5 rounded border border-gray-100 bg-gray-50/70'}
+              >
+                <span className={'block text-[11px] font-medium text-gray-500 mb-0.5'}>
+                  Created At:
+                </span>
+                <span className={'font-semibold text-gray-800'}>
+                  {formatAuditDateTime(auditLog.CREATED_DATETIME)}
+                </span>
+              </div>
+
+              <div
+                data-column={'CREATED_APP'}
+                className={'p-2.5 rounded border border-gray-100 bg-gray-50/70'}
+              >
+                <span className={'block text-[11px] font-medium text-gray-500 mb-0.5'}>
+                  Created From:
+                </span>
+                <span className={'font-semibold text-gray-800 break-words'}>
+                  {auditLog.CREATED_APP || '-'}
+                </span>
+              </div>
+            </div>
+
+            {/* Row 2: Updated Audit Info */}
+            <div className={'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3'}>
+              <div
+                data-column={'UPDATED_USER_ID'}
+                className={'p-2.5 rounded border border-gray-100 bg-gray-50/70'}
+              >
+                <span className={'block text-[11px] font-medium text-gray-500 mb-0.5'}>
+                  Updated By (User):
+                </span>
+                <span className={'font-semibold text-gray-800 break-words'}>
+                  {auditLog.UPDATED_USER_NAME || auditLog.UPDATED_USER_ID || '-'}
+                </span>
+              </div>
+
+              <div
+                data-column={'UPDATED_EMP_ID'}
+                className={'p-2.5 rounded border border-gray-100 bg-gray-50/70'}
+              >
+                <span className={'block text-[11px] font-medium text-gray-500 mb-0.5'}>
+                  Updated By (Employee):
+                </span>
+                <span className={'font-semibold text-gray-800 break-words'}>
+                  {auditLog.UPDATED_EMP_NAME || auditLog.UPDATED_EMP_ID || '-'}
+                </span>
+              </div>
+
+              <div
+                data-column={'UPDATED_DATETIME'}
+                className={'p-2.5 rounded border border-gray-100 bg-gray-50/70'}
+              >
+                <span className={'block text-[11px] font-medium text-gray-500 mb-0.5'}>
+                  Updated At:
+                </span>
+                <span className={'font-semibold text-gray-800'}>
+                  {formatAuditDateTime(auditLog.UPDATED_DATETIME)}
+                </span>
+              </div>
+
+              <div
+                data-column={'UPDATED_APP'}
+                className={'p-2.5 rounded border border-gray-100 bg-gray-50/70'}
+              >
+                <span className={'block text-[11px] font-medium text-gray-500 mb-0.5'}>
+                  Updated From:
+                </span>
+                <span className={'font-semibold text-gray-800 break-words'}>
+                  {auditLog.UPDATED_APP || '-'}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

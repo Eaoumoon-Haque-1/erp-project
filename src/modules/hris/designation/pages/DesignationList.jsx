@@ -1,110 +1,202 @@
-/** @file API-backed Designation list page. */
-import { useEffect, useState } from 'react'
+/**
+ * @file Designation List page (mirrors DepartmentList / ItemSpecificationList).
+ * Displays all designations scoped to logged-in user's bg_id and bu_id with search filters and actions.
+ */
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getApiErrorMessage } from '../../../../api/errors'
 import useAuth from '../../../../auth/useAuth'
 import ListPage from '../../../../components/shared/ListPage'
 import ListRowActions from '../../../../components/shared/ListRowActions'
-import { designationGroupsApi } from '../../designation-group/api/designationGroupApi'
+import { showError } from '../../../../components/shared/actionAlerts'
 import { designationsApi } from '../api/designationApi'
 import { mapDesignationFromApi, mapDesignationToApi } from '../data/designationApiMapper'
 
-const basePath = '/hris/employee-settings/designation'
+const listPath = '/hris/employee-settings/designation'
+const bulkCreatePath = `${listPath}/bulk-create`
 
 const columns = [
-  { key: 'DESIGNATION_NAME', label: 'Designation Name' },
-  { key: 'SHORT_NAME', label: 'Short Name', render: (value) => value || 'N/A' },
-  { key: 'SORT_ORDER', label: 'Sort Order', render: (value) => value || 'N/A' },
+  {
+    key: 'DESIGNATION_NAME',
+    label: 'Designation Name',
+    render: (value) => <span className={'font-bold text-gray-900'}>{value || '-'}</span>,
+  },
+  {
+    key: 'SHORT_NAME',
+    label: 'Short Name',
+    render: (value) => <span className={'font-medium text-gray-700'}>{value || '-'}</span>,
+  },
+  {
+    key: 'SORT_ORDER',
+    label: 'Sort Order',
+    render: (value) => <span className={'font-mono text-gray-700'}>{value ?? '-'}</span>,
+  },
   {
     key: 'STATUS',
     label: 'Status',
-    render: (value) => <span className={['inline-flex rounded-[5px] px-[5px] py-[3px] text-xs font-bold leading-none text-white shadow-sm', value === '1' ? 'bg-action-success' : 'bg-action-danger'].join(' ')}>{value === '1' ? 'Active' : 'Inactive'}</span>,
+    render: (value) => (
+      <span
+        className={[
+          'inline-flex rounded-[4px] px-2 py-0.5 text-[11px] font-bold leading-none',
+          String(value) === '1' ? 'bg-emerald-600 text-white' : 'bg-gray-400 text-white',
+        ].join(' ')}
+      >
+        {String(value) === '1' ? 'Active' : 'Inactive'}
+      </span>
+    ),
   },
 ]
-
-const filters = [
-  { key: 'DESIGNATION_NAME', label: 'Search by Designation Name', placeholder: '--Search by Designation Name--', searchable: true, matches: (row, value) => row.DESIGNATION_NAME.toLowerCase().includes(value.toLowerCase()) },
-  { key: 'STATUS', label: 'Search by Status', placeholder: '--Search by Status--', options: [{ label: 'Active', value: '1' }, { label: 'Inactive', value: '0' }] },
-]
-
-function bySortOrder(left, right) {
-  const leftOrder = Number(left.SORT_ORDER)
-  const rightOrder = Number(right.SORT_ORDER)
-  const safeLeftOrder = Number.isFinite(leftOrder) ? leftOrder : Number.POSITIVE_INFINITY
-  const safeRightOrder = Number.isFinite(rightOrder) ? rightOrder : Number.POSITIVE_INFINITY
-
-  return safeLeftOrder - safeRightOrder
-    || left.DESIGNATION_NAME.localeCompare(right.DESIGNATION_NAME)
-}
 
 function DesignationList() {
   const navigate = useNavigate()
   const { session } = useAuth()
-  const sessionGroupId = String(session?.bgId ?? '')
-  const sessionBusinessUnitId = String(session?.buId ?? '')
-  // Only the Business Unit is required: the list is filtered by the unit's assignments.
-  // A missing Business Group id must not silently skip the request.
-  const hasSessionScope = Boolean(sessionBusinessUnitId)
+  const sessionBuId = String(session?.buId ?? session?.businessUnitId ?? '').trim()
+  const sessionBgId = String(session?.bgId ?? session?.businessGroupId ?? '').trim()
+
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    if (!hasSessionScope) return undefined
-
     let active = true
-    Promise.all([
-      designationsApi.list(sessionGroupId || undefined),
-      designationGroupsApi.list(),
-    ])
-      .then(([designations, assignments]) => {
+    setLoading(true)
+
+    const params = {}
+    if (sessionBuId) params.buId = sessionBuId
+    if (sessionBgId) params.bgId = sessionBgId
+
+    designationsApi
+      .list(params)
+      .then((data) => {
         if (!active) return
-
-        const assignedDesignationIds = new Set(
-          assignments
-            .filter((assignment) =>
-              String(assignment.buId ?? '') === sessionBusinessUnitId
-              && Number(assignment.status ?? 1) === 1)
-            .map((assignment) => String(assignment.desigId ?? '')),
-        )
-
-        setRows(
-          designations
-            .filter((designation) => assignedDesignationIds.has(String(designation.id ?? '')))
-            .map((designation) => mapDesignationFromApi(designation))
-            .sort(bySortOrder),
-        )
+        const mapped = Array.isArray(data)
+          ? data
+              .map((d) => mapDesignationFromApi(d))
+              .sort((a, b) => Number(b.ID || 0) - Number(a.ID || 0))
+          : []
+        setRows(mapped)
       })
-      .catch((error) => {
-        if (active) getApiErrorMessage(error, 'Unable to load Designations.')
+      .catch((err) => {
+        if (!active) return
+        showError(getApiErrorMessage(err, 'Unable to load designations.'))
+        setRows([])
       })
-            .finally(() => { if (active) setLoading(false) })
-    return () => { active = false }
-  }, [hasSessionScope, sessionBusinessUnitId, sessionGroupId])
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [sessionBuId, sessionBgId])
 
   const handleDelete = async (row) => {
     try {
       await designationsApi.remove(row.ID)
-      setRows((current) => current.filter((item) => item.ID !== row.ID))
-    } catch (error) {
-      getApiErrorMessage(error, 'Unable to delete Designation.')
+      setRows((items) => items.filter((item) => item.ID !== row.ID))
+      return true
+    } catch (err) {
+      const msg = getApiErrorMessage(err, 'Unable to delete designation.')
+      showError(msg)
+      throw new Error(msg, { cause: err })
     }
   }
 
   const handleStatusChange = async (row) => {
     try {
-      const updated = await designationsApi.update(row.ID, mapDesignationToApi({ ...row, STATUS: row.STATUS === '1' ? '0' : '1' }))
-      setRows((current) => current.map((item) => item.ID === row.ID
-        ? mapDesignationFromApi(updated, new Map([[row.BG_ID, row.GROUP_NAME]]))
-        : item))
-    } catch (error) {
-      getApiErrorMessage(error, 'Unable to update Designation status.')
+      const newStatus = String(row.STATUS) === '1' ? '0' : '1'
+      const updated = { ...row, STATUS: newStatus }
+      await designationsApi.update(row.ID, mapDesignationToApi(updated))
+      setRows((items) =>
+        items.map((item) => (item.ID === row.ID ? { ...item, STATUS: newStatus } : item)),
+      )
+      return true
+    } catch (err) {
+      const msg = getApiErrorMessage(err, 'Unable to change status.')
+      showError(msg)
+      throw new Error(msg, { cause: err })
     }
   }
 
+  const desigNameOptions = useMemo(() => {
+    const names = Array.from(new Set(rows.map((r) => r.DESIGNATION_NAME).filter(Boolean))).sort()
+    return names.map((name) => ({ value: name, label: name }))
+  }, [rows])
+
+  const shortNameOptions = useMemo(() => {
+    const shorts = Array.from(new Set(rows.map((r) => r.SHORT_NAME).filter(Boolean))).sort()
+    return shorts.map((name) => ({ value: name, label: name }))
+  }, [rows])
+
+  const filters = useMemo(
+    () => [
+      {
+        key: 'DESIGNATION_NAME',
+        label: 'Search by Designation Name',
+        placeholder: '--Select/Write Designation Name--',
+        searchable: true,
+        hidePlaceholderOption: true,
+        options: desigNameOptions,
+        matches: (row, value) => {
+          const q = String(value ?? '').trim().toLowerCase()
+          if (!q) return true
+          return String(row.DESIGNATION_NAME ?? '').toLowerCase().includes(q)
+        },
+      },
+      {
+        key: 'SHORT_NAME',
+        label: 'Search by Short Name',
+        placeholder: '--Select/Write Short Name--',
+        searchable: true,
+        hidePlaceholderOption: true,
+        options: shortNameOptions,
+        matches: (row, value) => {
+          const q = String(value ?? '').trim().toLowerCase()
+          if (!q) return true
+          return String(row.SHORT_NAME ?? '').toLowerCase().includes(q)
+        },
+      },
+      {
+        key: 'STATUS',
+        label: 'Status',
+        placeholder: '--Select Status--',
+        hidePlaceholderOption: true,
+        options: [
+          { value: '1', label: 'Active' },
+          { value: '0', label: 'Inactive' },
+        ],
+        matches: (row, value) => {
+          if (value === '' || value == null) return true
+          return String(row.STATUS) === String(value)
+        },
+      },
+    ],
+    [desigNameOptions, shortNameOptions],
+  )
+
   return (
-    <ListPage title={'Designation List'} createLabel={'New'} createTo={`${basePath}/create`} filters={filters} columns={columns} rows={hasSessionScope ? rows : []} loading={hasSessionScope && loading} renderActions={(row) => (
-      <ListRowActions row={row} onView={() => navigate(`${basePath}/${row.ID}/view`)} onEdit={() => navigate(`${basePath}/${row.ID}/edit`)} onDelete={handleDelete} onStatusChange={handleStatusChange} />
-    )} />
+    <ListPage
+      title={'Designation'}
+      actions={[{ label: 'Bulk Entry', to: bulkCreatePath, variant: 'primary' }]}
+      loading={loading}
+      filters={filters}
+      hideFilterPlaceholderOptions
+      defaultPageSize={50}
+      showPageSizeSelector
+      showSearch={false}
+      showTotalCount
+      columns={columns}
+      rows={rows}
+      renderActions={(row) => (
+        <ListRowActions
+          row={row}
+          entityName={'Designation'}
+          onView={() => navigate(`${listPath}/${row.ID}/view`)}
+          onEdit={() => navigate(`${listPath}/${row.ID}/edit`)}
+          onDelete={handleDelete}
+          onStatusChange={handleStatusChange}
+        />
+      )}
+    />
   )
 }
 

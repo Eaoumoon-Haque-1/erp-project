@@ -260,17 +260,6 @@ function ItemSpecificationBulkCreate() {
                 Drag rows using ≡ to reorder before saving
               </span>
             </div>
-
-            <button
-              type={'button'}
-              onClick={handleAddRow}
-              disabled={submitting}
-              className={
-                'inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded bg-[#038b8d] hover:bg-[#027577] text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50'
-              }
-            >
-              + Add More
-            </button>
           </div>
 
           {/* Bulk Entry Table */}
@@ -412,6 +401,17 @@ function ItemSpecificationBulkCreate() {
 
           {/* Footer Action Buttons */}
           <div className={'flex items-center justify-between gap-2 pt-3 border-t border-gray-100'}>
+            <button
+              type={'button'}
+              onClick={handleAddRow}
+              disabled={submitting}
+              className={
+                'inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded bg-[#038b8d] hover:bg-[#027577] text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50'
+              }
+            >
+              + Add More
+            </button>
+
             <div className={'flex items-center gap-2'}>
               <button
                 type={'button'}
@@ -434,17 +434,6 @@ function ItemSpecificationBulkCreate() {
                 {submitting ? 'Saving...' : `Save All (${rows.length})`}
               </button>
             </div>
-
-            <button
-              type={'button'}
-              onClick={handleAddRow}
-              disabled={submitting}
-              className={
-                'inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded bg-[#038b8d] hover:bg-[#027577] text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50'
-              }
-            >
-              + Add More
-            </button>
           </div>
         </div>
       </div>

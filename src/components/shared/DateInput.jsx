@@ -5,7 +5,11 @@
  */
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
-import { formatIsoDate, parseIsoDate } from "../../utils/dateFormat";
+import {
+  formatIsoDate,
+  parseDisplayDateInput,
+  parseIsoDate,
+} from "../../utils/dateFormat";
 
 function DateInput({
   id,
@@ -21,17 +25,36 @@ function DateInput({
   popperPlacement = "bottom-start",
   popperClassName,
   onChange,
+  onDateReject,
   ...accessibilityProps
 }) {
+  const handleChangeRaw = (event) => {
+    if (readOnly || disabled) return;
+    const typedIso = parseDisplayDateInput(event?.target?.value);
+    if (!typedIso) return;
+    if (max && typedIso > max) {
+      event.preventDefault();
+      onDateReject?.({ target: { name, value: typedIso, reason: "max" } });
+      return;
+    }
+    if (min && typedIso < min) {
+      event.preventDefault();
+      onDateReject?.({ target: { name, value: typedIso, reason: "min" } });
+    }
+  };
+
   return (
     <DatePicker
       id={id}
       name={name}
       selected={parseIsoDate(value)}
       minDate={parseIsoDate(min)}
-      maxDate={parseIsoDate(max) || new Date(9999, 11, 31)}
+      maxDate={parseIsoDate(max) ?? undefined}
       dateFormat={"dd/MM/yyyy"}
       strictParsing
+      showMonthDropdown
+      showYearDropdown
+      dropdownMode={"select"}
       placeholderText={placeholder}
       className={className}
       wrapperClassName={"erp-date-picker-wrapper"}
@@ -40,8 +63,10 @@ function DateInput({
       required={required}
       readOnly={readOnly}
       disabled={disabled}
+      {...(readOnly ? { open: false } : {})}
       autoComplete={"off"}
       {...accessibilityProps}
+      onChangeRaw={handleChangeRaw}
       onChange={(date) =>
         onChange?.({
           target: {

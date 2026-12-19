@@ -1,22 +1,26 @@
-﻿/**
+/**
  * @file Route registry for HRIS.
  * Sections: page imports and relative path-to-component mappings grouped by sidebar section.
  * Keep paths synchronized with menu.js and all List/New/Edit navigation links.
  */
 import DepartmentList from "./department/pages/DepartmentList";
+import DepartmentBulkCreate from "./department/pages/DepartmentBulkCreate";
 import DepartmentCreate from "./department/pages/DepartmentCreate";
 import DepartmentEdit from "./department/pages/DepartmentEdit";
 import DepartmentView from "./department/pages/DepartmentView";
 import DesignationList from "./designation/pages/DesignationList";
+import DesignationBulkCreate from "./designation/pages/DesignationBulkCreate";
 import DesignationCreate from "./designation/pages/DesignationCreate";
 import DesignationEdit from "./designation/pages/DesignationEdit";
 import DesignationView from "./designation/pages/DesignationView";
 import DesignationDepartmentMappingList from "./designation-department-mapping/pages/DesignationDepartmentMappingList";
+import DesignationDepartmentMappingBulkCreate from "./designation-department-mapping/pages/DesignationDepartmentMappingBulkCreate";
 import DesignationDepartmentMappingCreate from "./designation-department-mapping/pages/DesignationDepartmentMappingCreate";
 import DesignationDepartmentMappingEdit from "./designation-department-mapping/pages/DesignationDepartmentMappingEdit";
 import DesignationDepartmentMappingView from "./designation-department-mapping/pages/DesignationDepartmentMappingView";
 import EmploymentTypeList from "./employment-type/pages/EmploymentTypeList";
 import EmploymentTypeCreate from "./employment-type/pages/EmploymentTypeCreate";
+import EmploymentTypeBulkCreate from "./employment-type/pages/EmploymentTypeBulkCreate";
 import EmploymentTypeEdit from "./employment-type/pages/EmploymentTypeEdit";
 import EmploymentTypeView from "./employment-type/pages/EmploymentTypeView";
 import EmploymentStatusList from "./employment-status/pages/EmploymentStatusList";
@@ -110,6 +114,10 @@ export const hrisRoutes = [
     element: <DepartmentCreate />,
   },
   {
+    path: "hris/employee-settings/department/bulk-create",
+    element: <DepartmentBulkCreate />,
+  },
+  {
     path: "hris/employee-settings/department/:departmentId/edit",
     element: <DepartmentEdit />,
   },
@@ -124,6 +132,10 @@ export const hrisRoutes = [
   {
     path: "hris/employee-settings/designation/create",
     element: <DesignationCreate />,
+  },
+  {
+    path: "hris/employee-settings/designation/bulk-create",
+    element: <DesignationBulkCreate />,
   },
   {
     path: "hris/employee-settings/designation/:designationId/edit",
@@ -142,6 +154,10 @@ export const hrisRoutes = [
     element: <DesignationDepartmentMappingCreate />,
   },
   {
+    path: "hris/employee-settings/designation-department-mapping/bulk-create",
+    element: <DesignationDepartmentMappingBulkCreate />,
+  },
+  {
     path: "hris/employee-settings/designation-department-mapping/:mappingId/edit",
     element: <DesignationDepartmentMappingEdit />,
   },
@@ -156,6 +172,10 @@ export const hrisRoutes = [
   {
     path: "hris/employee-settings/employment-type/create",
     element: <EmploymentTypeCreate />,
+  },
+  {
+    path: "hris/employee-settings/employment-type/bulk-create",
+    element: <EmploymentTypeBulkCreate />,
   },
   {
     path: "hris/employee-settings/employment-type/:employmentTypeId/edit",

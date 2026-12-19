@@ -1,7 +1,8 @@
-﻿/**
+/**
  * @file Create-page controller for User.
- * Sections: controlled state/refs, change handlers, validation submit/reset, and form-page composition.
- * Future create API calls belong here; keep field markup in the matching form component.
+ * Employee Name uses a searchable dropdown loaded from active hr_employee rows matching
+ * the logged-in user's bg_id and bu_id (formatted as "Employee ID : Employee Name").
+ * Assign Employee tab displays only the user-wise assignment list with dd-mm-yyyy dates.
  */
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -10,6 +11,7 @@ import { usersApi } from '../api/userApi'
 import { userAssignmentsApi } from '../api/userAssignmentApi'
 import { employeesApi } from '../../../hris/employee-information/api/employeeApi'
 import { applyApiFormErrors, getApiErrorMessage, normalizeApiError } from '../../../../api/errors'
+import { showError } from '../../../../components/shared/actionAlerts'
 import FormPage from '../../../../components/shared/FormPage'
 import UserAssignmentTabs from '../../../../components/shared/UserAssignmentTabs'
 import useBusinessOptions from '../../../../hooks/useBusinessOptions'
@@ -21,16 +23,11 @@ import {
   mapEmployeeOptions,
 } from '../data/userAssignmentApiMapper'
 import {
-  loadUserEmployeeHistory,
-  removeUserEmployeeHistory,
-  saveUserEmployeeHistory,
-  USER_CREATE_HISTORY_KEY,
-} from '../data/userEmployeeHistoryStorage'
-import {
-  addEmployeeHistoryRow,
   applyUserStatusToEmployeeRows,
   closeCurrentEmployee,
+  findEmployeeAssignmentConflict,
   localDateString,
+  syncEmployeeHistoryRows,
 } from '../data/userEmployeeHistory'
 import {
   filterUserTypesByBusinessUnit,
@@ -40,7 +37,10 @@ import {
 import {
   USER_TABLE,
   createInitialUserValues,
+  getConfirmPasswordError,
+  getPasswordFormatError,
   getUserValidityToDate,
+  getValidityDateOrderError,
   validateUser,
 } from '../validation/userValidation'
 
@@ -51,8 +51,10 @@ const listPath = '/super-admin/user-creation/user'
 function UserCreate({ fixedBusinessContext = false, title = 'User Create' }) {
   const navigate = useNavigate()
   const { session } = useAuth()
-  const sessionGroupId = fixedBusinessContext ? String(session?.bgId ?? '') : ''
-  const sessionBusinessUnitId = fixedBusinessContext ? String(session?.buId ?? '') : ''
+  const authBgId = String(session?.bgId ?? session?.businessGroupId ?? '').trim()
+  const authBuId = String(session?.buId ?? session?.businessUnitId ?? '').trim()
+  const sessionGroupId = fixedBusinessContext ? authBgId : ''
+  const sessionBusinessUnitId = fixedBusinessContext ? authBuId : ''
   const createSessionBusinessUnitRow = () => sessionBusinessUnitId ? [{
     id: `business-unit-session-${sessionBusinessUnitId}`,
     MAPPING_ID: null,
@@ -69,12 +71,13 @@ function UserCreate({ fixedBusinessContext = false, title = 'User Create' }) {
   }))
   const [errors, setErrors] = useState({})
   const [activeAssignmentTab, setActiveAssignmentTab] = useState('employee')
-  const [employeeRows, setEmployeeRows] = useState(() =>
-    loadUserEmployeeHistory(USER_CREATE_HISTORY_KEY))
+  const [employeeRows, setEmployeeRows] = useState([])
   const [businessUnitRows, setBusinessUnitRows] = useState(
     createSessionBusinessUnitRow,
   )
   const [employeeOptions, setEmployeeOptions] = useState([])
+  const [activeAssignments, setActiveAssignments] = useState([])
+  const [employeesLoading, setEmployeesLoading] = useState(true)
   const [createdUserId, setCreatedUserId] = useState('')
   const [autoMainBusinessUnitId, setAutoMainBusinessUnitId] = useState(
     sessionBusinessUnitId,
@@ -92,32 +95,106 @@ function UserCreate({ fixedBusinessContext = false, title = 'User Create' }) {
   const { roleOptions, rolesLoading, rolesError } = useBusinessUnitRoleOptions(values.BU_ID)
 
   useEffect(() => {
-    saveUserEmployeeHistory(USER_CREATE_HISTORY_KEY, employeeRows)
-  }, [employeeRows])
-
-  useEffect(() => {
     let active = true
+    const empParams = authBgId && authBuId ? { bgId: authBgId, buId: authBuId } : undefined
     Promise.all([
-      loadUserTypeBusinessUnitOptions(),
-      employeesApi.list(),
+      loadUserTypeBusinessUnitOptions().catch(() => []),
+      employeesApi.list(empParams),
+      userAssignmentsApi.getActiveEmployeeAssignments().catch(() => []),
     ])
-      .then(([userTypes, employees]) => {
+      .then(([userTypes, employees, assignments]) => {
         if (!active) return
         setUserTypeOptions(userTypes)
-        setEmployeeOptions(mapEmployeeOptions(employees))
+        setEmployeeOptions(
+          mapEmployeeOptions(employees, { bgId: authBgId, buId: authBuId }),
+        )
+        setActiveAssignments(Array.isArray(assignments) ? assignments : [])
       })
       .catch((error) => {
         if (active) setMessage(getApiErrorMessage(error, 'Unable to load User options.'))
       })
-      .finally(() => { if (active) setUserTypesLoading(false) })
+      .finally(() => {
+        if (active) {
+          setUserTypesLoading(false)
+          setEmployeesLoading(false)
+        }
+      })
     return () => {
       active = false
     }
-  }, [])
+  }, [authBgId, authBuId])
+
+  const handleEmployeeChange = async (nextEmployeeId, selectedOption) => {
+    const chosen =
+      selectedOption ||
+      employeeOptions.find((option) => option.value === String(nextEmployeeId || '')) ||
+      null
+
+    if (chosen) {
+      let currentAssignments = activeAssignments
+      try {
+        const fresh = await userAssignmentsApi.getActiveEmployeeAssignments()
+        if (Array.isArray(fresh)) {
+          currentAssignments = fresh
+          setActiveAssignments(fresh)
+        }
+      } catch {
+        // Fallback to cached active assignments
+      }
+
+      const msg = findEmployeeAssignmentConflict(currentAssignments, chosen, createdUserId)
+      if (msg) {
+        setErrors((current) => ({ ...current, EMPLOYEE_ID: msg }))
+        void showError(msg)
+        return
+      }
+    }
+
+    setValues((current) => ({
+      ...current,
+      EMPLOYEE_ID: chosen ? chosen.value : '',
+      DEPT_ID: chosen ? chosen.deptId : '',
+      DESIG_ID: chosen ? chosen.desigId : '',
+    }))
+    setEmployeeRows(
+      syncEmployeeHistoryRows([], chosen, {
+        validFromDate: values.FROM_DATE,
+        validToDate: values.TO_DATE,
+        userStatus: values.STATUS,
+      }),
+    )
+    setErrors((current) => ({
+      ...current,
+      EMPLOYEE_ID: undefined,
+      ASSIGNMENTS: undefined,
+    }))
+  }
 
   const handleChange = (event) => {
     const { name, type, value, checked } = event.target
     const nextValue = type === 'checkbox' ? (checked ? '1' : '0') : value
+
+    if (name === 'FROM_DATE' && nextValue && values.TO_DATE && nextValue >= values.TO_DATE) {
+      const dateErr = getValidityDateOrderError(nextValue, values.TO_DATE, 'FROM_DATE')
+      setErrors((current) => ({ ...current, FROM_DATE: dateErr }))
+      void showError(dateErr)
+      return
+    }
+    if (name === 'TO_DATE' && nextValue && values.FROM_DATE && nextValue <= values.FROM_DATE) {
+      const dateErr = getValidityDateOrderError(values.FROM_DATE, nextValue, 'TO_DATE')
+      setErrors((current) => ({ ...current, TO_DATE: dateErr }))
+      void showError(dateErr)
+      return
+    }
+
+    const nextFromDate = name === 'FROM_DATE' ? nextValue : values.FROM_DATE
+    const nextToDate =
+      name === 'FROM_DATE' && !values.TO_DATE
+        ? getUserValidityToDate(nextValue)
+        : name === 'TO_DATE'
+          ? nextValue
+          : values.TO_DATE
+
     setValues((current) => ({
       ...current,
       [name]: nextValue,
@@ -128,14 +205,13 @@ function UserCreate({ fixedBusinessContext = false, title = 'User Create' }) {
         current.USER_TYPE_ID,
         nextValue,
       )) ? { USER_TYPE_ID: '' } : {}),
-      ...(name === 'FROM_DATE'
+      ...(name === 'FROM_DATE' && !current.TO_DATE
         ? { TO_DATE: getUserValidityToDate(nextValue) }
         : {}),
     }))
     if (name === 'BG_ID') {
       setBusinessUnitRows([])
       setAutoMainBusinessUnitId('')
-      setEmployeeRows([])
     }
     if (name === 'BU_ID') {
       const selectedUnit = businessUnitOptions.find((option) => option.value === nextValue)
@@ -173,36 +249,50 @@ function UserCreate({ fixedBusinessContext = false, title = 'User Create' }) {
       }
       setEmployeeRows((current) => closeCurrentEmployee(current, nextValue))
     }
+    if (name === 'FROM_DATE' || name === 'TO_DATE') {
+      const currentOption = employeeOptions.find((option) => option.value === values.EMPLOYEE_ID) || null
+      if (currentOption) {
+        setEmployeeRows(
+          syncEmployeeHistoryRows([], currentOption, {
+            validFromDate: nextFromDate,
+            validToDate: nextToDate,
+            userStatus: values.STATUS,
+          }),
+        )
+      }
+    }
     if (name === 'STATUS') {
       setEmployeeRows((current) => applyUserStatusToEmployeeRows(current, nextValue))
     }
+    const nextPassword = name === 'PASSWORD' ? nextValue : values.PASSWORD
+    const nextConfirmPassword = name === 'CONFIRM_PASSWORD' ? nextValue : values.CONFIRM_PASSWORD
     setErrors((current) => ({
       ...current,
       [name]: undefined,
+      ...(name === 'PASSWORD'
+        ? {
+            PASSWORD: getPasswordFormatError(nextPassword),
+            CONFIRM_PASSWORD: getConfirmPasswordError(nextPassword, nextConfirmPassword),
+          }
+        : {}),
+      ...(name === 'CONFIRM_PASSWORD'
+        ? {
+            CONFIRM_PASSWORD: getConfirmPasswordError(nextPassword, nextConfirmPassword),
+          }
+        : {}),
       ...(name === 'BG_ID' ? { BU_ID: undefined, ROLE_ID: undefined } : {}),
       ...(name === 'BU_ID' ? { ROLE_ID: undefined } : {}),
       ...((name === 'BG_ID' || name === 'BU_ID') ? { USER_TYPE_ID: undefined } : {}),
-      ...(name === 'FROM_DATE' ? { TO_DATE: undefined } : {}),
+      ...((name === 'FROM_DATE' || name === 'TO_DATE') ? { FROM_DATE: undefined, TO_DATE: undefined } : {}),
     }))
   }
 
-  const visibleEmployeeOptions = values.BU_ID
-    ? employeeOptions.filter((option) => option.buId === values.BU_ID)
-    : []
   const visibleUserTypeOptions = filterUserTypesByBusinessUnit(userTypeOptions, values.BU_ID)
-  const selectedEmployee = employeeRows.find((row) => row.IS_CURRENT === '1')
-
-  const stageEmployee = (row) => {
-    if (!row || employeeRows.some((employee) => (
-      employee.EMPL_ID === row.EMPL_ID && String(employee.STATUS) === '1'
-    ))) return
-    setEmployeeRows((current) => addEmployeeHistoryRow(
-      createdUserId ? current : [],
-      row,
-      values.STATUS,
-    ))
-    setErrors((current) => ({ ...current, ASSIGNMENTS: undefined }))
-  }
+  const selectedEmployee =
+    employeeRows.find((row) => row.IS_CURRENT === '1') ||
+    (values.EMPLOYEE_ID
+      ? employeeOptions.find((option) => option.value === values.EMPLOYEE_ID) || null
+      : null)
 
   const handleSubmit = async (event) => {
     event.preventDefault()
@@ -227,8 +317,6 @@ function UserCreate({ fixedBusinessContext = false, title = 'User Create' }) {
       if (!userId) throw new Error('The User was saved without returning its ID, so assignments could not be saved.')
       if (!createdUserId) setCreatedUserId(userId)
       setAutoMainBusinessUnitId('')
-      saveUserEmployeeHistory(userId, employeeRows)
-      removeUserEmployeeHistory(USER_CREATE_HISTORY_KEY)
 
       try {
         const assignmentRequests = []
@@ -241,7 +329,7 @@ function UserCreate({ fixedBusinessContext = false, title = 'User Create' }) {
         await Promise.all(assignmentRequests)
       } catch (assignmentError) {
         const detail = normalizeApiError(assignmentError, 'Unable to save User assignments.').message
-        const partialMessage = `The User was saved, but its Employee or Business Unit assignments were not fully saved. ${detail}`
+        const partialMessage = `The User was saved, but its Business Unit assignments were not fully saved. ${detail}`
         setMessage(getApiErrorMessage(new Error(partialMessage), partialMessage))
         return
       }
@@ -259,10 +347,12 @@ function UserCreate({ fixedBusinessContext = false, title = 'User Create' }) {
         password: 'PASSWORD',
         fromDate: 'FROM_DATE',
         toDate: 'TO_DATE',
+        validFromDate: 'FROM_DATE',
+        validToDate: 'TO_DATE',
         roleId: 'ROLE_ID',
         userTypeId: 'USER_TYPE_ID',
         androidId: 'ANDROID_ID',
-        employeeId: 'ASSIGNMENTS',
+        employeeId: 'EMPLOYEE_ID',
         deptId: 'ASSIGNMENTS',
         desigId: 'ASSIGNMENTS',
       }))
@@ -282,7 +372,6 @@ function UserCreate({ fixedBusinessContext = false, title = 'User Create' }) {
     setBusinessUnitRows(fixedBusinessContext ? createSessionBusinessUnitRow() : [])
     setCreatedUserId('')
     setAutoMainBusinessUnitId(sessionBusinessUnitId)
-    removeUserEmployeeHistory(USER_CREATE_HISTORY_KEY)
     requestAnimationFrame(() => userNameRef.current?.focus())
   }
 
@@ -302,24 +391,23 @@ function UserCreate({ fixedBusinessContext = false, title = 'User Create' }) {
         rolesLoading={rolesLoading}
         userTypeOptions={visibleUserTypeOptions}
         userTypesLoading={userTypesLoading}
-        employeeDisplayValue={selectedEmployee?.DISPLAY_NAME || ''}
+        employeeOptions={employeeOptions}
+        employeesLoading={employeesLoading}
+        employeeDisplayValue={selectedEmployee?.DISPLAY_NAME || selectedEmployee?.label || ''}
         showEmployeeField
         requirePassword
         onChange={handleChange}
+        onEmployeeChange={handleEmployeeChange}
       />
       <UserAssignmentTabs
-        employeeOptions={visibleEmployeeOptions}
         businessUnitOptions={businessUnitOptions}
         employeeRows={employeeRows}
         businessUnitRows={businessUnitRows}
-        maxEmployeeAssignments={Number.POSITIVE_INFINITY}
-        showEmployeeStatus={false}
         showEmployeeHistory
         showBusinessUnitHistory
         activeTab={activeAssignmentTab}
         generalError={errors.ASSIGNMENTS}
         onTabChange={setActiveAssignmentTab}
-        onAddEmployee={stageEmployee}
         onAddBusinessUnit={(row) => {
           setBusinessUnitRows((current) => [...current, row])
           if (!values.BU_ID) {

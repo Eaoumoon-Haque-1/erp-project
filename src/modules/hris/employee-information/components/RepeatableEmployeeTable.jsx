@@ -1,4 +1,4 @@
-﻿/**
+/**
  * @file Feature UI component for Employee Information: RepeatableEmployeeTable.
  * Sections: local display/interaction helpers and the exported controlled component.
  * Keep page navigation and API persistence in the owning page unless this component is the workflow boundary.
@@ -46,9 +46,11 @@ function DateRangeControl({ column, row, inputId, error, onChange, readOnly }) {
       endDate={endDate}
       selectsRange
       monthsShown={2}
-      maxDate={new Date(9999, 11, 31)}
       dateFormat={"dd/MM/yyyy"}
       strictParsing
+      showMonthDropdown
+      showYearDropdown
+      dropdownMode={"select"}
       placeholderText={"DD/MM/YYYY - DD/MM/YYYY"}
       isClearable
       disabled={readOnly}
@@ -65,7 +67,16 @@ function DateRangeControl({ column, row, inputId, error, onChange, readOnly }) {
   );
 }
 
-function RecordControl({ column, row, rowIndex, inputId, error, onChange, readOnly }) {
+function RecordControl({
+  column,
+  row,
+  rowIndex,
+  inputId,
+  error,
+  onChange,
+  onDateReject,
+  readOnly,
+}) {
   if (column.type === "checkbox") {
     return (
       <label className={"erp-table-checkbox"}>
@@ -105,11 +116,15 @@ function RecordControl({ column, row, rowIndex, inputId, error, onChange, readOn
         className={controlClass(error)}
         value={row[column.key]}
         min={typeof column.min === "function" ? column.min(row) : column.min}
+        max={typeof column.max === "function" ? column.max(row) : column.max}
         disabled={column.disabled?.(row)}
         readOnly={readOnly}
         aria-invalid={Boolean(error)}
         onChange={(event) =>
           onChange(rowIndex, column.key, event.target.value)
+        }
+        onDateReject={(event) =>
+          onDateReject?.(rowIndex, column.key, event?.target)
         }
       />
     );
@@ -192,6 +207,7 @@ function RepeatableEmployeeTable({
   errors,
   columns,
   onChange,
+  onDateReject,
   onAdd,
   onRemove,
   onReorder,
@@ -272,6 +288,7 @@ function RepeatableEmployeeTable({
                         inputId={inputId}
                         error={error}
                         onChange={onChange}
+                        onDateReject={onDateReject}
                         readOnly={readOnly}
                       />
                       {error && <p className={"erp-field-error"}>{error}</p>}

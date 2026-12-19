@@ -1,74 +1,97 @@
-﻿/**
- * @file Backend-facing data contract and client validation for Employment Type.
- * Sections: exact table constant, initial values, normalization, and rules.
- * Keep spreadsheet table/column identifiers exact and return { values, errors, isValid }.
+/**
+ * @file Validation schema and constants for Employment Type (HR_EMPLOYMENT_TYPE).
  */
 export const EMPLOYMENT_TYPE_TABLE = 'HR_EMPLOYMENT_TYPE'
 
+export const EMPLOYMENT_TYPE_CATEGORY_OPTIONS = [
+  { value: 'ET', label: 'Employment Type - ET' },
+  { value: 'WS', label: 'Work Schedule - WS' },
+  { value: 'PS', label: 'Probation Status - PS' },
+  { value: 'ES', label: 'Employment Status - ES' },
+]
+
+export const EMPLOYMENT_TYPE_CATEGORY_LABELS = {
+  ET: 'Employment Type - ET',
+  WS: 'Work Schedule - WS',
+  PS: 'Probation Status - PS',
+  ES: 'Employment Status - ES',
+}
+
+export const EMPLOYMENT_TYPE_STATUS_OPTIONS = [
+  { value: '1', label: 'Active' },
+  { value: '0', label: 'Inactive' },
+]
+
 export const initialEmploymentTypeValues = {
+  BG_ID: '',
+  BU_ID: '',
+  GROUP_NAME: '',
+  BUSINESS_UNIT: '',
+  CATEGORY: '',
   TYPE_NAME: '',
   SHORT_NAME: '',
-  IS_DEFAULT: '0',
-  SORT_ORDER: '1',
+  SORT_ORDER: '',
   IS_DATE_FIELD_REQUIRED: '0',
   DATE_FIELD_LABEL: '',
-  CATEGORY: '',
   STATUS: '1',
 }
 
-export function validateEmploymentType(values, existingRecords = []) {
-  const normalizedValues = {
-    TYPE_NAME: String(values.TYPE_NAME ?? '').trim(),
-    SHORT_NAME: String(values.SHORT_NAME ?? '').trim(),
-    IS_DEFAULT: String(values.IS_DEFAULT) === '1' ? '1' : '0',
-    SORT_ORDER: String(values.SORT_ORDER ?? '').trim(),
-    IS_DATE_FIELD_REQUIRED: String(values.IS_DATE_FIELD_REQUIRED) === '1' ? '1' : '0',
-    DATE_FIELD_LABEL: String(values.DATE_FIELD_LABEL ?? '').trim(),
-    CATEGORY: String(values.CATEGORY ?? '').trim(),
-    STATUS: String(values.STATUS) === '0' ? '0' : '1',
-  }
+/**
+ * Validates employment type form fields.
+ * @param {object} values Form values
+ * @returns {{isValid: boolean, errors: object}}
+ */
+export function validateEmploymentType(values) {
   const errors = {}
 
-  if (!normalizedValues.TYPE_NAME) {
-    errors.TYPE_NAME = 'Type Name is required.'
-  } else if (normalizedValues.TYPE_NAME.length < 2) {
-    errors.TYPE_NAME = 'Type Name must be at least 2 characters.'
-  } else if (normalizedValues.TYPE_NAME.length > 50) {
-    errors.TYPE_NAME = 'Type Name must not exceed 50 characters.'
-  } else if (existingRecords.some((record) =>
-    String(record.typeName ?? record.TYPE_NAME).trim().toLowerCase() === normalizedValues.TYPE_NAME.toLowerCase()
-  )) {
-    errors.TYPE_NAME = 'Type Name must be unique.'
+  const category = String(values.CATEGORY || '').trim().toUpperCase()
+  if (!category) {
+    errors.CATEGORY = 'Category is required'
+  } else if (!['ET', 'WS', 'PS', 'ES'].includes(category)) {
+    errors.CATEGORY = 'Category must be one of ET, WS, PS, ES'
   }
 
-  if (normalizedValues.SHORT_NAME && normalizedValues.SHORT_NAME.length < 2) {
-    errors.SHORT_NAME = 'Short Name must be at least 2 characters.'
+  const typeName = String(values.TYPE_NAME || '').trim()
+  if (!typeName) {
+    errors.TYPE_NAME = 'Type Name is required'
+  } else if (typeName.length < 2) {
+    errors.TYPE_NAME = 'Type Name must be at least 2 characters'
+  } else if (typeName.length > 150) {
+    errors.TYPE_NAME = 'Type Name cannot exceed 150 characters'
   }
 
-  if (!normalizedValues.CATEGORY) {
-    errors.CATEGORY = 'Category is required.'
-  } else if (!['ET', 'WS', 'PS', 'ES'].includes(normalizedValues.CATEGORY)) {
-    errors.CATEGORY = 'Select a valid Category.'
-  }
-
-  if (normalizedValues.IS_DATE_FIELD_REQUIRED === '1') {
-    if (!normalizedValues.DATE_FIELD_LABEL) {
-      errors.DATE_FIELD_LABEL = 'Date Field Label is required.'
-    } else if (normalizedValues.DATE_FIELD_LABEL.length > 100) {
-      errors.DATE_FIELD_LABEL = 'Date Field Label must not exceed 100 characters.'
+  const shortName = String(values.SHORT_NAME || '').trim()
+  if (shortName) {
+    if (shortName.length < 2) {
+      errors.SHORT_NAME = 'Short Name must be at least 2 characters'
+    } else if (shortName.length > 100) {
+      errors.SHORT_NAME = 'Short Name cannot exceed 100 characters'
     }
-  } else {
-    normalizedValues.DATE_FIELD_LABEL = ''
   }
 
-  const sortOrder = Number(normalizedValues.SORT_ORDER)
-  if (!Number.isFinite(sortOrder) || sortOrder <= 0) {
-    errors.SORT_ORDER = 'Sort Order must be a number greater than 0.'
+  const isDateRequired = String(values.IS_DATE_FIELD_REQUIRED) === '1'
+  const dateLabel = String(values.DATE_FIELD_LABEL || '').trim()
+  if (isDateRequired) {
+    if (!dateLabel) {
+      errors.DATE_FIELD_LABEL = 'Date Field Label is required when Date Field Required is enabled'
+    } else if (dateLabel.length < 2) {
+      errors.DATE_FIELD_LABEL = 'Date Field Label must be at least 2 characters'
+    } else if (dateLabel.length > 100) {
+      errors.DATE_FIELD_LABEL = 'Date Field Label cannot exceed 100 characters'
+    } else if (dateLabel.includes('<') || dateLabel.includes('>')) {
+      errors.DATE_FIELD_LABEL = 'Date Field Label contains unsupported characters'
+    }
+  }
+
+  if (values.SORT_ORDER !== '' && values.SORT_ORDER != null) {
+    const num = Number(values.SORT_ORDER)
+    if (Number.isNaN(num) || num < 0) {
+      errors.SORT_ORDER = 'Sort Order must be a positive number'
+    }
   }
 
   return {
-    values: normalizedValues,
-    errors,
     isValid: Object.keys(errors).length === 0,
+    errors,
   }
 }

@@ -1,92 +1,212 @@
-/** @file API-backed Department–Designation mapping list page. */
+/**
+ * @file Designation Department Mapping List page (mirrors DepartmentList / DesignationList).
+ * Displays all mappings scoped to logged-in user's bg_id and bu_id with search filters and actions.
+ */
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getApiErrorMessage } from '../../../../api/errors'
 import useAuth from '../../../../auth/useAuth'
 import ListPage from '../../../../components/shared/ListPage'
 import ListRowActions from '../../../../components/shared/ListRowActions'
-import { departmentsApi } from '../../department/api/departmentApi'
-import { designationsApi } from '../../designation/api/designationApi'
+import { showError } from '../../../../components/shared/actionAlerts'
 import { designationDepartmentMappingsApi } from '../api/designationDepartmentMappingApi'
-import { mapDesignationDepartmentMappingFromApi, mapDesignationDepartmentMappingToApi } from '../data/designationDepartmentMappingApiMapper'
+import {
+  mapDesignationDepartmentMappingFromApi,
+  mapDesignationDepartmentMappingToApi,
+} from '../data/designationDepartmentMappingApiMapper'
 
-const basePath = '/hris/employee-settings/designation-department-mapping'
+const listPath = '/hris/employee-settings/designation-department-mapping'
+const bulkCreatePath = `${listPath}/bulk-create`
+
 const columns = [
-  { key: 'DEPARTMENT_NAME', label: 'Department Name' },
-  { key: 'DESIGNATION_NAME', label: 'Designation Name' },
-  { key: 'STATUS', label: 'Status', render: (value) => <span className={['inline-flex rounded-[5px] px-[5px] py-[3px] text-xs font-bold leading-none text-white shadow-sm', value === '1' ? 'bg-action-success' : 'bg-action-danger'].join(' ')}>{value === '1' ? 'Active' : 'Inactive'}</span> },
+  {
+    key: 'DEPARTMENT_NAME',
+    label: 'Department Name',
+    render: (value) => <span className={'font-bold text-gray-900'}>{value || '-'}</span>,
+  },
+  {
+    key: 'DESIGNATION_NAME',
+    label: 'Designation Name',
+    render: (value) => <span className={'font-medium text-gray-800'}>{value || '-'}</span>,
+  },
+  {
+    key: 'STATUS',
+    label: 'Status',
+    render: (value) => (
+      <span
+        className={[
+          'inline-flex rounded-[4px] px-2 py-0.5 text-[11px] font-bold leading-none',
+          String(value) === '1' ? 'bg-emerald-600 text-white' : 'bg-gray-400 text-white',
+        ].join(' ')}
+      >
+        {String(value) === '1' ? 'Active' : 'Inactive'}
+      </span>
+    ),
+  },
 ]
 
 function DesignationDepartmentMappingList() {
   const navigate = useNavigate()
   const { session } = useAuth()
-  const sessionGroupId = String(session?.bgId ?? '')
-  const sessionBusinessUnitId = String(session?.buId ?? '')
+  const sessionBuId = String(session?.buId ?? session?.businessUnitId ?? '').trim()
+  const sessionBgId = String(session?.bgId ?? session?.businessGroupId ?? '').trim()
+
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    if (!sessionGroupId || !sessionBusinessUnitId) return undefined
+    if (!sessionBgId || !sessionBuId) {
+      setRows([])
+      setLoading(false)
+      return undefined
+    }
 
     let active = true
-    Promise.all([
-      designationDepartmentMappingsApi.list(sessionBusinessUnitId),
-      departmentsApi.list(sessionGroupId),
-      designationsApi.list(sessionGroupId),
-    ]).then(([mappings, departments, designations]) => {
-      if (!active) return
-      const labels = {
-        departmentNames: new Map(departments.map((row) => [String(row.id), row.departmentName])),
-        designationNames: new Map(designations.map((row) => [String(row.id), row.designationName])),
-      }
-      setRows(mappings
-        .filter((row) => (
-          String(row.bgId) === sessionGroupId
-          && String(row.buId) === sessionBusinessUnitId
-        ))
-        .map((row) => mapDesignationDepartmentMappingFromApi(row, labels)))
-    }).catch((error) => {
-      if (active) getApiErrorMessage(error, 'Unable to load Department–Designation mappings.')
-    }).finally(() => { if (active) setLoading(false) })
-    return () => { active = false }
-  }, [sessionBusinessUnitId, sessionGroupId])
+    setLoading(true)
 
-  const filters = useMemo(() => [
-    {
-      key: 'DEPT_ID',
-      label: 'Search by Department Name',
-      placeholder: '--Search by Department Name--',
-      searchable: true,
-      options: [...new Map(rows
-        .map((row) => [row.DEPT_ID, { value: row.DEPT_ID, label: row.DEPARTMENT_NAME }])).values()],
-    },
-    { key: 'STATUS', label: 'Search by Status', placeholder: '--Search by Status--', options: [{ label: 'Active', value: '1' }, { label: 'Inactive', value: '0' }] },
-  ], [rows])
+    const params = { bgId: sessionBgId, buId: sessionBuId }
+
+    designationDepartmentMappingsApi
+      .list(params)
+      .then((data) => {
+        if (!active) return
+        const mapped = Array.isArray(data)
+          ? data
+              .filter(
+                (d) =>
+                  String(d.bgId ?? '') === sessionBgId &&
+                  String(d.buId ?? '') === sessionBuId,
+              )
+              .map((d) => mapDesignationDepartmentMappingFromApi(d))
+              .sort((a, b) => Number(b.ID || 0) - Number(a.ID || 0))
+          : []
+        setRows(mapped)
+      })
+      .catch((err) => {
+        if (!active) return
+        showError(getApiErrorMessage(err, 'Unable to load designation department mappings.'))
+        setRows([])
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [sessionBuId, sessionBgId])
 
   const handleDelete = async (row) => {
     try {
       await designationDepartmentMappingsApi.remove(row.ID)
-      setRows((current) => current.filter((item) => item.ID !== row.ID))
-    } catch (error) {
-      getApiErrorMessage(error, 'Unable to delete mapping.')
+      setRows((items) => items.filter((item) => item.ID !== row.ID))
+      return true
+    } catch (err) {
+      const msg = getApiErrorMessage(err, 'Unable to delete mapping.')
+      showError(msg)
+      throw new Error(msg, { cause: err })
     }
   }
 
   const handleStatusChange = async (row) => {
     try {
-      const updated = await designationDepartmentMappingsApi.update(row.ID, mapDesignationDepartmentMappingToApi({ ...row, STATUS: row.STATUS === '1' ? '0' : '1' }))
-      setRows((current) => current.map((item) => item.ID === row.ID
-        ? { ...item, ...mapDesignationDepartmentMappingFromApi(updated), GROUP_NAME: item.GROUP_NAME, BUSINESS_UNIT: item.BUSINESS_UNIT, DEPARTMENT_NAME: item.DEPARTMENT_NAME, DESIGNATION_NAME: item.DESIGNATION_NAME }
-        : item))
-    } catch (error) {
-      getApiErrorMessage(error, 'Unable to update mapping status.')
+      const newStatus = String(row.STATUS) === '1' ? '0' : '1'
+      const updated = { ...row, STATUS: newStatus }
+      await designationDepartmentMappingsApi.update(
+        row.ID,
+        mapDesignationDepartmentMappingToApi(updated),
+      )
+      setRows((items) =>
+        items.map((item) => (item.ID === row.ID ? { ...item, STATUS: newStatus } : item)),
+      )
+      return true
+    } catch (err) {
+      const msg = getApiErrorMessage(err, 'Unable to change status.')
+      showError(msg)
+      throw new Error(msg, { cause: err })
     }
   }
 
+  const deptNameOptions = useMemo(() => {
+    const names = Array.from(new Set(rows.map((r) => r.DEPARTMENT_NAME).filter(Boolean))).sort()
+    return names.map((name) => ({ value: name, label: name }))
+  }, [rows])
+
+  const desigNameOptions = useMemo(() => {
+    const names = Array.from(new Set(rows.map((r) => r.DESIGNATION_NAME).filter(Boolean))).sort()
+    return names.map((name) => ({ value: name, label: name }))
+  }, [rows])
+
+  const filters = useMemo(
+    () => [
+      {
+        key: 'DEPARTMENT_NAME',
+        label: 'Search by Department Name',
+        placeholder: '--Select/Write Department Name--',
+        searchable: true,
+        hidePlaceholderOption: true,
+        options: deptNameOptions,
+        matches: (row, value) => {
+          const q = String(value ?? '').trim().toLowerCase()
+          if (!q) return true
+          return String(row.DEPARTMENT_NAME ?? '').toLowerCase().includes(q)
+        },
+      },
+      {
+        key: 'DESIGNATION_NAME',
+        label: 'Search by Designation Name',
+        placeholder: '--Select/Write Designation Name--',
+        searchable: true,
+        hidePlaceholderOption: true,
+        options: desigNameOptions,
+        matches: (row, value) => {
+          const q = String(value ?? '').trim().toLowerCase()
+          if (!q) return true
+          return String(row.DESIGNATION_NAME ?? '').toLowerCase().includes(q)
+        },
+      },
+      {
+        key: 'STATUS',
+        label: 'Status',
+        placeholder: '--Select Status--',
+        hidePlaceholderOption: true,
+        options: [
+          { value: '1', label: 'Active' },
+          { value: '0', label: 'Inactive' },
+        ],
+        matches: (row, value) => {
+          if (value === '' || value == null) return true
+          return String(row.STATUS) === String(value)
+        },
+      },
+    ],
+    [deptNameOptions, desigNameOptions],
+  )
+
   return (
-    <ListPage title={'Designation Department Mapping List'} createLabel={'New'} createTo={`${basePath}/create`} filters={filters} columns={columns} rows={rows} loading={loading} renderActions={(row) => (
-      <ListRowActions row={row} onView={() => navigate(`${basePath}/${row.ID}/view`)} onEdit={() => navigate(`${basePath}/${row.ID}/edit`)} onDelete={handleDelete} onStatusChange={handleStatusChange} />
-    )} />
+    <ListPage
+      title={'Designation Department Mapping'}
+      actions={[{ label: 'Bulk Entry', to: bulkCreatePath, variant: 'primary' }]}
+      loading={loading}
+      filters={filters}
+      hideFilterPlaceholderOptions
+      defaultPageSize={50}
+      showPageSizeSelector
+      showSearch={false}
+      showTotalCount
+      columns={columns}
+      rows={rows}
+      renderActions={(row) => (
+        <ListRowActions
+          row={row}
+          entityName={'Mapping'}
+          onView={() => navigate(`${listPath}/${row.ID}/view`)}
+          onEdit={() => navigate(`${listPath}/${row.ID}/edit`)}
+          onDelete={handleDelete}
+          onStatusChange={handleStatusChange}
+        />
+      )}
+    />
   )
 }
 

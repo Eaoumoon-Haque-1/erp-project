@@ -1,59 +1,59 @@
-﻿/**
- * @file Backend-facing data contract and client validation for Designation.
- * Sections: exact table constant, initial values, normalization, and rules.
- * Keep spreadsheet table/column identifiers exact and return { values, errors, isValid }.
+/**
+ * @file Validation schema and constants for Designation (HR_DESIG).
  */
 export const DESIGNATION_TABLE = 'HR_DESIG'
 
+export const DESIGNATION_STATUS_OPTIONS = [
+  { value: '1', label: 'Active' },
+  { value: '0', label: 'Inactive' },
+]
+
 export const initialDesignationValues = {
   BG_ID: '',
+  BU_ID: '',
+  GROUP_NAME: '',
+  BUSINESS_UNIT: '',
   DESIGNATION_NAME: '',
   SHORT_NAME: '',
-  SORT_ORDER: '1',
+  SORT_ORDER: '',
   STATUS: '1',
 }
 
-export function validateDesignation(values, existingDesignations = []) {
-  const normalizedValues = {
-    BG_ID: String(values.BG_ID ?? '').trim(),
-    DESIGNATION_NAME: values.DESIGNATION_NAME.trim(),
-    SHORT_NAME: values.SHORT_NAME.trim(),
-    SORT_ORDER: String(values.SORT_ORDER ?? '').trim(),
-    STATUS: String(values.STATUS) === '0' ? '0' : '1',
-  }
+/**
+ * Validates designation form fields.
+ * @param {object} values Form values
+ * @returns {{isValid: boolean, errors: object}}
+ */
+export function validateDesignation(values) {
   const errors = {}
 
-  if (!normalizedValues.BG_ID) {
-    errors.BG_ID = 'Business Group is required.'
+  const desigName = String(values.DESIGNATION_NAME || '').trim()
+  if (!desigName) {
+    errors.DESIGNATION_NAME = 'Designation Name is required'
+  } else if (desigName.length < 2) {
+    errors.DESIGNATION_NAME = 'Designation Name must be at least 2 characters'
+  } else if (desigName.length > 150) {
+    errors.DESIGNATION_NAME = 'Designation Name cannot exceed 150 characters'
   }
 
-  if (!normalizedValues.DESIGNATION_NAME) {
-    errors.DESIGNATION_NAME = 'Designation Name is required.'
-  } else if (normalizedValues.DESIGNATION_NAME.length < 2) {
-    errors.DESIGNATION_NAME = 'Designation Name must be at least 2 characters.'
-  } else if (normalizedValues.DESIGNATION_NAME.length > 50) {
-    errors.DESIGNATION_NAME = 'Designation Name must not exceed 50 characters.'
-  } else if (existingDesignations.some((designation) =>
-    String(designation.bgId ?? designation.BG_ID) === normalizedValues.BG_ID &&
-    String(designation.designationName ?? designation.DESIGNATION_NAME).trim().toLowerCase() === normalizedValues.DESIGNATION_NAME.toLowerCase()
-  )) {
-    errors.DESIGNATION_NAME = 'Designation Name must be unique within the selected Business Group.'
+  const shortName = String(values.SHORT_NAME || '').trim()
+  if (shortName) {
+    if (shortName.length < 2) {
+      errors.SHORT_NAME = 'Short Name must be at least 2 characters'
+    } else if (shortName.length > 100) {
+      errors.SHORT_NAME = 'Short Name cannot exceed 100 characters'
+    }
   }
 
-  if (
-    normalizedValues.SHORT_NAME &&
-    normalizedValues.SHORT_NAME.length < 2
-  ) {
-    errors.SHORT_NAME = 'Short Name must be at least 2 characters.'
-  }
-
-  if (!/^[1-9]\d*$/.test(normalizedValues.SORT_ORDER)) {
-    errors.SORT_ORDER = 'Sort Order must be a positive whole number.'
+  if (values.SORT_ORDER !== '' && values.SORT_ORDER != null) {
+    const num = Number(values.SORT_ORDER)
+    if (Number.isNaN(num) || num < 0) {
+      errors.SORT_ORDER = 'Sort Order must be a positive number'
+    }
   }
 
   return {
-    values: normalizedValues,
-    errors,
     isValid: Object.keys(errors).length === 0,
+    errors,
   }
 }

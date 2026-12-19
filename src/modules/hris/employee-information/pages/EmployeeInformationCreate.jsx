@@ -1,4 +1,4 @@
-﻿/**
+/**
  * @file Create-page controller for Employee Information.
  * Sections: controlled state/refs, change handlers, validation submit/reset, and form-page composition.
  * Handles create/edit API calls while field markup stays in the matching form component.
@@ -7,8 +7,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import useAuth from "../../../../auth/useAuth";
 import { getApiErrorMessage, normalizeApiError } from "../../../../api/errors";
+import { showError } from "../../../../components/shared/actionAlerts";
 import ActionForm from "../../../../components/shared/ActionForm";
 import PageHeader from "../../../../components/shared/PageHeader";
+import { getTodayIsoDate } from "../../../../utils/dateFormat";
 import { getImageSource } from "../../../../utils/imageDataUrl";
 import { employeeProfilesApi, employeesApi } from "../api/employeeApi";
 import EmployeeInformationForm from "../components/EmployeeInformationForm";
@@ -44,6 +46,8 @@ const emptyReferenceOptions = {
   departmentOptions: [],
   designationOptions: [],
   employmentTypeOptions: [],
+  workScheduleOptions: [],
+  probationStatusOptions: [],
   employmentStatusOptions: [],
   reportingOfficerOptions: [],
   educationLevelOptions: [],
@@ -110,6 +114,7 @@ const visibleEmployeeFields = new Set([
   "DEPARTMENT_ID",
   "DESIGNATION_ID",
   "HIGHEST_EDUCATION_ID",
+  "REPORTING_OFFICER_ID",
   "EMPLOYMENT_TYPE_ID",
   "JOINING_DATE",
   "CONFIRMATION_DATE",
@@ -193,10 +198,12 @@ function EmployeeInformationCreate() {
   const isEdit = Boolean(employeeId);
   const navigate = useNavigate();
   const { session } = useAuth();
-  const sessionBusinessUnitId = String(session?.buId ?? "");
+  const sessionGroupId = String(session?.bgId ?? session?.businessGroupId ?? "").trim();
+  const sessionBusinessUnitId = String(session?.buId ?? session?.businessUnitId ?? "").trim();
   const photoInputRef = useRef(null);
   const [values, setValues] = useState(() => ({
     ...createInitialEmployeeValues(),
+    BG_ID: isEdit ? "" : sessionGroupId,
     BUSINESS_UNIT_ID: isEdit ? "" : sessionBusinessUnitId,
   }));
   const [errors, setErrors] = useState(emptyErrors);
@@ -205,6 +212,7 @@ function EmployeeInformationCreate() {
   const [referenceData, setReferenceData] = useState({ businessUnits: [] });
   const [originalValues, setOriginalValues] = useState(null);
   const [createdEmployeeId, setCreatedEmployeeId] = useState("");
+  const [autoEmployeeCode, setAutoEmployeeCode] = useState("EMP-0001");
   const [submitting, setSubmitting] = useState(false);
   const previewUrl = useMemo(
     () => values.PHOTO instanceof File ? URL.createObjectURL(values.PHOTO) : getImageSource(values.PHOTO),
@@ -220,7 +228,10 @@ function EmployeeInformationCreate() {
 
   useEffect(() => {
     let active = true;
-    const referenceRequest = loadEmployeeReferences();
+    const referenceRequest = loadEmployeeReferences({
+      bgId: sessionGroupId,
+      buId: sessionBusinessUnitId,
+    });
     const recordRequest = isEdit
       ? Promise.all([
           employeesApi.get(employeeId),
@@ -238,26 +249,89 @@ function EmployeeInformationCreate() {
         setReferenceData(referenceResult.references);
         if (recordResult) {
           const [record, educations, trainings, certifications, jobExperiences] = recordResult;
-          const mapped = withProfileRows(mapEmployeeFromApi(record), {
-            educations, trainings, certifications, jobExperiences,
-          });
+          if (
+            (sessionGroupId && String(record?.bgId ?? "") !== sessionGroupId) ||
+            (sessionBusinessUnitId && String(record?.buId ?? "") !== sessionBusinessUnitId)
+          ) {
+            getApiErrorMessage(
+              new Error("You do not have permission to edit an employee outside your Business Group / Business Unit."),
+              "You do not have permission to edit this Employee Information.",
+            );
+            navigate("/hris/hris-forms/employee-information");
+            return;
+          }
+          const mapped = {
+            ...withProfileRows(mapEmployeeFromApi(record), {
+              educations, trainings, certifications, jobExperiences,
+            }),
+            BG_ID: sessionGroupId || String(record?.bgId ?? ""),
+            BUSINESS_UNIT_ID: sessionBusinessUnitId || String(record?.buId ?? ""),
+          };
           setValues(mapped);
           setOriginalValues(mapped);
         } else {
+          const nextCode = getNextEmployeeCode(referenceResult.references.employees);
+          setAutoEmployeeCode(nextCode);
           setValues((current) => ({
             ...current,
+            BG_ID: sessionGroupId,
             BUSINESS_UNIT_ID: sessionBusinessUnitId,
-            EMPLOYEE_ID: getNextEmployeeCode(referenceResult.references.employees),
+            EMPLOYEE_ID: nextCode,
           }));
         }
       })
       .catch((error) => getApiErrorMessage(error, `Unable to load ${isEdit ? "Employee Information" : "employee dropdown options"}.`));
     return () => { active = false; };
-  }, [employeeId, isEdit, sessionBusinessUnitId]);
+  }, [employeeId, isEdit, navigate, sessionBusinessUnitId, sessionGroupId]);
+
+  const getImmediateDateFieldError = (fieldName, candidateValue, currentValues) => {
+    const clean = String(candidateValue ?? "").trim();
+    if (!clean) return undefined;
+    const todayIso = getTodayIsoDate();
+    if (fieldName === "DATE_OF_BIRTH") {
+      if (clean > todayIso) return "Date of Birth cannot be in the future.";
+      if (currentValues.DATE_OF_MARRIAGE && clean >= currentValues.DATE_OF_MARRIAGE) {
+        return "Date of Birth must be before Date of Marriage.";
+      }
+    }
+    if (fieldName === "DATE_OF_MARRIAGE") {
+      if (clean > todayIso) return "Date of Marriage cannot be in the future.";
+      if (currentValues.DATE_OF_BIRTH && clean <= currentValues.DATE_OF_BIRTH) {
+        return "Date of Marriage must be after Date of Birth.";
+      }
+    }
+    return undefined;
+  };
+
+  const handleDateReject = (event) => {
+    const { name, value, reason } = event?.target || {};
+    if (!name) return;
+    const message =
+      getImmediateDateFieldError(name, value, values) ||
+      (reason === "max"
+        ? `${name === "DATE_OF_BIRTH" ? "Date of Birth" : "Date of Marriage"} cannot be in the future.`
+        : "Date of Marriage must be after Date of Birth.");
+    setErrors((current) => ({
+      ...current,
+      fields: { ...current.fields, [name]: message },
+    }));
+    void showError(message);
+  };
 
   const handleChange = (event) => {
     const { name, type, value, files } = event.target;
     const nextValue = type === "file" ? (files?.[0] ?? null) : value;
+    if (name === "DATE_OF_BIRTH" || name === "DATE_OF_MARRIAGE") {
+      const immediateError = getImmediateDateFieldError(name, nextValue, values);
+      if (immediateError) {
+        setErrors((current) => ({
+          ...current,
+          fields: { ...current.fields, [name]: immediateError },
+        }));
+        void showError(immediateError);
+        return;
+      }
+    }
     setValues((current) => ({
       ...current,
       [name]: nextValue,
@@ -308,6 +382,9 @@ function EmployeeInformationCreate() {
       fields: {
         ...current.fields,
         [name]: undefined,
+        ...((name === "DATE_OF_BIRTH" || name === "DATE_OF_MARRIAGE")
+          ? { DATE_OF_BIRTH: undefined, DATE_OF_MARRIAGE: undefined }
+          : {}),
         ...((name === "JOINING_DATE" || name === "PROBATIONARY_PERIOD")
           ? { CONFIRMATION_DATE: undefined }
           : {}),
@@ -326,7 +403,69 @@ function EmployeeInformationCreate() {
     }));
   };
 
+  const getImmediateRowDateFieldError = (section, key, candidateValue, row = {}) => {
+    if (section !== "jobExperience") return undefined;
+    const clean = String(candidateValue ?? "").trim();
+    if (!clean) return undefined;
+    const todayIso = getTodayIsoDate();
+    if (key === "EMPLOYMENT_PERIOD_START_DT") {
+      if (clean > todayIso) return "Employment Start Date cannot be in the future.";
+      if (row.EMPLOYMENT_PERIOD_END_DT && clean > row.EMPLOYMENT_PERIOD_END_DT) {
+        return "Employment Start Date cannot be after Employment End Date.";
+      }
+    }
+    if (key === "EMPLOYMENT_PERIOD_END_DT") {
+      if (clean > todayIso) return "Employment end date cannot be a future date.";
+      if (row.EMPLOYMENT_PERIOD_START_DT && clean < row.EMPLOYMENT_PERIOD_START_DT) {
+        return "Employment End Date must be on or after the start date.";
+      }
+    }
+    return undefined;
+  };
+
+  const setRowFieldError = (section, index, key, message) => {
+    setErrors((current) => {
+      const existing = current[section] || [];
+      const rowCount = Math.max(existing.length, index + 1);
+      const nextRows = Array.from({ length: rowCount }, (_, rowIndex) => {
+        const base = existing[rowIndex] || {};
+        return rowIndex === index ? { ...base, [key]: message } : base;
+      });
+      return { ...current, [section]: nextRows };
+    });
+  };
+
+  const handleRowDateReject = (section, index, key, detail) => {
+    if (!section || !key) return;
+    const currentRow = values[section]?.[index] || {};
+    const message =
+      getImmediateRowDateFieldError(section, key, detail?.value, currentRow) ||
+      (detail?.reason === "max"
+        ? (key === "EMPLOYMENT_PERIOD_START_DT"
+            ? "Employment Start Date cannot be in the future."
+            : "Employment end date cannot be a future date.")
+        : "Employment End Date must be on or after the start date.");
+    setRowFieldError(section, index, key, message);
+    void showError(message);
+  };
+
   const handleRowChange = (section, index, key, value) => {
+    if (
+      section === "jobExperience" &&
+      (key === "EMPLOYMENT_PERIOD_START_DT" || key === "EMPLOYMENT_PERIOD_END_DT")
+    ) {
+      const immediateError = getImmediateRowDateFieldError(
+        section,
+        key,
+        value,
+        values[section]?.[index],
+      );
+      if (immediateError) {
+        setRowFieldError(section, index, key, immediateError);
+        void showError(immediateError);
+        return;
+      }
+    }
     setValues((current) => ({
       ...current,
       [section]: current[section].map((row, rowIndex) =>
@@ -352,6 +491,13 @@ function EmployeeInformationCreate() {
           ? {
               ...row,
               [key]: undefined,
+              ...(section === "jobExperience" &&
+              (key === "EMPLOYMENT_PERIOD_START_DT" || key === "EMPLOYMENT_PERIOD_END_DT")
+                ? {
+                    EMPLOYMENT_PERIOD_START_DT: undefined,
+                    EMPLOYMENT_PERIOD_END_DT: undefined,
+                  }
+                : {}),
               ...(section === "education" && key === "EDUCATION_LEVEL_ID"
                 ? { DEGREE_TITLE_ID: undefined }
                 : {}),
@@ -423,7 +569,12 @@ function EmployeeInformationCreate() {
     setSubmitting(true);
     let savedId = employeeId || createdEmployeeId;
     try {
-      const payload = await mapEmployeeToApi(result.values, referenceData.businessUnits);
+      const scopedValues = {
+        ...result.values,
+        BG_ID: sessionGroupId || result.values.BG_ID,
+        BUSINESS_UNIT_ID: sessionBusinessUnitId || result.values.BUSINESS_UNIT_ID,
+      };
+      const payload = await mapEmployeeToApi(scopedValues, referenceData.businessUnits);
       if (savedId) {
         await employeesApi.update(savedId, payload);
       } else {
@@ -439,7 +590,10 @@ function EmployeeInformationCreate() {
       const normalized = normalizeApiError(error, `Unable to ${isEdit || createdEmployeeId ? "update" : "create"} Employee Information.`, {
         buId: "BUSINESS_UNIT_ID", employeeName: "EMPLOYEE_NAME", employeeCode: "EMPLOYEE_ID",
         deptId: "DEPARTMENT_ID", desigId: "DESIGNATION_ID", employmentTypeId: "EMPLOYMENT_TYPE_ID",
-        joiningDate: "JOINING_DATE", employmentStatusId: "EMPLOYMENT_STATUS",
+        workScheduleId: "WORK_SCHEDULE", probationStatusId: "PROBATION_STATUS",
+        probationCompletionDate: "CONFIRMATION_DATE", resignedDate: "SEPARATION_DATE",
+        joiningDate: "JOINING_DATE", employeeStatusId: "EMPLOYMENT_STATUS",
+        simOwner: "SIM_OWNER", emailOwner: "EMAIL_OWNER",
         reportingOfficerId: "REPORTING_OFFICER_ID", gender: "GENDER_ID", religion: "RELIGION_ID",
         bloodGroup: "BLOOD_GROUP", height: "HEIGHT_ID", weight: "WEIGHT_ID",
         district: "DISTRICT", thana: "THANA", officeMobileNo: "OFFICE_MOBILE_NO",
@@ -457,7 +611,9 @@ function EmployeeInformationCreate() {
   const handleReset = () => {
     setValues(isEdit && originalValues ? originalValues : {
       ...createInitialEmployeeValues(),
+      BG_ID: sessionGroupId,
       BUSINESS_UNIT_ID: sessionBusinessUnitId,
+      EMPLOYEE_ID: autoEmployeeCode,
     });
     setErrors(emptyErrors());
     setActiveTab("personal");
@@ -491,13 +647,15 @@ function EmployeeInformationCreate() {
           onAddRow={handleAddRow}
           onRemoveRow={handleRemoveRow}
           onReorderRows={handleReorderRows}
+          onDateReject={handleDateReject}
+          onRowDateReject={handleRowDateReject}
           referenceOptions={referenceOptions}
-          showBusinessUnitField={isEdit}
+          showBusinessUnitField={true}
           businessUnitReadOnly
           businessUnitDisplayName={isEdit
             ? referenceOptions.businessUnitOptions.find(
               (option) => option.value === values.BUSINESS_UNIT_ID,
-            )?.label || ''
+            )?.label || session?.businessUnitName || ''
             : session?.businessUnitName || referenceOptions.businessUnitOptions.find(
               (option) => option.value === sessionBusinessUnitId,
             )?.label || ''}

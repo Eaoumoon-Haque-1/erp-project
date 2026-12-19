@@ -1,53 +1,59 @@
-﻿/**
- * @file Backend-facing data contract and client validation for Designation Department Mapping.
- * Sections: exact table constant, initial values, normalization, and rules.
- * Keep spreadsheet table/column identifiers exact and return { values, errors, isValid }.
+/**
+ * @file Validation schema and constants for Department-Designation Mapping (HR_DEPT_DESIG_MAP).
  */
 export const DESIGNATION_MAPPING_TABLE = 'HR_DEPT_DESIG_MAP'
+
+export const MAPPING_STATUS_OPTIONS = [
+  { value: '1', label: 'Active' },
+  { value: '0', label: 'Inactive' },
+]
 
 export const initialDesignationDepartmentMappingValues = {
   BG_ID: '',
   BU_ID: '',
+  GROUP_NAME: '',
+  BUSINESS_UNIT: '',
   DEPT_ID: '',
+  DEPARTMENT_NAME: '',
   DESIG_ID: '',
+  DESIGNATION_NAME: '',
   STATUS: '1',
 }
 
-export function validateDesignationDepartmentMapping(values, existingMappings = []) {
-  const normalizedValues = {
-    BG_ID: String(values.BG_ID ?? '').trim(),
-    BU_ID: String(values.BU_ID ?? '').trim(),
-    DEPT_ID: String(values.DEPT_ID ?? '').trim(),
-    DESIG_ID: String(values.DESIG_ID ?? '').trim(),
-    STATUS: String(values.STATUS) === '0' ? '0' : '1',
-  }
+/**
+ * Validates department-designation mapping form fields.
+ * @param {object} values Form values
+ * @returns {{isValid: boolean, errors: object}}
+ */
+export function validateDesignationDepartmentMapping(
+  values,
+  existingMappings = [],
+  excludeMappingId = '',
+) {
   const errors = {}
 
-  if (!normalizedValues.BG_ID) {
-    errors.BG_ID = 'Group Name is required.'
+  const deptId = String(values.DEPT_ID || '').trim()
+  const desigId = String(values.DESIG_ID || '').trim()
+
+  if (!deptId) {
+    errors.DEPT_ID = 'Department Name is required'
   }
 
-  if (!normalizedValues.BU_ID) {
-    errors.BU_ID = 'Business Unit is required.'
-  }
-
-  if (!normalizedValues.DEPT_ID) {
-    errors.DEPT_ID = 'Department Name is required.'
-  }
-
-  if (!normalizedValues.DESIG_ID) {
-    errors.DESIG_ID = 'Designation Name is required.'
-  } else if (existingMappings.some((mapping) =>
-    String(mapping.buId ?? mapping.BU_ID) === normalizedValues.BU_ID &&
-    String(mapping.deptId ?? mapping.DEPT_ID) === normalizedValues.DEPT_ID &&
-    String(mapping.desigId ?? mapping.DESIG_ID) === normalizedValues.DESIG_ID
-  )) {
-    errors.DESIG_ID = 'This Department and Designation mapping already exists for the selected Business Unit.'
+  if (!desigId) {
+    errors.DESIG_ID = 'Designation Name is required'
+  } else if (
+    deptId &&
+    Array.isArray(existingMappings) &&
+    existingMappings.some((m) => {
+      if (excludeMappingId && String(m.id ?? '') === String(excludeMappingId)) return false
+      return String(m.deptId ?? '') === deptId && String(m.desigId ?? '') === desigId
+    })
+  ) {
+    errors.DESIG_ID = 'This Designation is already mapped to the selected Department'
   }
 
   return {
-    values: normalizedValues,
-    errors,
     isValid: Object.keys(errors).length === 0,
+    errors,
   }
 }

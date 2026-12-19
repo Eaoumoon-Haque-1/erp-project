@@ -14,15 +14,8 @@ const numberOrNull = (value) => value === '' || value == null || Number.isNaN(Nu
 const intOrZero = (value) => numberOrNull(value) ?? 0
 const dateOrNull = (value) => value || null
 const yes = (value) => value === true || value === 1 || String(value).toUpperCase() === 'YES' || String(value) === '1'
-const dateRangeDuration = (value) => {
-  const match = String(value ?? '').match(/^(\d{4}-\d{2}-\d{2}) - (\d{4}-\d{2}-\d{2})$/)
-  if (!match) return null
-  const start = new Date(`${match[1]}T00:00:00Z`)
-  const end = new Date(`${match[2]}T00:00:00Z`)
-  return Math.max(1, Math.round((end - start) / 86400000) + 1)
-}
 const rowHasValue = (row) => Object.entries(row).some(([key, value]) => (
-  !['_ROW_ID', 'ID', 'STATUS', '_API_DURATION'].includes(key)
+  !['_ROW_ID', 'ID', 'STATUS'].includes(key)
   && key !== 'CURRENTLY_WORKING'
   && String(value ?? '').trim() !== ''
 ))
@@ -39,14 +32,14 @@ export function mapEmployeeFromApi(record = {}) {
     DEPARTMENT_ID: text(record.deptId),
     DESIGNATION_ID: text(record.desigId),
     EMPLOYMENT_TYPE_ID: text(record.employmentTypeId),
-    WORK_SCHEDULE: record.workSchedule ?? '',
+    WORK_SCHEDULE: text(record.workScheduleId ?? record.workSchedule),
     JOINING_DATE: record.joiningDate ?? '',
-    CONFIRMATION_DATE: record.confirmationDate ?? '',
-    PROBATION_STATUS: record.probationStatus ?? '',
-    EMPLOYMENT_STATUS: text(record.employmentStatusId),
+    CONFIRMATION_DATE: record.probationCompletionDate ?? record.confirmationDate ?? '',
+    PROBATION_STATUS: text(record.probationStatusId ?? record.probationStatus),
+    EMPLOYMENT_STATUS: text(record.employeeStatusId ?? record.employmentStatusId),
     PROBATIONARY_PERIOD: text(record.probationaryPeriod),
     NOTICE_PERIOD: text(record.noticePeriod),
-    SEPARATION_DATE: record.separationDate ?? '',
+    SEPARATION_DATE: record.resignedDate ?? record.separationDate ?? '',
     // Shift remains visible in the current design, but the updated Employee
     // contract no longer exposes shiftId.
     SHIFT_ID: '',
@@ -85,6 +78,8 @@ export function mapEmployeeFromApi(record = {}) {
     EMERGENCY_MOBILE_NO: record.emergencyContact ?? '',
     EMAIL: record.personalEmail ?? record.email ?? '',
     OFFICE_EMAIL: record.officeEmail ?? '',
+    SIM_OWNER: record.simOwner ?? '',
+    EMAIL_OWNER: record.emailOwner ?? '',
     DISABILITY_STATUS: Number(record.disabilityStatus) === 1 ? 'YES' : 'NO',
     DISABILITY_TYPES: text(record.disabilityTypeId),
     DISABILITY_DETAILS: record.disabilityDetails ?? '',
@@ -112,8 +107,8 @@ export function mapEmployeeListFromApi(record = {}, names = {}) {
     DEPARTMENT_ID: text(record.deptId),
     DEPARTMENT_NAME: names.departments?.get(text(record.deptId)) || '',
     DESIGNATION_NAME: names.designations?.get(text(record.desigId)) || '',
-    EMPLOYMENT_STATUS: text(record.employmentStatusId),
-    EMPLOYMENT_STATUS_NAME: names.employmentStatuses?.get(text(record.employmentStatusId)) || '',
+    EMPLOYMENT_STATUS: text(record.employeeStatusId ?? record.employmentStatusId),
+    EMPLOYMENT_STATUS_NAME: names.employmentStatuses?.get(text(record.employeeStatusId ?? record.employmentStatusId)) || '',
     STATUS: text(record.status ?? 1),
   }
 }
@@ -139,12 +134,14 @@ export async function mapEmployeeToApi(values, businessUnits = []) {
     deptId: numberOrNull(values.DEPARTMENT_ID),
     desigId: numberOrNull(values.DESIGNATION_ID),
     employmentTypeId: numberOrNull(values.EMPLOYMENT_TYPE_ID),
+    workScheduleId: numberOrNull(values.WORK_SCHEDULE),
     joiningDate: dateOrNull(values.JOINING_DATE),
-    confirmationDate: dateOrNull(values.CONFIRMATION_DATE),
-    employmentStatusId: numberOrNull(values.EMPLOYMENT_STATUS),
+    probationStatusId: numberOrNull(values.PROBATION_STATUS),
+    probationCompletionDate: dateOrNull(values.CONFIRMATION_DATE),
+    employeeStatusId: numberOrNull(values.EMPLOYMENT_STATUS),
     probationaryPeriod: numberOrNull(values.PROBATIONARY_PERIOD),
     noticePeriod: numberOrNull(values.NOTICE_PERIOD),
-    separationDate: dateOrNull(values.SEPARATION_DATE),
+    resignedDate: dateOrNull(values.SEPARATION_DATE),
     officeInTime: nullableText(values.OFFICE_IN_TIME),
     officeOutTime: nullableText(values.OFFICE_OUT_TIME),
     overtimeAllowance: yes(values.OVERTIME_ALLOWANCE),
@@ -179,6 +176,8 @@ export async function mapEmployeeToApi(values, businessUnits = []) {
     emergencyContact: nullableText(values.EMERGENCY_MOBILE_NO),
     officeEmail: nullableText(values.OFFICE_EMAIL),
     personalEmail: nullableText(values.EMAIL),
+    simOwner: nullableText(values.SIM_OWNER),
+    emailOwner: nullableText(values.EMAIL_OWNER),
     disabilityStatus: yes(values.DISABILITY_STATUS) ? 1 : 0,
     disabilityTypeId: yes(values.DISABILITY_STATUS) ? numberOrNull(values.DISABILITY_TYPES) : null,
     disabilityDetails: yes(values.DISABILITY_STATUS) ? nullableText(values.DISABILITY_DETAILS) : null,
@@ -192,6 +191,7 @@ export const mapEducationFromApi = (record = {}) => ({
   ...createEducationRow(), ID: text(record.id), STATUS: text(record.status ?? 1),
   EDUCATION_LEVEL_ID: text(record.levelOfEduId), DEGREE_TITLE_ID: text(record.degreeId),
   MAJOR_GROUP: record.majorGroup ?? '', INSTITUTE_NAME: record.instituteName ?? '',
+  Board: record.board ?? '',
   RESULT: record.result ?? '', CGPA_MARKS: text(record.cgpaMarks), SCALE_MARKS: text(record.scaleMarks),
   YEAR_OF_PASSING: text(record.yearOfPassing), DURATION: text(record.duration),
 })
@@ -203,11 +203,15 @@ export const mapTrainingFromApi = (record = {}) => ({
   INSTITUTE_NAME: record.instituteName ?? '', DURATION: text(record.duration), LOCATION: record.location ?? '',
 })
 
-export const mapCertificationFromApi = (record = {}) => ({
-  ...createCertificationRow(), ID: text(record.id), STATUS: text(record.status ?? 1),
-  CERTIFICATION: record.certification ?? '', INSTITUTE_NAME: record.instituteName ?? '',
-  LOCATION: record.location ?? '', DURATION: '', _API_DURATION: numberOrNull(record.duration),
-})
+export const mapCertificationFromApi = (record = {}) => {
+  const rawDuration = text(record.duration).trim()
+  return {
+    ...createCertificationRow(), ID: text(record.id), STATUS: text(record.status ?? 1),
+    CERTIFICATION: record.certification ?? '', INSTITUTE_NAME: record.instituteName ?? '',
+    LOCATION: record.location ?? '',
+    DURATION: /^\d{4}-\d{2}-\d{2}(?:\s+-\s+\d{4}-\d{2}-\d{2})?$/.test(rawDuration) ? rawDuration : '',
+  }
+}
 
 export const mapJobExperienceFromApi = (record = {}) => ({
   ...createJobExperienceRow(), ID: text(record.id), STATUS: text(record.status ?? 1),
@@ -225,7 +229,8 @@ const commonProfileFields = (row, employeeId) => ({
 export const mapEducationsToApi = (rows, employeeId) => rows.filter(rowHasValue).map((row) => ({
   ...commonProfileFields(row, employeeId), levelOfEduId: numberOrNull(row.EDUCATION_LEVEL_ID),
   degreeId: numberOrNull(row.DEGREE_TITLE_ID), majorGroup: nullableText(row.MAJOR_GROUP),
-  instituteName: nullableText(row.INSTITUTE_NAME), result: nullableText(row.RESULT),
+  instituteName: nullableText(row.INSTITUTE_NAME), board: nullableText(row.Board),
+  result: nullableText(row.RESULT),
   cgpaMarks: numberOrNull(row.CGPA_MARKS), scaleMarks: numberOrNull(row.SCALE_MARKS),
   yearOfPassing: numberOrNull(row.YEAR_OF_PASSING), duration: numberOrNull(row.DURATION),
 }))
@@ -234,13 +239,13 @@ export const mapTrainingsToApi = (rows, employeeId) => rows.filter(rowHasValue).
   ...commonProfileFields(row, employeeId), trainingTitle: nullableText(row.TRAINING_TITLE),
   countryId: numberOrNull(row.COUNTRY_ID), topicsCovered: nullableText(row.TOPICS_COVERED),
   trainingYear: numberOrNull(row.TRAINING_YEAR), instituteName: nullableText(row.INSTITUTE_NAME),
-  duration: numberOrNull(row.DURATION), location: nullableText(row.LOCATION),
+  duration: nullableText(row.DURATION), location: nullableText(row.LOCATION),
 }))
 
 export const mapCertificationsToApi = (rows, employeeId) => rows.filter(rowHasValue).map((row) => ({
   ...commonProfileFields(row, employeeId), certification: nullableText(row.CERTIFICATION),
   instituteName: nullableText(row.INSTITUTE_NAME), location: nullableText(row.LOCATION),
-  duration: dateRangeDuration(row.DURATION) ?? numberOrNull(row._API_DURATION),
+  duration: nullableText(row.DURATION),
 }))
 
 export const mapJobExperiencesToApi = (rows, employeeId) => rows.filter(rowHasValue).map((row) => ({

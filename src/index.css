@@ -43,6 +43,31 @@
     opacity: 0.5 !important;
   }
 
+  .react-datepicker__header__dropdown--select {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 4px 8px 0;
+  }
+
+  .react-datepicker__month-dropdown-container--select,
+  .react-datepicker__year-dropdown-container--select {
+    margin: 0;
+  }
+
+  .react-datepicker__month-select,
+  .react-datepicker__year-select {
+    background-color: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    padding: 2px 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #1e293b;
+    margin-top: 0;
+  }
+
   .erp-date-picker-wrapper {
     display: block;
     width: 100%;
@@ -1730,8 +1755,8 @@
 
   .erp-employee-information-layout {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 230px;
-    gap: 30px;
+    grid-template-columns: minmax(0, 1fr) 215px;
+    gap: 24px;
     align-items: start;
   }
 
@@ -1740,6 +1765,7 @@
   }
   .erp-employee-information-fields {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px 20px;
   }
   .erp-employee-field,
   .erp-employee-photo-field {
@@ -1750,7 +1776,7 @@
     display: grid;
     grid-template-columns: var(--erp-compound-columns);
     min-width: 0;
-    gap: 0;
+    gap: 10px;
   }
 
   .erp-employee-compound-field > .erp-employee-field {
@@ -1765,39 +1791,25 @@
     white-space: nowrap;
   }
 
-  .erp-employee-compound-field > .erp-employee-field + .erp-employee-field > .erp-field-label {
-    padding-left: 10px;
-  }
-
   .erp-employee-compound-field-compact-labels > .erp-employee-field > .erp-field-label {
     min-height: auto;
   }
 
+  .erp-employee-compound-field > .erp-employee-field .erp-form-control,
+  .erp-employee-compound-field > .erp-employee-field .erp-date-picker-wrapper,
+  .erp-employee-compound-field > .erp-employee-field .react-datepicker__input-container {
+    width: 100%;
+    min-width: 0;
+  }
+
   .erp-employee-compound-field > .erp-employee-field .erp-form-control {
-    border-radius: 0;
+    border-radius: 3px;
   }
 
   .erp-employee-compound-field > .erp-employee-field .erp-form-control:focus {
     position: relative;
     z-index: 1;
     box-shadow: inset 0 0 0 1px rgb(13 110 253 / 0.35);
-  }
-
-  .erp-employee-compound-field > .erp-employee-field:first-child .erp-form-control {
-    border-radius: 3px 0 0 3px;
-  }
-
-  .erp-employee-compound-field > .erp-employee-field:last-child .erp-form-control {
-    border-radius: 0 3px 3px 0;
-  }
-
-  .erp-employee-compound-field > .erp-employee-field + .erp-employee-field .erp-form-control {
-    border-left-width: 0;
-  }
-
-  .erp-employee-compound-field > .erp-employee-field + .erp-employee-field .erp-form-control:focus {
-    border-left-width: 1px;
-    margin-left: -1px;
   }
 
   .erp-employee-photo-preview {
@@ -2539,7 +2551,7 @@
     }
 
     .erp-employee-information-fields {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 
     .erp-menu-form-grid {

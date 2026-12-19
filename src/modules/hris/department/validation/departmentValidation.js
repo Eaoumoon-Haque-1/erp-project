@@ -1,69 +1,59 @@
-﻿/**
- * @file Backend-facing data contract and client validation for Department.
- * Sections: exact table constant, initial values, normalization, and rules.
- * Keep spreadsheet table/column identifiers exact and return { values, errors, isValid }.
+/**
+ * @file Validation schema and constants for Department (HR_DEPT).
  */
 export const DEPARTMENT_TABLE = 'HR_DEPT'
 
-// Keep table values and form keys identical to the backend/spreadsheet
-// contract. Visible labels can be friendlier without changing payload keys.
+export const DEPARTMENT_STATUS_OPTIONS = [
+  { value: '1', label: 'Active' },
+  { value: '0', label: 'Inactive' },
+]
 
-// Initial values define the complete controlled-form shape. Never leave a
-// rendered input key undefined; create an initial value here instead.
 export const initialDepartmentValues = {
   BG_ID: '',
+  BU_ID: '',
+  GROUP_NAME: '',
+  BUSINESS_UNIT: '',
   DEPARTMENT_NAME: '',
   SHORT_NAME: '',
-  SORT_ORDER: '1',
+  SORT_ORDER: '',
   STATUS: '1',
 }
 
-// Validators normalize first and return { values, errors, isValid } so create
-// and edit pages can use the same predictable submit flow.
-export function validateDepartment(values, existingDepartments = []) {
-  // Normalize once before applying rules or building the eventual payload.
-  const normalizedValues = {
-    BG_ID: String(values.BG_ID ?? '').trim(),
-    DEPARTMENT_NAME: values.DEPARTMENT_NAME.trim(),
-    SHORT_NAME: values.SHORT_NAME.trim(),
-    SORT_ORDER: String(values.SORT_ORDER ?? '').trim(),
-    STATUS: String(values.STATUS) === '0' ? '0' : '1',
-  }
-  // Error keys must exactly match input names so the form can display and
-  // clear each message independently.
+/**
+ * Validates department form fields.
+ * @param {object} values Form values
+ * @returns {{isValid: boolean, errors: object}}
+ */
+export function validateDepartment(values) {
   const errors = {}
 
-  if (!normalizedValues.BG_ID) {
-    errors.BG_ID = 'Business Group is required.'
+  const deptName = String(values.DEPARTMENT_NAME || '').trim()
+  if (!deptName) {
+    errors.DEPARTMENT_NAME = 'Department Name is required'
+  } else if (deptName.length < 2) {
+    errors.DEPARTMENT_NAME = 'Department Name must be at least 2 characters'
+  } else if (deptName.length > 150) {
+    errors.DEPARTMENT_NAME = 'Department Name cannot exceed 150 characters'
   }
 
-  if (!normalizedValues.DEPARTMENT_NAME) {
-    errors.DEPARTMENT_NAME = 'Department Name is required.'
-  } else if (normalizedValues.DEPARTMENT_NAME.length < 2) {
-    errors.DEPARTMENT_NAME = 'Department Name must be at least 2 characters.'
-  } else if (normalizedValues.DEPARTMENT_NAME.length > 100) {
-    errors.DEPARTMENT_NAME = 'Department Name must not exceed 100 characters.'
-  } else if (existingDepartments.some((department) =>
-    String(department.bgId ?? department.BG_ID) === normalizedValues.BG_ID &&
-    String(department.departmentName ?? department.DEPARTMENT_NAME).trim().toLowerCase() === normalizedValues.DEPARTMENT_NAME.toLowerCase()
-  )) {
-    errors.DEPARTMENT_NAME = 'Department Name must be unique within the selected Business Group.'
+  const shortName = String(values.SHORT_NAME || '').trim()
+  if (shortName) {
+    if (shortName.length < 2) {
+      errors.SHORT_NAME = 'Short Name must be at least 2 characters'
+    } else if (shortName.length > 100) {
+      errors.SHORT_NAME = 'Short Name cannot exceed 100 characters'
+    }
   }
 
-  if (
-    normalizedValues.SHORT_NAME &&
-    normalizedValues.SHORT_NAME.length < 2
-  ) {
-    errors.SHORT_NAME = 'Short Name must be at least 2 characters.'
-  }
-
-  if (!/^[1-9]\d*$/.test(normalizedValues.SORT_ORDER)) {
-    errors.SORT_ORDER = 'Sort Order must be a positive whole number.'
+  if (values.SORT_ORDER !== '' && values.SORT_ORDER != null) {
+    const num = Number(values.SORT_ORDER)
+    if (Number.isNaN(num) || num < 0) {
+      errors.SORT_ORDER = 'Sort Order must be a positive number'
+    }
   }
 
   return {
-    values: normalizedValues,
-    errors,
     isValid: Object.keys(errors).length === 0,
+    errors,
   }
 }

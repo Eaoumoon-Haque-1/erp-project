@@ -1,6 +1,7 @@
 /** @file Employee View using the same read-only layout and tabs as Create/Edit. */
 import { useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
+import useAuth from '../../../../auth/useAuth'
 import { getApiErrorMessage } from '../../../../api/errors'
 import PageHeader from '../../../../components/shared/PageHeader'
 import { getImageSource } from '../../../../utils/imageDataUrl'
@@ -32,7 +33,11 @@ function optionsForExistingRecord(referenceResult, values) {
   const department = byId(references.departments, values.DEPARTMENT_ID)
   const designation = byId(references.designations, values.DESIGNATION_ID)
   const employmentType = byId(references.employmentTypes, values.EMPLOYMENT_TYPE_ID)
-  const employmentStatus = byId(references.employmentStatuses, values.EMPLOYMENT_STATUS)
+  const workSchedule = byId(references.employmentTypes, values.WORK_SCHEDULE)
+  const probationStatus = byId(references.employmentTypes, values.PROBATION_STATUS)
+  const employmentStatus =
+    byId(references.employmentTypes, values.EMPLOYMENT_STATUS) ||
+    byId(references.employmentStatuses, values.EMPLOYMENT_STATUS)
   const reportingOfficer = byId(references.employees, values.REPORTING_OFFICER_ID)
   const level = byId(references.levels, values.HIGHEST_EDUCATION_ID)
   const lookupName = (id) => byId(references.lookupValues, id)?.value
@@ -48,11 +53,29 @@ function optionsForExistingRecord(referenceResult, values) {
       departmentId: String(values.DEPARTMENT_ID),
     }),
     employmentTypeOptions: includeOption(options.employmentTypeOptions, values.EMPLOYMENT_TYPE_ID, employmentType?.typeName),
-    employmentStatusOptions: includeOption(options.employmentStatusOptions, values.EMPLOYMENT_STATUS, employmentStatus?.statusName),
-    reportingOfficerOptions: includeOption(options.reportingOfficerOptions, values.REPORTING_OFFICER_ID, reportingOfficer?.employeeName, {
-      employeeId: reportingOfficer?.employeeCode ?? '', name: reportingOfficer?.employeeName ?? '',
-      bgId: String(reportingOfficer?.bgId ?? ''),
-    }),
+    workScheduleOptions: includeOption(options.workScheduleOptions, values.WORK_SCHEDULE, workSchedule?.typeName),
+    probationStatusOptions: includeOption(options.probationStatusOptions, values.PROBATION_STATUS, probationStatus?.typeName),
+    employmentStatusOptions: includeOption(
+      options.employmentStatusOptions,
+      values.EMPLOYMENT_STATUS,
+      employmentStatus?.typeName || employmentStatus?.statusName,
+    ),
+    reportingOfficerOptions: includeOption(
+      options.reportingOfficerOptions,
+      values.REPORTING_OFFICER_ID,
+      reportingOfficer?.employeeCode && reportingOfficer?.employeeName
+        ? `${reportingOfficer.employeeCode}: ${reportingOfficer.employeeName}`
+        : (reportingOfficer?.employeeName || reportingOfficer?.employeeCode),
+      {
+        code: reportingOfficer?.employeeCode ?? '',
+        employeeId: reportingOfficer?.employeeCode ?? '',
+        name: reportingOfficer?.employeeName ?? '',
+        department: byId(references.departments, reportingOfficer?.deptId)?.departmentName ?? '',
+        designation: byId(references.designations, reportingOfficer?.desigId)?.designationName ?? '',
+        bgId: String(reportingOfficer?.bgId ?? ''),
+        buId: String(reportingOfficer?.buId ?? ''),
+      },
+    ),
     educationLevelOptions: includeOption(options.educationLevelOptions, values.HIGHEST_EDUCATION_ID, level?.levelOfEdu),
     genderOptions: includeOption(options.genderOptions, values.GENDER_ID, values.GENDER_ID),
     religionOptions: includeOption(options.religionOptions, values.RELIGION_ID, values.RELIGION_ID),
@@ -64,6 +87,10 @@ function optionsForExistingRecord(referenceResult, values) {
 
 function EmployeeInformationView() {
   const { employeeId } = useParams()
+  const navigate = useNavigate()
+  const { session } = useAuth()
+  const sessionBgId = String(session?.bgId ?? session?.businessGroupId ?? '').trim()
+  const sessionBuId = String(session?.buId ?? session?.businessUnitId ?? '').trim()
   const [activeTab, setActiveTab] = useState('personal')
   const [values, setValues] = useState(createInitialEmployeeValues)
   const [referenceOptions, setReferenceOptions] = useState({})
@@ -74,10 +101,22 @@ function EmployeeInformationView() {
     Promise.all([
       employeesApi.get(employeeId), employeeProfilesApi.getEducations(employeeId),
       employeeProfilesApi.getTrainings(employeeId), employeeProfilesApi.getCertifications(employeeId),
-      employeeProfilesApi.getJobExperiences(employeeId), loadEmployeeReferences(),
+      employeeProfilesApi.getJobExperiences(employeeId),
+      loadEmployeeReferences({ bgId: sessionBgId, buId: sessionBuId }),
     ])
       .then(([record, educations, trainings, certifications, jobExperiences, referenceResult]) => {
         if (!active) return
+        if (
+          (sessionBgId && String(record?.bgId ?? '') !== sessionBgId) ||
+          (sessionBuId && String(record?.buId ?? '') !== sessionBuId)
+        ) {
+          getApiErrorMessage(
+            new Error('You do not have permission to view an employee outside your Business Group / Business Unit.'),
+            'You do not have permission to view this Employee Information.',
+          )
+          navigate(basePath)
+          return
+        }
         const mapped = withProfileRows(mapEmployeeFromApi(record), {
           educations, trainings, certifications, jobExperiences,
         })
@@ -87,7 +126,7 @@ function EmployeeInformationView() {
       .catch((error) => getApiErrorMessage(error, 'Unable to load Employee Information.'))
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [employeeId])
+  }, [employeeId, navigate, sessionBgId, sessionBuId])
 
   return (
     <div className={'erp-list-page erp-employee-page'}>

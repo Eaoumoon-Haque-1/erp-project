@@ -1,10 +1,12 @@
-﻿/**
+/**
  * @file Controlled form presentation for User.
  * Sections: field helpers, feature field groups, validation display, and exported form component.
  * Receive values/errors/callbacks through props; saving, navigation, and API calls stay in the page.
  */
 import { useState } from 'react'
 import DateInput from '../../../../components/shared/DateInput'
+import SearchableSelect from '../../../../components/shared/SearchableSelect'
+import { shiftIsoDate } from '../validation/userValidation'
 
 function EyeIcon({ hidden }) {
   return (
@@ -28,12 +30,15 @@ function EyeIcon({ hidden }) {
 
 function FieldError({ id, message }) {
   if (!message) return null
-  return <p id={id} className={'erp-field-error'}>{message}</p>
+  return <p id={id} className={'erp-field-error text-rose-600 text-xs font-medium mt-1'}>{message}</p>
 }
 
 function fieldClass(error, readOnly = false) {
   return ['erp-form-control', readOnly ? 'erp-readonly' : '', error ? 'erp-form-control-invalid' : ''].filter(Boolean).join(' ')
 }
+
+const SUPPORTS_TEXT_SECURITY =
+  typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('-webkit-text-security', 'disc')
 
 function TextField({ name, label, values, errors, inputRef, onChange, digitsOnly = false, passwordVisible = false, onTogglePassword, ...props }) {
   const handleChange = (event) => {
@@ -57,6 +62,7 @@ function TextField({ name, label, values, errors, inputRef, onChange, digitsOnly
           className={fieldClass(errors[name], props.readOnly)}
           value={values[name]}
           min={props.min}
+          max={props.max}
           required={props.required}
           readOnly={props.readOnly}
           disabled={props.disabled}
@@ -66,7 +72,30 @@ function TextField({ name, label, values, errors, inputRef, onChange, digitsOnly
         />
       ) : props.type === 'password' ? (
         <div className={'auth-password-field'}>
-          <input ref={inputRef} id={name} name={name} className={fieldClass(errors[name], props.readOnly)} value={values[name]} aria-invalid={Boolean(errors[name])} aria-describedby={errors[name] ? `${name}-error` : undefined} onChange={handleChange} {...props} type={passwordVisible ? 'text' : 'password'} />
+          <input
+            ref={inputRef}
+            id={name}
+            name={name}
+            className={fieldClass(errors[name], props.readOnly)}
+            value={values[name]}
+            aria-invalid={Boolean(errors[name])}
+            aria-describedby={errors[name] ? `${name}-error` : undefined}
+            onChange={handleChange}
+            {...props}
+            type={SUPPORTS_TEXT_SECURITY ? 'text' : (passwordVisible ? 'text' : 'password')}
+            autoComplete={'off'}
+            spellCheck={false}
+            autoCapitalize={'none'}
+            autoCorrect={'off'}
+            data-lpignore={'true'}
+            data-1p-ignore={'true'}
+            data-form-type={'other'}
+            style={
+              SUPPORTS_TEXT_SECURITY && !passwordVisible
+                ? { ...props.style, WebkitTextSecurity: 'disc' }
+                : props.style
+            }
+          />
           <button
             type={'button'}
             aria-label={passwordVisible ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
@@ -85,13 +114,14 @@ function TextField({ name, label, values, errors, inputRef, onChange, digitsOnly
 }
 
 function SelectField({ name, label, values, errors, options, onChange, disabled = false, placeholder = 'Select...', required = true }) {
+  const hasValue = values[name] !== '' && values[name] !== null && values[name] !== undefined
   return (
     <div>
       <label className={'erp-field-label'} htmlFor={name}>
         {label}{required && <span className={'erp-required'} aria-hidden={'true'}>*</span>}
       </label>
-      <select id={name} name={name} className={fieldClass(errors[name])} value={values[name]} required={required} disabled={disabled} aria-invalid={Boolean(errors[name])} aria-describedby={errors[name] ? `${name}-error` : undefined} onChange={onChange}>
-        <option value={''}>{placeholder}</option>
+      <select id={name} name={name} className={fieldClass(errors[name], disabled)} value={values[name]} required={required} disabled={disabled} aria-invalid={Boolean(errors[name])} aria-describedby={errors[name] ? `${name}-error` : undefined} onChange={onChange}>
+        {!hasValue && <option value={''} hidden disabled>{placeholder}</option>}
         {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
       </select>
       <FieldError id={`${name}-error`} message={errors[name]} />
@@ -101,7 +131,7 @@ function SelectField({ name, label, values, errors, options, onChange, disabled 
 
 function UserForm({
   values,
-  errors,
+  errors = {},
   groupOptions = [],
   groupsLoading = false,
   unitsLoading = false,
@@ -113,55 +143,80 @@ function UserForm({
   rolesLoading = false,
   userTypeOptions = [],
   userTypesLoading = false,
+  employeeOptions = [],
+  employeesLoading = false,
   employeeDisplayValue = '',
   showEmployeeField = false,
+  showPasswordFields = true,
   requirePassword = true,
-  onChange,
+  readOnly = false,
+  onChange = () => {},
+  onEmployeeChange,
 }) {
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
 
   return (
     <div className={'erp-form-grid erp-user-form-grid'}>
-      <SelectField name={'BG_ID'} label={'Group Name'} values={values} errors={errors} options={groupOptions} disabled={businessGroupReadOnly || groupsLoading} placeholder={groupsLoading ? 'Loading Business Groups...' : 'Select Group...'} onChange={onChange} />
-      <SelectField name={'BU_ID'} label={'Business Unit'} values={values} errors={errors} options={businessUnitOptions} disabled={businessUnitReadOnly || !values.BG_ID || unitsLoading} placeholder={unitsLoading ? 'Loading Business Units...' : 'Select Business Unit...'} onChange={onChange} />
-      <TextField name={'FULL_NAME'} label={'Full Name'} values={values} errors={errors} type={'text'} maxLength={100} placeholder={'Enter Full Name'} required onChange={onChange} />
-      <SelectField name={'USER_TYPE_ID'} label={'User Type'} values={values} errors={errors} options={userTypeOptions} disabled={!values.BU_ID || userTypesLoading} placeholder={userTypesLoading ? 'Loading User Types...' : values.BU_ID ? 'Select User Type...' : 'Select Business Unit first...'} required={false} onChange={onChange} />
-      <TextField name={'USER_NAME'} label={'User Name'} values={values} errors={errors} inputRef={userNameRef} type={'text'} maxLength={20} placeholder={'Enter User Name'} required onChange={onChange} />
-      <TextField name={'EMAIL'} label={'Email'} values={values} errors={errors} type={'email'} maxLength={100} placeholder={'Enter Email'} onChange={onChange} />
-      <TextField name={'MOBILE_NO'} label={'Mobile No'} values={values} errors={errors} type={'tel'} inputMode={'numeric'} digitsOnly maxLength={11} placeholder={'01XXXXXXXXX'} onChange={onChange} />
-      <TextField name={'PASSWORD'} label={'Password'} values={values} errors={errors} type={'password'} minLength={8} maxLength={64} placeholder={requirePassword ? 'Enter Password' : 'Leave blank to keep current password'} required={requirePassword} autoComplete={'new-password'} passwordVisible={showPassword} onTogglePassword={() => setShowPassword((current) => !current)} onChange={onChange} />
-      <TextField name={'CONFIRM_PASSWORD'} label={'Confirm Password'} values={values} errors={errors} type={'password'} minLength={8} maxLength={64} placeholder={requirePassword ? 'Confirm Password' : 'Confirm only a new password'} required={requirePassword} autoComplete={'new-password'} passwordVisible={showConfirmPassword} onTogglePassword={() => setShowConfirmPassword((current) => !current)} onChange={onChange} />
-      <TextField name={'FROM_DATE'} label={'Validate From Date'} values={values} errors={errors} type={'date'} onChange={onChange} />
-      <TextField name={'TO_DATE'} label={'Validate To Date'} values={values} errors={errors} type={'date'} min={values.FROM_DATE || undefined} onChange={onChange} />
-      <SelectField name={'ROLE_ID'} label={'User Role'} values={values} errors={errors} options={roleOptions} disabled={!values.BU_ID || rolesLoading} placeholder={rolesLoading ? 'Loading User Roles...' : values.BU_ID ? 'Select User Role...' : 'Select Business Unit first...'} onChange={onChange} />
+      <SelectField name={'BG_ID'} label={'Group Name'} values={values} errors={errors} options={groupOptions} disabled={readOnly || businessGroupReadOnly || groupsLoading} placeholder={groupsLoading ? 'Loading Business Groups...' : 'Select Group...'} onChange={onChange} />
+      <SelectField name={'BU_ID'} label={'Business Unit'} values={values} errors={errors} options={businessUnitOptions} disabled={readOnly || businessUnitReadOnly || !values.BG_ID || unitsLoading} placeholder={unitsLoading ? 'Loading Business Units...' : 'Select Business Unit...'} onChange={onChange} />
+      <TextField name={'FULL_NAME'} label={'Full Name'} values={values} errors={errors} type={'text'} maxLength={100} placeholder={'Enter Full Name'} required readOnly={readOnly} onChange={onChange} />
+      <SelectField name={'USER_TYPE_ID'} label={'User Type'} values={values} errors={errors} options={userTypeOptions} disabled={readOnly || !values.BU_ID || userTypesLoading} placeholder={userTypesLoading ? 'Loading User Types...' : values.BU_ID ? 'Select User Type...' : 'Select Business Unit first...'} required={false} onChange={onChange} />
+      <TextField name={'USER_NAME'} label={'User Name'} values={values} errors={errors} inputRef={userNameRef} type={'text'} maxLength={20} placeholder={'Enter User Name'} required readOnly={readOnly} onChange={onChange} />
+      <TextField name={'EMAIL'} label={'Email'} values={values} errors={errors} type={'email'} maxLength={100} placeholder={'Enter Email'} readOnly={readOnly} onChange={onChange} />
+      <TextField name={'MOBILE_NO'} label={'Mobile No'} values={values} errors={errors} type={'tel'} inputMode={'numeric'} digitsOnly maxLength={11} placeholder={'01XXXXXXXXX'} readOnly={readOnly} onChange={onChange} />
+      {showPasswordFields && (
+        <>
+          <TextField name={'PASSWORD'} label={'Password'} values={values} errors={errors} type={'password'} minLength={8} maxLength={64} placeholder={requirePassword ? 'Enter Password' : 'Leave blank to keep current password'} required={requirePassword} autoComplete={'off'} passwordVisible={showPassword} onTogglePassword={() => setShowPassword((current) => !current)} onChange={onChange} />
+          <TextField name={'CONFIRM_PASSWORD'} label={'Confirm Password'} values={values} errors={errors} type={'password'} minLength={8} maxLength={64} placeholder={requirePassword ? 'Confirm Password' : 'Confirm only a new password'} required={requirePassword} autoComplete={'off'} passwordVisible={showConfirmPassword} onTogglePassword={() => setShowConfirmPassword((current) => !current)} onChange={onChange} />
+        </>
+      )}
+      <TextField name={'FROM_DATE'} label={'Validate From Date'} values={values} errors={errors} type={'date'} max={shiftIsoDate(values.TO_DATE, -1) || undefined} readOnly={readOnly} disabled={readOnly} onChange={onChange} />
+      <TextField name={'TO_DATE'} label={'Validate To Date'} values={values} errors={errors} type={'date'} min={shiftIsoDate(values.FROM_DATE, 1) || undefined} readOnly={readOnly} disabled={readOnly} onChange={onChange} />
+      <SelectField name={'ROLE_ID'} label={'User Role'} values={values} errors={errors} options={roleOptions} disabled={readOnly || !values.BU_ID || rolesLoading} placeholder={rolesLoading ? 'Loading User Roles...' : values.BU_ID ? 'Select User Role...' : 'Select Business Unit first...'} onChange={onChange} />
       {showEmployeeField && (
-        <TextField
-          name={'ASSIGNED_EMPLOYEE_NAME'}
-          label={'Employee Name'}
-          values={{ ASSIGNED_EMPLOYEE_NAME: employeeDisplayValue }}
-          errors={errors}
-          type={'text'}
-          placeholder={'Select an employee below'}
-          readOnly
-          onChange={onChange}
-        />
+        <div>
+          <label className={'erp-field-label'} htmlFor={'EMPLOYEE_ID'}>
+            Employee Name
+          </label>
+          <SearchableSelect
+            id={'EMPLOYEE_ID'}
+            name={'EMPLOYEE_ID'}
+            value={values.EMPLOYEE_ID || ''}
+            options={employeeOptions}
+            placeholder={employeesLoading ? 'Loading Employees...' : 'Employee ID : Employee Name'}
+            fallbackDisplay={employeeDisplayValue}
+            hidePlaceholderOption={true}
+            hideOptionCode={true}
+            disabled={readOnly || employeesLoading}
+            readOnly={readOnly}
+            error={Boolean(errors.EMPLOYEE_ID || errors.ASSIGNMENTS)}
+            onChange={(val, opt) => {
+              if (onEmployeeChange) {
+                onEmployeeChange(val, opt)
+              } else {
+                onChange({ target: { name: 'EMPLOYEE_ID', value: val, type: 'select-one' } })
+              }
+            }}
+            inputClassName={`erp-form-control !h-[38px] !rounded-md !text-[13px] ${readOnly ? 'erp-readonly' : ''}`}
+          />
+          <FieldError id={'EMPLOYEE_ID-error'} message={errors.EMPLOYEE_ID || errors.ASSIGNMENTS} />
+        </div>
       )}
       <div>
         <span className={'erp-field-label'} aria-hidden={'true'}>&nbsp;</span>
         <label className={'erp-checkbox-field'}>
-          <input type={'checkbox'} name={'IS_ANDROID_FIXED'} checked={values.IS_ANDROID_FIXED === '1'} onChange={onChange} />
+          <input type={'checkbox'} name={'IS_ANDROID_FIXED'} checked={values.IS_ANDROID_FIXED === '1'} disabled={readOnly} onChange={onChange} />
           <span>Android ID Fixed</span>
         </label>
       </div>
-      <TextField name={'ANDROID_ID'} label={'Android ID'} values={values} errors={errors} type={'text'} maxLength={100} placeholder={values.IS_ANDROID_FIXED === '1' ? 'Enter Android ID' : 'Enable Android ID Fixed to edit'} readOnly={values.IS_ANDROID_FIXED !== '1'} onChange={onChange} />
+      <TextField name={'ANDROID_ID'} label={'Android ID'} values={values} errors={errors} type={'text'} maxLength={100} placeholder={values.IS_ANDROID_FIXED === '1' ? 'Enter Android ID' : 'Enable Android ID Fixed to edit'} readOnly={readOnly || values.IS_ANDROID_FIXED !== '1'} onChange={onChange} />
       <div>
         <span className={'erp-field-label'} aria-hidden={'true'}>&nbsp;</span>
         <label className={'erp-switch-field'}>
-          <input className={'erp-switch-control'} type={'checkbox'} role={'switch'} name={'STATUS'} checked={values.STATUS === '1'} onChange={onChange} />
+          <input className={'erp-switch-control'} type={'checkbox'} role={'switch'} name={'STATUS'} checked={values.STATUS === '1'} disabled={readOnly} onChange={onChange} />
           <span>Is Active</span>
         </label>
-       
       </div>
     </div>
   )
