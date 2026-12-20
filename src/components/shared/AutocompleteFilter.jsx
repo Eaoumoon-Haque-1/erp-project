@@ -76,7 +76,7 @@ function AutocompleteFilter({ label, placeholder, options = [], value = '', disa
               aria-selected={String(option.value) === String(value)}
               className={[
                 'block w-full px-3 py-2 text-left text-sm',
-                index === highlightedIndex ? 'bg-[#eaf8f8]' : 'bg-white hover:bg-[#eaf8f8]',
+                index === highlightedIndex ? 'bg-[#eff6ff]' : 'bg-white hover:bg-[#eff6ff]',
               ].join(' ')}
               onMouseDown={(event) => event.preventDefault()}
               onMouseEnter={() => setHighlightedIndex(index)}

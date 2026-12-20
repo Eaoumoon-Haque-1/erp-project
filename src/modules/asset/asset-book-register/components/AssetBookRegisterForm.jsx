@@ -312,7 +312,7 @@ function AssetBookRegisterForm({
           ========================================================================= */}
       <div className={'bg-white p-4 rounded border border-gray-200 shadow-xs space-y-3.5'}>
         <div className={'flex items-center gap-2 pb-2 border-b border-gray-100'}>
-          <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+          <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
           <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
             Asset Basic Information
           </h3>
@@ -498,7 +498,7 @@ function AssetBookRegisterForm({
           {activeTab === 'allocation' && (
             <div className={'space-y-3.5'}>
               <div className={'flex items-center gap-2 pb-2 border-b border-gray-100'}>
-                <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+                <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
                 <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
                   Asset Allocation
                 </h3>
@@ -666,7 +666,7 @@ function AssetBookRegisterForm({
           {activeTab === 'purchase' && (
             <div className={'space-y-3.5'}>
               <div className={'flex items-center gap-2 pb-2 border-b border-gray-100'}>
-                <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+                <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
                 <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
                   Purchase Information
                 </h3>
@@ -819,7 +819,7 @@ function AssetBookRegisterForm({
           {activeTab === 'specification' && (
             <div className={'space-y-3.5'}>
               <div className={'flex items-center gap-2 pb-2 border-b border-gray-100'}>
-                <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+                <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
                 <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
                   Asset Item Specification
                 </h3>
@@ -1032,7 +1032,7 @@ function AssetBookRegisterForm({
           {activeTab === 'warranty' && (
             <div className={'space-y-3.5'}>
               <div className={'flex items-center gap-2 pb-2 border-b border-gray-100'}>
-                <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+                <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
                 <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
                   Warranty Information
                 </h3>
@@ -1215,7 +1215,7 @@ function AssetBookRegisterForm({
           {activeTab === 'guarantee' && (
             <div className={'space-y-3.5'}>
               <div className={'flex items-center gap-2 pb-2 border-b border-gray-100'}>
-                <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+                <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
                 <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
                   Guarantee Information
                 </h3>
@@ -1398,7 +1398,7 @@ function AssetBookRegisterForm({
           {activeTab === 'accounting' && (
             <div className={'space-y-3.5'}>
               <div className={'flex items-center gap-2 pb-2 border-b border-gray-100'}>
-                <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+                <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
                 <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
                   Asset Accounting
                 </h3>
@@ -1704,7 +1704,7 @@ function AssetBookRegisterForm({
           {activeTab === 'allocation_history' && (
             <div className={'space-y-3.5'}>
               <div className={'flex items-center gap-2 pb-2 border-b border-gray-100'}>
-                <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+                <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
                 <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
                   Allocation History
                 </h3>
@@ -1810,7 +1810,7 @@ function AssetBookRegisterForm({
           {activeTab === 'remarks_history' && (
             <div className={'space-y-3.5'}>
               <div className={'flex items-center gap-2 pb-2 border-b border-gray-100'}>
-                <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+                <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
                 <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
                   Remarks History
                 </h3>
@@ -1872,7 +1872,7 @@ function AssetBookRegisterForm({
             <div className={'space-y-3.5'}>
               <div className={'flex items-center justify-between pb-2 border-b border-gray-100'}>
                 <div className={'flex items-center gap-2'}>
-                  <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+                  <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
                   <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
                     Audit Log
                   </h3>

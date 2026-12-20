@@ -167,7 +167,7 @@ export default function AssetSpecificationMapBulkForm({
       <div className={'bg-white rounded border border-gray-200 shadow-xs overflow-hidden'}>
         <div className={'p-3 bg-gray-50/80 border-b border-gray-200 flex flex-wrap items-center justify-between gap-2'}>
           <div className={'flex items-center gap-2'}>
-            <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+            <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
             <span className={'text-xs font-bold text-gray-800 uppercase tracking-tight'}>
               Specification Mapping Details
             </span>
@@ -376,7 +376,7 @@ export default function AssetSpecificationMapBulkForm({
         <div className={'bg-white p-3.5 rounded border border-gray-200 shadow-xs'}>
           <div className={'flex items-center justify-between pb-2 mb-3 border-b border-gray-100'}>
             <div className={'flex items-center gap-2'}>
-              <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+              <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
               <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
                 Audit Log :
               </h3>

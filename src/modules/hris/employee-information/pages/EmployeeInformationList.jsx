@@ -176,7 +176,7 @@ function EmployeeInformationList() {
           {/* 4. Human / User Profile Icon Button */}
           <ActionButton
             label={'User Creation From Employee'}
-            className={'bg-[#02aab0]'}
+            className={'bg-[#1a73e8]'}
             onClick={() => navigate(`/hris/hris-forms/employee-information/${row.ID}/user-creation`)}
           >
             <svg

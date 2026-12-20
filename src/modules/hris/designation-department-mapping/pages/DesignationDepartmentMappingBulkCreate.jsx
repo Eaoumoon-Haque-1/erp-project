@@ -487,7 +487,7 @@ function DesignationDepartmentMappingBulkCreate() {
               onClick={handleAddRow}
               disabled={submitting}
               className={
-                'inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded bg-[#038b8d] hover:bg-[#027577] text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50'
+                'inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded bg-[#1565c0] hover:bg-[#0e4d9c] text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50'
               }
             >
               + Add More
@@ -509,7 +509,7 @@ function DesignationDepartmentMappingBulkCreate() {
                 onClick={handleSubmit}
                 disabled={submitting || hasAnyError}
                 className={
-                  'inline-flex items-center px-4 py-1.5 text-xs font-semibold rounded bg-[#038b8d] hover:bg-[#027577] text-white shadow-xs focus:outline-none transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed'
+                  'inline-flex items-center px-4 py-1.5 text-xs font-semibold rounded bg-[#1565c0] hover:bg-[#0e4d9c] text-white shadow-xs focus:outline-none transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed'
                 }
               >
                 {submitting ? 'Saving...' : `Save All (${rows.length})`}

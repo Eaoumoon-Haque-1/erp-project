@@ -516,7 +516,7 @@ function ListPage({
                           onClick={() => toggleSort(column.key)}
                           title={`Sort by ${column.label}`}
                           className={
-                            'flex w-full items-center justify-between gap-2 font-inherit text-inherit hover:text-teal-200 focus:outline-none cursor-pointer select-none whitespace-nowrap'
+                            'flex w-full items-center justify-between gap-2 font-inherit text-inherit hover:text-blue-700 focus:outline-none cursor-pointer select-none whitespace-nowrap'
                           }
                         >
                           <span>{column.label}</span>
@@ -524,7 +524,7 @@ function ListPage({
                             <span
                               className={
                                 isSorted && sortConfig.direction === 'asc'
-                                  ? 'text-teal-300 opacity-100'
+                                  ? 'text-blue-700 opacity-100'
                                   : 'opacity-40'
                               }
                             >
@@ -533,7 +533,7 @@ function ListPage({
                             <span
                               className={
                                 isSorted && sortConfig.direction === 'desc'
-                                  ? 'text-teal-300 opacity-100'
+                                  ? 'text-blue-700 opacity-100'
                                   : 'opacity-40'
                               }
                             >

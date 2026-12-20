@@ -738,7 +738,7 @@ function PurchaseCsForm({
       <div className={'bg-white rounded-lg border border-gray-200 shadow-sm p-5 space-y-4'}>
         <div className={'flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-gray-100'}>
           <div className={'flex items-center gap-2'}>
-            <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+            <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
             <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
               CS Item Details
               {csItems.length > 0 ? ` (${csItems.length})` : ''}
@@ -763,7 +763,7 @@ function PurchaseCsForm({
                   : undefined
               }
               className={
-                'inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded bg-[#038b8d] hover:bg-[#027577] text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-[#038b8d]'
+                'inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded bg-[#1565c0] hover:bg-[#0e4d9c] text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-[#1565c0]'
               }
             >
               + Add New Item for CS
@@ -774,7 +774,7 @@ function PurchaseCsForm({
         <div className={'overflow-x-auto border border-gray-200 rounded'}>
           <table className={'w-full text-left border-collapse text-xs'}>
             <thead>
-              <tr className={'bg-[#3f4b5b] text-white font-semibold select-none'}>
+              <tr className={'bg-[#1049a8] text-white font-semibold select-none'}>
                 {!readOnly && (
                   <th className={'py-2.5 px-2 w-9 text-center'} title={'Drag to reorder'}>
                     ≡
@@ -931,7 +931,7 @@ function PurchaseCsForm({
                                     onClick={() => handleOpenEditItem(idx)}
                                     disabled={submitting}
                                     className={
-                                      'px-2.5 py-1 text-[11px] font-semibold rounded bg-[#038b8d] hover:bg-[#027577] text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50'
+                                      'px-2.5 py-1 text-[11px] font-semibold rounded bg-[#1565c0] hover:bg-[#0e4d9c] text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50'
                                     }
                                   >
                                     Edit
@@ -965,7 +965,7 @@ function PurchaseCsForm({
       <div className={'bg-white rounded-lg border border-gray-200 shadow-sm p-5 space-y-4'}>
         <div className={'flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-gray-100'}>
           <div className={'flex items-center gap-2'}>
-            <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+            <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
             <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
               Supplier Quotation Information
               {supplierQuotations.length > 0 ? ` (${supplierQuotations.length})` : ''}
@@ -1055,7 +1055,7 @@ function PurchaseCsForm({
                   {/* Item Sub-Header showing purchase_cs_item_dtls context */}
                   <div className={'flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 bg-slate-50 border-b border-gray-200'}>
                     <div className={'flex flex-wrap items-center gap-2 text-xs'}>
-                      <span className={'px-2 py-0.5 rounded bg-[#3f4b5b] text-white font-mono font-semibold text-[11px]'}>
+                      <span className={'px-2 py-0.5 rounded bg-[#1049a8] text-white font-mono font-semibold text-[11px]'}>
                         Item #{group.itemIndex + 1}
                       </span>
                       <span className={'font-semibold text-gray-800'}>
@@ -1075,7 +1075,7 @@ function PurchaseCsForm({
                         onClick={() => handleOpenAddQuotation(group.item)}
                         disabled={submitting}
                         className={
-                          'px-2.5 py-1 text-[11px] font-semibold rounded bg-[#038b8d] hover:bg-[#027577] text-white shadow-xs transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50'
+                          'px-2.5 py-1 text-[11px] font-semibold rounded bg-[#1565c0] hover:bg-[#0e4d9c] text-white shadow-xs transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50'
                         }
                       >
                         {readOnly ? 'View Quotations' : 'Edit Quotations'}
@@ -1086,7 +1086,7 @@ function PurchaseCsForm({
                   <div className={'overflow-x-auto'}>
                     <table className={'w-full text-left border-collapse text-xs'}>
                       <thead>
-                        <tr className={'bg-[#3f4b5b] text-white font-semibold select-none'}>
+                        <tr className={'bg-[#1049a8] text-white font-semibold select-none'}>
                           <th className={'py-2 px-2.5 w-10 text-center'}>#</th>
                           <th className={'py-2 px-3 min-w-[160px]'}>Supplier</th>
                           <th className={'py-2 px-3 w-32'}>Mode of Payment</th>
@@ -1205,7 +1205,7 @@ function PurchaseCsForm({
                 type={'button'}
                 onClick={onEdit}
                 className={
-                  'inline-flex items-center px-4 py-1.5 text-xs font-semibold rounded bg-[#038b8d] hover:bg-[#027577] text-white shadow-xs transition-colors cursor-pointer'
+                  'inline-flex items-center px-4 py-1.5 text-xs font-semibold rounded bg-[#1565c0] hover:bg-[#0e4d9c] text-white shadow-xs transition-colors cursor-pointer'
                 }
               >
                 Edit CS
@@ -1231,7 +1231,7 @@ function PurchaseCsForm({
               onClick={onSubmit}
               disabled={submitting}
               className={
-                'inline-flex items-center px-6 py-1.5 text-xs font-semibold rounded bg-[#038b8d] hover:bg-[#027577] text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50'
+                'inline-flex items-center px-6 py-1.5 text-xs font-semibold rounded bg-[#1565c0] hover:bg-[#0e4d9c] text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50'
               }
             >
               {submitting ? (isEdit ? 'Updating...' : 'Saving...') : isEdit ? 'Update' : 'Save'}
@@ -1297,7 +1297,7 @@ function PurchaseCsForm({
         <div className={'bg-white p-3.5 rounded border border-gray-200 shadow-xs'}>
           <div className={'flex items-center justify-between pb-2 mb-3 border-b border-gray-100'}>
             <div className={'flex items-center gap-2'}>
-              <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+              <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
               <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
                 Audit Log :
               </h3>

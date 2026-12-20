@@ -425,7 +425,7 @@ function SearchableMultiSelect({
                   setSearchTerm('')
                 }}
                 className={
-                  'px-3 py-0.5 text-[11px] font-semibold rounded bg-[#038b8d] hover:bg-[#027577] text-white shadow-xs focus:outline-none transition-colors'
+                  'px-3 py-0.5 text-[11px] font-semibold rounded bg-[#1565c0] hover:bg-[#0e4d9c] text-white shadow-xs focus:outline-none transition-colors'
                 }
               >
                 Done

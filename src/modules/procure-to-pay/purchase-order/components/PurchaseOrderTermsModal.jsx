@@ -240,7 +240,7 @@ function PurchaseOrderTermsModal({
               onClick={handleAddMore}
               disabled={saving}
               className={
-                'inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded bg-[#038b8d] hover:bg-[#027577] text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50'
+                'inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded bg-[#1565c0] hover:bg-[#0e4d9c] text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50'
               }
             >
               + Add More
@@ -252,7 +252,7 @@ function PurchaseOrderTermsModal({
         <div className={'overflow-x-auto border border-gray-200 rounded'}>
           <table className={'w-full text-left border-collapse text-xs'}>
             <thead>
-              <tr className={'bg-[#3f4b5b] text-white font-semibold select-none'}>
+              <tr className={'bg-[#1049a8] text-white font-semibold select-none'}>
                 {!isEditingSingle && (
                   <th className={'py-2.5 px-2 w-9 text-center'} title={'Drag to reorder'}>
                     ≡
@@ -415,7 +415,7 @@ function PurchaseOrderTermsModal({
               onClick={handleConfirm}
               disabled={saving}
               className={
-                'inline-flex items-center px-4 py-1.5 text-xs font-semibold rounded bg-[#038b8d] hover:bg-[#027577] text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50'
+                'inline-flex items-center px-4 py-1.5 text-xs font-semibold rounded bg-[#1565c0] hover:bg-[#0e4d9c] text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50'
               }
             >
               {saving

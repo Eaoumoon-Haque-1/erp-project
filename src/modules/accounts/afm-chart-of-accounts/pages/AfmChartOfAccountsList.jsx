@@ -292,7 +292,7 @@ function AfmChartOfAccountsList() {
   }
 
   return (
-    <div className="p-3 sm:p-4 bg-[#f4f6f8] min-h-screen font-sans">
+    <div className="p-3 sm:p-4 bg-[#f3f6fb] min-h-screen font-sans">
       {/* Top Controls Bar */}
       <div className="bg-white border border-gray-200 rounded shadow-sm p-3 mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
@@ -321,7 +321,7 @@ function AfmChartOfAccountsList() {
             type="button"
             onClick={() => setReportModalOpen(true)}
             disabled={!sessionBusinessUnitId}
-            className="h-8 px-3.5 py-1 text-xs font-semibold text-white bg-[#00a8b5] hover:bg-[#00929d] disabled:opacity-50 disabled:cursor-not-allowed rounded shadow-sm flex items-center gap-1.5 transition-colors"
+            className="h-8 px-3.5 py-1 text-xs font-semibold text-white bg-[#1565c0] hover:bg-[#0e4d9c] disabled:opacity-50 disabled:cursor-not-allowed rounded shadow-sm flex items-center gap-1.5 transition-colors"
           >
             <svg className="w-3 h-3 fill-current" viewBox="0 0 20 20">
               <path d="M4 3a2 2 0 100 4h12a2 2 0 100-4H4z" />

@@ -147,7 +147,7 @@ function AssetMovementForm({
           ========================================================================= */}
       <div className={'bg-white p-4 rounded border border-gray-200 shadow-xs space-y-3.5'}>
         <div className={'flex items-center gap-2 pb-2 border-b border-gray-100'}>
-          <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+          <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
           <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
             Asset Movement
           </h3>
@@ -395,7 +395,7 @@ function AssetMovementForm({
         {/* RIGHT: Dynamic New Allocation / Return / Transfer / Assign Info. */}
         <div className={'bg-white p-4 rounded border border-gray-200 shadow-xs space-y-3'}>
           <div className={'flex items-center gap-2 pb-2 border-b border-gray-100'}>
-            <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+            <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
             <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
               {newBlockLabels.title}
             </h3>
@@ -606,7 +606,7 @@ function AssetMovementForm({
             {onApprove && (
               <button
                 type={'button'}
-                className={'inline-flex h-8 items-center justify-center rounded px-3 text-xs font-semibold text-white bg-[#038b8d] shadow-sm transition hover:brightness-95 cursor-pointer disabled:opacity-50'}
+                className={'inline-flex h-8 items-center justify-center rounded px-3 text-xs font-semibold text-white bg-[#1565c0] shadow-sm transition hover:brightness-95 cursor-pointer disabled:opacity-50'}
                 disabled={submitting}
                 onClick={onApprove}
               >
@@ -624,7 +624,7 @@ function AssetMovementForm({
         <div className={'bg-white p-3.5 rounded border border-gray-200 shadow-xs'}>
           <div className={'flex items-center justify-between pb-2 mb-3 border-b border-gray-100'}>
             <div className={'flex items-center gap-2'}>
-              <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+              <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
               <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
                 Audit Log :
               </h3>

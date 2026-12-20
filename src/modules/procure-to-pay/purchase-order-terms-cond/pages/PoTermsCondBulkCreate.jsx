@@ -301,7 +301,7 @@ function PoTermsCondBulkCreate() {
         <div className={'bg-white rounded-lg border border-gray-200 shadow-sm p-5 space-y-4'}>
           <div className={'flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-gray-100'}>
             <div className={'flex items-center gap-2'}>
-              <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+              <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
               <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
                 PO Terms &amp; Conditions ({rows.length})
               </h3>
@@ -317,7 +317,7 @@ function PoTermsCondBulkCreate() {
               onClick={handleAddRow}
               disabled={submitting}
               className={
-                'inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded bg-[#038b8d] hover:bg-[#027577] text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50'
+                'inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded bg-[#1565c0] hover:bg-[#0e4d9c] text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50'
               }
             >
               + Add Row
@@ -327,7 +327,7 @@ function PoTermsCondBulkCreate() {
           <div className={'overflow-x-auto border border-gray-200 rounded'}>
             <table className={'w-full text-left border-collapse text-xs'}>
               <thead>
-                <tr className={'bg-[#3f4b5b] text-white font-semibold select-none'}>
+                <tr className={'bg-[#1049a8] text-white font-semibold select-none'}>
                   <th className={'py-2.5 px-2 w-9 text-center'} title={'Drag to reorder'}>≡</th>
                   <th className={'py-2.5 px-2.5 w-12 text-center'}>#</th>
                   <th className={'py-2.5 px-3 w-24'}>Sort Order</th>
@@ -495,7 +495,7 @@ function PoTermsCondBulkCreate() {
                 onClick={handleSubmit}
                 disabled={submitting}
                 className={
-                  'inline-flex items-center px-6 py-1.5 text-xs font-semibold rounded bg-[#038b8d] hover:bg-[#027577] text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50'
+                  'inline-flex items-center px-6 py-1.5 text-xs font-semibold rounded bg-[#1565c0] hover:bg-[#0e4d9c] text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50'
                 }
               >
                 {submitting ? 'Saving...' : `Save All (${rows.length})`}

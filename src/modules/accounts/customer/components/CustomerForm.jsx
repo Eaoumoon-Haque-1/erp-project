@@ -1294,7 +1294,7 @@ function CustomerForm({
                 disabled={submitting}
                 onClick={onSubmit}
                 className={
-                  'px-5 py-2 text-xs font-semibold text-white bg-gray-900 rounded-lg hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-900 shadow-xs disabled:opacity-50 transition-colors'
+                  'px-5 py-2 text-xs font-semibold text-white bg-gradient-to-r from-[#1a73e8] to-[#1453b8] rounded-lg hover:from-[#2583fc] hover:to-[#1962d4] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#1d78f2] shadow-xs disabled:opacity-50 transition-colors'
                 }
               >
                 {submitting ? 'Saving...' : submitLabel}

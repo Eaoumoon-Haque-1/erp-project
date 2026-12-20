@@ -161,7 +161,7 @@ function AssetMovementView() {
         {/* Top Block */}
         <div className={'bg-white p-4 rounded border border-gray-200 shadow-xs space-y-3'}>
           <div className={'flex items-center gap-2 pb-2 border-b border-gray-100'}>
-            <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+            <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
             <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
               Asset Movement
             </h3>
@@ -233,7 +233,7 @@ function AssetMovementView() {
 
           <div className={'bg-white p-4 rounded border border-gray-200 shadow-xs space-y-3'}>
             <div className={'flex items-center gap-2 pb-2 border-b border-gray-100'}>
-              <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+              <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
               <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
                 {newBlockLabels.title}
               </h3>
@@ -270,7 +270,7 @@ function AssetMovementView() {
         {/* Remarks Block */}
         <div className={'bg-white p-4 rounded border border-gray-200 shadow-xs space-y-2'}>
           <div className={'flex items-center gap-2 pb-2 border-b border-gray-100'}>
-            <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+            <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
             <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
               Remarks
             </h3>
@@ -284,7 +284,7 @@ function AssetMovementView() {
         <div className={'bg-white p-3.5 rounded border border-gray-200 shadow-xs'}>
           <div className={'flex items-center justify-between pb-2 mb-3 border-b border-gray-100'}>
             <div className={'flex items-center gap-2'}>
-              <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+              <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
               <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
                 Audit Log :
               </h3>

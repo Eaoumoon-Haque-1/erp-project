@@ -51,7 +51,7 @@ function AfmChartOfAccountsReportModal({
             <button
               type="button"
               onClick={handlePrint}
-              className="px-3 py-1.5 text-xs font-semibold text-white bg-[#00a8b5] hover:bg-[#00929d] rounded shadow-sm flex items-center gap-1.5"
+              className="px-3 py-1.5 text-xs font-semibold text-white bg-[#1565c0] hover:bg-[#0e4d9c] rounded shadow-sm flex items-center gap-1.5"
             >
               <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 20 20">
                 <path d="M5 4v3H4a2 2 0 00-2 2v6a2 2 0 002 2h1v-2a1 1 0 011-1h8a1 1 0 011 1v2h1a2 2 0 002-2v-6a2 2 0 00-2-2h-1V4a2 2 0 00-2-2H7a2 2 0 00-2 2zm2 0h6v3H7V4zm-2 9v4h10v-4H5zm9-3a1 1 0 110-2 1 1 0 010 2z" />

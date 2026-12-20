@@ -144,7 +144,7 @@ function AssetLookupTypeView() {
         <div className={'bg-white p-3.5 rounded border border-gray-200'}>
           <div className={'flex items-center justify-between pb-2 mb-3 border-b border-gray-100'}>
             <div className={'flex items-center gap-2'}>
-              <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+              <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
               <h2 className={'text-sm font-semibold text-gray-800'}>{record.TYPE_NAME}</h2>
               {record.TYPE_CODE && (
                 <span className={'px-1.5 py-0.2 text-[11px] font-bold rounded bg-teal-50 text-teal-700 border border-teal-200 uppercase font-mono'}>
@@ -185,7 +185,7 @@ function AssetLookupTypeView() {
         {/* Lookup Values Table */}
         <div className={'bg-white p-3.5 rounded border border-gray-200'}>
           <div className={'flex items-center gap-2 pb-2 mb-2.5 border-b border-gray-100'}>
-            <div className={'w-1.5 h-4 bg-[#0b7562] rounded-full'} />
+            <div className={'w-1.5 h-4 bg-[#1453b8] rounded-full'} />
             <h3 className={'text-sm font-semibold text-gray-800'}>
               Lookup Values
             </h3>
@@ -193,13 +193,13 @@ function AssetLookupTypeView() {
 
           <div className={'erp-table-wrap overflow-x-auto rounded border border-gray-200'}>
             <table className={'w-full text-xs text-left border-collapse'}>
-              <thead className={'bg-[#0b7562] text-white font-semibold'}>
+              <thead className={'bg-[#1453b8] text-white font-semibold'}>
                 <tr>
-                  <th className={'w-12 px-2 py-1.5 text-center border-r border-[#096353]'}>#</th>
-                  <th className={'px-2.5 py-1.5 border-r border-[#096353]'}>Lookup Value</th>
-                  <th className={'px-2.5 py-1.5 border-r border-[#096353]'}>Lookup Value Code</th>
-                  <th className={'px-2.5 py-1.5 border-r border-[#096353]'}>Note</th>
-                  <th className={'w-24 px-2.5 py-1.5 text-center border-r border-[#096353]'}>Sort Order</th>
+                  <th className={'w-12 px-2 py-1.5 text-center border-r border-[#1046a0]'}>#</th>
+                  <th className={'px-2.5 py-1.5 border-r border-[#1046a0]'}>Lookup Value</th>
+                  <th className={'px-2.5 py-1.5 border-r border-[#1046a0]'}>Lookup Value Code</th>
+                  <th className={'px-2.5 py-1.5 border-r border-[#1046a0]'}>Note</th>
+                  <th className={'w-24 px-2.5 py-1.5 text-center border-r border-[#1046a0]'}>Sort Order</th>
                   <th className={'w-24 px-2.5 py-1.5 text-center'}>Status</th>
                 </tr>
               </thead>
@@ -261,7 +261,7 @@ function AssetLookupTypeView() {
         <div className={'bg-white p-3.5 rounded border border-gray-200 shadow-xs'}>
           <div className={'flex items-center justify-between pb-2 mb-3 border-b border-gray-100'}>
             <div className={'flex items-center gap-2'}>
-              <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+              <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
               <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
                 Audit Log :
               </h3>

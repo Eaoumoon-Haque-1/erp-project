@@ -845,7 +845,7 @@ function SupplierForm({
                   type={'button'}
                   onClick={onEdit}
                   className={
-                    'inline-flex items-center px-4 py-1.5 text-xs font-semibold rounded bg-[#038b8d] hover:bg-[#027577] text-white shadow-xs focus:outline-none transition-colors'
+                    'inline-flex items-center px-4 py-1.5 text-xs font-semibold rounded bg-[#1565c0] hover:bg-[#0e4d9c] text-white shadow-xs focus:outline-none transition-colors'
                   }
                 >
                   {editLabel || 'Edit Supplier'}
@@ -861,7 +861,7 @@ function SupplierForm({
                 disabled={submitting}
                 onClick={onSubmit}
                 className={
-                  'inline-flex items-center gap-2 px-5 py-2 text-xs font-semibold rounded-md bg-gray-900 hover:bg-black text-white shadow-sm focus:outline-none disabled:opacity-50 transition-colors'
+                  'inline-flex items-center gap-2 px-5 py-2 text-xs font-semibold rounded-md bg-gradient-to-r from-[#1a73e8] to-[#1453b8] hover:from-[#2583fc] hover:to-[#1962d4] text-white shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#1d78f2] disabled:opacity-50 transition-colors'
                 }
               >
                 <svg className={'w-3.5 h-3.5 fill-current'} viewBox={'0 0 20 20'}>
@@ -879,7 +879,7 @@ function SupplierForm({
         <div className={'bg-white p-4 rounded-xl border border-gray-200 shadow-xs'}>
           <div className={'flex items-center justify-between pb-2.5 mb-3 border-b border-gray-100'}>
             <div className={'flex items-center gap-2'}>
-              <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+              <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
               <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>Audit Log :</h3>
             </div>
             <span

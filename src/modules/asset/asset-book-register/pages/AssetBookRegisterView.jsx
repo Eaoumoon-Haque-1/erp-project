@@ -146,7 +146,7 @@ function AssetBookRegisterView() {
         {/* Section 1: Asset Basic Information (4 Columns) */}
         <div className={'bg-white p-4 rounded border border-gray-200 shadow-xs space-y-3.5'}>
           <div className={'flex items-center gap-2 pb-2 border-b border-gray-100'}>
-            <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+            <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
             <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
               Asset Basic Information
             </h3>
@@ -189,7 +189,7 @@ function AssetBookRegisterView() {
         {/* Section 2: Asset Allocation (4 Columns) */}
         <div className={'bg-white p-4 rounded border border-gray-200 shadow-xs space-y-3.5'}>
           <div className={'flex items-center gap-2 pb-2 border-b border-gray-100'}>
-            <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+            <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
             <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
               Asset Allocation
             </h3>
@@ -255,7 +255,7 @@ function AssetBookRegisterView() {
         {/* Section 3: Purchase Information (4 Columns) */}
         <div className={'bg-white p-4 rounded border border-gray-200 shadow-xs space-y-3.5'}>
           <div className={'flex items-center gap-2 pb-2 border-b border-gray-100'}>
-            <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+            <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
             <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
               Purchase Information
             </h3>
@@ -293,7 +293,7 @@ function AssetBookRegisterView() {
         {Number(record.IS_SET_ITEM) === 1 && (
           <div className={'bg-white p-4 rounded border border-gray-200 shadow-xs space-y-3.5'}>
             <div className={'flex items-center gap-2 pb-2 border-b border-gray-100'}>
-              <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+              <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
               <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
                 Asset Item Specification
               </h3>
@@ -405,7 +405,7 @@ function AssetBookRegisterView() {
         {/* Section 5: Warranty Information */}
         <div className={'bg-white p-4 rounded border border-gray-200 shadow-xs space-y-3.5'}>
           <div className={'flex items-center gap-2 pb-2 border-b border-gray-100'}>
-            <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+            <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
             <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
               Warranty Information
             </h3>
@@ -465,7 +465,7 @@ function AssetBookRegisterView() {
         {/* Section 6: Guarantee Information */}
         <div className={'bg-white p-4 rounded border border-gray-200 shadow-xs space-y-3.5'}>
           <div className={'flex items-center gap-2 pb-2 border-b border-gray-100'}>
-            <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+            <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
             <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
               Guarantee Information
             </h3>
@@ -525,7 +525,7 @@ function AssetBookRegisterView() {
         {/* Section 7: Asset Accounting */}
         <div className={'bg-white p-4 rounded border border-gray-200 shadow-xs space-y-3.5'}>
           <div className={'flex items-center gap-2 pb-2 border-b border-gray-100'}>
-            <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+            <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
             <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
               Asset Accounting
             </h3>
@@ -651,7 +651,7 @@ function AssetBookRegisterView() {
         {/* Section 8: Allocation History */}
         <div className={'bg-white p-4 rounded border border-gray-200 shadow-xs space-y-3.5'}>
           <div className={'flex items-center gap-2 pb-2 border-b border-gray-100'}>
-            <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+            <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
             <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
               Allocation History
             </h3>
@@ -753,7 +753,7 @@ function AssetBookRegisterView() {
         {/* Section 9: Remarks History */}
         <div className={'bg-white p-4 rounded border border-gray-200 shadow-xs space-y-3.5'}>
           <div className={'flex items-center gap-2 pb-2 border-b border-gray-100'}>
-            <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+            <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
             <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
               Remarks History
             </h3>
@@ -811,7 +811,7 @@ function AssetBookRegisterView() {
         <div className={'bg-white p-3.5 rounded border border-gray-200 shadow-xs'}>
           <div className={'flex items-center justify-between pb-2 mb-3 border-b border-gray-100'}>
             <div className={'flex items-center gap-2'}>
-              <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+              <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
               <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
                 Audit Log :
               </h3>

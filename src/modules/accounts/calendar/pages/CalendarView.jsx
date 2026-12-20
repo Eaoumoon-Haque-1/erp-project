@@ -199,7 +199,7 @@ function CalendarView() {
         <div className={'overflow-x-auto'}>
           <table className={'w-full text-left text-xs border-collapse'}>
             <thead>
-              <tr className={'bg-[#0b7463] text-white text-[11px] font-semibold'}>
+              <tr className={'bg-[#dce8fb] text-[#0f3878] text-[11px] font-semibold'}>
                 <th className={'w-12 px-2 py-1.5 text-center'}>SL No.</th>
                 <th className={'px-2.5 py-1.5'}>Month</th>
                 <th className={'px-2.5 py-1.5'}>Year</th>
@@ -265,7 +265,7 @@ function CalendarView() {
       <div className={'bg-white p-3.5 rounded border border-gray-200 shadow-xs'}>
         <div className={'flex items-center justify-between pb-2 mb-3 border-b border-gray-100'}>
           <div className={'flex items-center gap-2'}>
-            <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+            <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
             <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>Audit Log :</h3>
           </div>
           <span

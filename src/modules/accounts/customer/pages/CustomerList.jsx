@@ -312,7 +312,7 @@ function CustomerList() {
               'inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded shadow-xs transition-colors focus:outline-none',
               String(row.FINANCE_STATUS).toLowerCase() === 'approved'
                 ? 'bg-amber-600 hover:bg-amber-700 text-white'
-                : 'bg-[#038b8d] hover:bg-[#027577] text-white',
+                : 'bg-[#1565c0] hover:bg-[#0e4d9c] text-white',
             ].join(' ')}
           >
             {String(row.FINANCE_STATUS).toLowerCase() === 'approved' ? 'Set Draft' : 'Approve'}

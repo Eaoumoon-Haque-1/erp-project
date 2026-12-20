@@ -262,7 +262,7 @@ function MaterialRcvItemModal({
         {/* Section 1: Item Basic Information */}
         <div className={'space-y-3'}>
           <div className={'flex items-center gap-2 pb-2 border-b border-gray-100'}>
-            <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+            <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
             <h4 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
               Item Basic Information
             </h4>
@@ -384,7 +384,7 @@ function MaterialRcvItemModal({
         {/* Section 2: Item Specification Table (maps to purchase_mrr_spec_dtls) */}
         <div className={'space-y-3'}>
           <div className={'flex items-center gap-2 pb-2 border-b border-gray-100'}>
-            <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+            <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
             <h4 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
               Item Specification
             </h4>
@@ -393,7 +393,7 @@ function MaterialRcvItemModal({
           <div className={'overflow-x-auto border border-gray-200 rounded'}>
             <table className={'w-full text-left border-collapse text-xs'}>
               <thead>
-                <tr className={'bg-[#3f4b5b] text-white font-semibold'}>
+                <tr className={'bg-[#1049a8] text-white font-semibold'}>
                   <th className={'py-2.5 px-3 w-12 text-center'}>#</th>
                   <th className={'py-2.5 px-3 min-w-[130px]'}>Item Name</th>
                   <th className={'py-2.5 px-3 min-w-[140px]'}>Item Specifications</th>
@@ -600,7 +600,7 @@ function MaterialRcvItemModal({
             onClick={handleConfirm}
             disabled={saving}
             className={
-              'px-5 py-1.5 text-xs font-semibold rounded bg-[#038b8d] hover:bg-[#027577] text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50'
+              'px-5 py-1.5 text-xs font-semibold rounded bg-[#1565c0] hover:bg-[#0e4d9c] text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50'
             }
           >
             {saving ? 'Updating...' : 'Update Item'}

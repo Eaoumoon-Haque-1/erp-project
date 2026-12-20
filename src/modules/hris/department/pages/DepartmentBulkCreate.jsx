@@ -279,7 +279,7 @@ function DepartmentBulkCreate() {
           {/* Header Bar */}
           <div className={'flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-gray-100'}>
             <div className={'flex items-center gap-2'}>
-              <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+              <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
               <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
                 Departments ({rows.length})
               </h3>
@@ -452,7 +452,7 @@ function DepartmentBulkCreate() {
               onClick={handleAddRow}
               disabled={submitting}
               className={
-                'inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded bg-[#038b8d] hover:bg-[#027577] text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50'
+                'inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded bg-[#1565c0] hover:bg-[#0e4d9c] text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50'
               }
             >
               + Add More
@@ -474,7 +474,7 @@ function DepartmentBulkCreate() {
                 onClick={handleSubmit}
                 disabled={submitting || hasAnyError}
                 className={
-                  'inline-flex items-center px-4 py-1.5 text-xs font-semibold rounded bg-[#038b8d] hover:bg-[#027577] text-white shadow-xs focus:outline-none transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed'
+                  'inline-flex items-center px-4 py-1.5 text-xs font-semibold rounded bg-[#1565c0] hover:bg-[#0e4d9c] text-white shadow-xs focus:outline-none transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed'
                 }
               >
                 {submitting ? 'Saving...' : `Save All (${rows.length})`}

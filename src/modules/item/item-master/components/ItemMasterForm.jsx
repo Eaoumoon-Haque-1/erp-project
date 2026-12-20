@@ -259,7 +259,7 @@ function ItemMasterForm({
       {/* Section 1: Item Information Card */}
       <div className={'bg-white rounded-lg border border-gray-200 shadow-sm p-5 space-y-5'}>
         <div className={'flex items-center gap-2 pb-2 border-b border-gray-100'}>
-          <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+          <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
           <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
             Item Information
           </h3>
@@ -680,7 +680,7 @@ function ItemMasterForm({
                 className={[
                   'inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-t border-b-2 -mb-[1px] transition-colors cursor-pointer select-none',
                   isActive
-                    ? 'bg-[#038b8d] text-white border-[#038b8d] shadow-xs'
+                    ? 'bg-[#1565c0] text-white border-[#1565c0] shadow-xs'
                     : 'text-gray-600 hover:text-gray-900 border-transparent hover:bg-gray-100/70',
                 ].join(' ')}
               >
@@ -707,7 +707,7 @@ function ItemMasterForm({
             <div className={'space-y-4'}>
               <div className={'flex items-center justify-between pb-2 border-b border-gray-100'}>
                 <div className={'flex items-center gap-2'}>
-                  <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+                  <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
                   <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
                     Item Specification
                   </h3>
@@ -723,7 +723,7 @@ function ItemMasterForm({
                       type={'button'}
                       onClick={() => setIsNewSpecModalOpen(true)}
                       className={
-                        'inline-flex items-center gap-1 h-7 px-3 bg-[#026b6d] hover:bg-[#025557] text-white rounded text-xs font-semibold cursor-pointer transition-colors shadow-xs'
+                        'inline-flex items-center gap-1 h-7 px-3 bg-[#1565c0] hover:bg-[#0e4d9c] text-white rounded text-xs font-semibold cursor-pointer transition-colors shadow-xs'
                       }
                       title={'Add new specification into item_specification table'}
                     >
@@ -1061,7 +1061,7 @@ function ItemMasterForm({
                       type={'button'}
                       onClick={onAddSpecification}
                       className={
-                        'inline-flex items-center gap-1.5 h-7 px-3 bg-[#038b8d] hover:bg-[#027577] text-white rounded text-xs font-semibold cursor-pointer transition-colors shadow-xs'
+                        'inline-flex items-center gap-1.5 h-7 px-3 bg-[#1565c0] hover:bg-[#0e4d9c] text-white rounded text-xs font-semibold cursor-pointer transition-colors shadow-xs'
                       }
                     >
                       <span className={'text-sm font-bold leading-none'}>+</span> Add More
@@ -1077,7 +1077,7 @@ function ItemMasterForm({
             <div className={'space-y-4'}>
               <div className={'flex items-center justify-between pb-2 border-b border-gray-100'}>
                 <div className={'flex items-center gap-2'}>
-                  <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+                  <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
                   <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
                     Item Set
                   </h3>
@@ -1092,7 +1092,7 @@ function ItemMasterForm({
                     type={'button'}
                     onClick={onAddSetRow}
                     className={
-                      'inline-flex items-center gap-1 h-7 px-3 bg-[#038b8d] hover:bg-[#027577] text-white rounded text-xs font-semibold cursor-pointer transition-colors shadow-xs'
+                      'inline-flex items-center gap-1 h-7 px-3 bg-[#1565c0] hover:bg-[#0e4d9c] text-white rounded text-xs font-semibold cursor-pointer transition-colors shadow-xs'
                     }
                   >
                     <span className={'text-sm font-bold leading-none'}>+</span> Add More
@@ -1109,7 +1109,7 @@ function ItemMasterForm({
                     <button
                       type={'button'}
                       onClick={() => onChange('IS_SET_ITEM', '1')}
-                      className={'text-xs font-semibold text-[#038b8d] hover:underline ml-2'}
+                      className={'text-xs font-semibold text-[#1565c0] hover:underline ml-2'}
                     >
                       Set to Yes
                     </button>
@@ -1301,7 +1301,7 @@ function ItemMasterForm({
                     type={'button'}
                     onClick={onAddSetRow}
                     className={
-                      'inline-flex items-center gap-1.5 h-7 px-3 bg-[#038b8d] hover:bg-[#027577] text-white rounded text-xs font-semibold cursor-pointer transition-colors shadow-xs'
+                      'inline-flex items-center gap-1.5 h-7 px-3 bg-[#1565c0] hover:bg-[#0e4d9c] text-white rounded text-xs font-semibold cursor-pointer transition-colors shadow-xs'
                     }
                   >
                     <span className={'text-sm font-bold leading-none'}>+</span> Add More
@@ -1315,7 +1315,7 @@ function ItemMasterForm({
           {isAssetItem && effectiveActiveTab === 'asset' && (
             <div className={'space-y-4'}>
               <div className={'flex items-center gap-2 pb-2 border-b border-gray-100'}>
-                <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+                <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
                 <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
                   Asset Management
                 </h3>
@@ -1466,7 +1466,7 @@ function ItemMasterForm({
             <div className={'space-y-4'}>
               <div className={'flex items-center justify-between pb-2 border-b border-gray-100'}>
                 <div className={'flex items-center gap-2'}>
-                  <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+                  <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
                   <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
                     Item Rate
                   </h3>
@@ -1481,7 +1481,7 @@ function ItemMasterForm({
                     type={'button'}
                     onClick={onAddSalesRate}
                     className={
-                      'inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded bg-[#038b8d] hover:bg-[#027577] text-white shadow-xs focus:outline-none transition-colors cursor-pointer'
+                      'inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded bg-[#1565c0] hover:bg-[#0e4d9c] text-white shadow-xs focus:outline-none transition-colors cursor-pointer'
                     }
                   >
                     + Add More
@@ -1491,7 +1491,7 @@ function ItemMasterForm({
 
               <div className={'overflow-x-auto border border-gray-200 rounded-md'}>
                 <table className={'min-w-full text-xs divide-y divide-gray-200'}>
-                  <thead className={'bg-[#038b8d] text-white font-semibold text-xs'}>
+                  <thead className={'bg-[#1565c0] text-white font-semibold text-xs'}>
                     <tr>
                       {!readOnly && (
                         <th className={'w-10 px-2 py-2 text-center select-none'} title={'Drag to reorder'}>
@@ -1706,7 +1706,7 @@ function ItemMasterForm({
             <div className={'space-y-4'}>
               <div className={'flex items-center justify-between pb-2 border-b border-gray-100'}>
                 <div className={'flex items-center gap-2'}>
-                  <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+                  <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
                   <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
                     Item Attributes
                   </h3>
@@ -1721,7 +1721,7 @@ function ItemMasterForm({
                     type={'button'}
                     onClick={onAddAttributeRate}
                     className={
-                      'inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded bg-[#038b8d] hover:bg-[#027577] text-white shadow-xs focus:outline-none transition-colors cursor-pointer'
+                      'inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded bg-[#1565c0] hover:bg-[#0e4d9c] text-white shadow-xs focus:outline-none transition-colors cursor-pointer'
                     }
                   >
                     + Add More
@@ -1731,7 +1731,7 @@ function ItemMasterForm({
 
               <div className={'overflow-x-auto border border-gray-200 rounded-md'}>
                 <table className={'min-w-full text-xs divide-y divide-gray-200'}>
-                  <thead className={'bg-[#038b8d] text-white font-semibold text-xs'}>
+                  <thead className={'bg-[#1565c0] text-white font-semibold text-xs'}>
                     <tr>
                       {!readOnly && (
                         <th className={'w-10 px-2 py-2 text-center select-none'} title={'Drag to reorder'}>
@@ -1986,7 +1986,7 @@ function ItemMasterForm({
           {isImportItem && effectiveActiveTab === 'import' && (
             <div className={'space-y-4'}>
               <div className={'flex items-center gap-2 pb-2 border-b border-gray-100'}>
-                <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+                <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
                 <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
                   Import Management
                 </h3>
@@ -2162,7 +2162,7 @@ function ItemMasterForm({
           {effectiveActiveTab === 'inventory' && (
             <div className={'space-y-4'}>
               <div className={'flex items-center gap-2 pb-2 border-b border-gray-100'}>
-                <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+                <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
                 <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
                   Inventory Management
                 </h3>
@@ -2470,7 +2470,7 @@ function ItemMasterForm({
             <div className={'space-y-4'}>
               <div className={'flex items-center justify-between pb-2 border-b border-gray-100'}>
                 <div className={'flex items-center gap-2'}>
-                  <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+                  <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
                   <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
                     Audit Log
                   </h3>
@@ -2630,7 +2630,7 @@ function ItemMasterForm({
               type={'button'}
               onClick={onEdit}
               className={
-                'inline-flex items-center px-4 py-1.5 text-xs font-semibold rounded bg-[#038b8d] hover:bg-[#027577] text-white shadow-xs focus:outline-none transition-colors'
+                'inline-flex items-center px-4 py-1.5 text-xs font-semibold rounded bg-[#1565c0] hover:bg-[#0e4d9c] text-white shadow-xs focus:outline-none transition-colors'
               }
             >
               Edit Item Master
@@ -2658,7 +2658,7 @@ function ItemMasterForm({
             onClick={onSubmit}
             disabled={submitting}
             className={
-              'inline-flex items-center px-4 py-1.5 text-xs font-semibold rounded bg-[#038b8d] hover:bg-[#027577] text-white shadow-xs focus:outline-none disabled:opacity-50 transition-colors'
+              'inline-flex items-center px-4 py-1.5 text-xs font-semibold rounded bg-[#1565c0] hover:bg-[#0e4d9c] text-white shadow-xs focus:outline-none disabled:opacity-50 transition-colors'
             }
           >
             {submitting ? 'Updating...' : 'Update'}
@@ -2685,7 +2685,7 @@ function ItemMasterForm({
             onClick={onSubmit}
             disabled={submitting}
             className={
-              'inline-flex items-center px-4 py-1.5 text-xs font-semibold rounded bg-[#038b8d] hover:bg-[#027577] text-white shadow-xs focus:outline-none disabled:opacity-50 transition-colors'
+              'inline-flex items-center px-4 py-1.5 text-xs font-semibold rounded bg-[#1565c0] hover:bg-[#0e4d9c] text-white shadow-xs focus:outline-none disabled:opacity-50 transition-colors'
             }
           >
             {submitting ? 'Saving...' : 'Save'}

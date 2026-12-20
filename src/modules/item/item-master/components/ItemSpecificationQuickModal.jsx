@@ -227,7 +227,7 @@ function ItemSpecificationQuickModal({
             type={'button'}
             onClick={handleSubmit}
             disabled={submitting}
-            className={'inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold rounded bg-[#038b8d] hover:bg-[#027577] text-white shadow-xs focus:outline-none transition-colors cursor-pointer disabled:opacity-50'}
+            className={'inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold rounded bg-[#1565c0] hover:bg-[#0e4d9c] text-white shadow-xs focus:outline-none transition-colors cursor-pointer disabled:opacity-50'}
           >
             {submitting ? 'Saving...' : 'Save Specification'}
           </button>

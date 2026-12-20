@@ -98,7 +98,7 @@ function AssignEmployeeModal({
           }}
           aria-label={'Close'}
           className={
-            'absolute -top-3 -right-3 z-10 w-8 h-8 rounded-full bg-[#2c3e50] text-white hover:bg-gray-800 flex items-center justify-center shadow-md transition-transform hover:scale-105 focus:outline-none'
+            'absolute -top-3 -right-3 z-10 w-8 h-8 rounded-full bg-[#0b3072] text-white hover:bg-gray-800 flex items-center justify-center shadow-md transition-transform hover:scale-105 focus:outline-none'
           }
         >
           <svg
@@ -183,7 +183,7 @@ function AssignEmployeeModal({
               onClick={handleSubmit}
               disabled={submitting}
               className={
-                'px-10 py-2 rounded-full bg-[#48757c] hover:bg-[#3d6369] text-white text-xs font-semibold shadow transition-colors focus:outline-none focus:ring-2 focus:ring-[#48757c]/50 disabled:opacity-50'
+                'px-10 py-2 rounded-full bg-[#1565c0] hover:bg-[#0e4d9c] text-white text-xs font-semibold shadow transition-colors focus:outline-none focus:ring-2 focus:ring-[#1565c0]/50 disabled:opacity-50'
               }
             >
               {submitting ? 'Submitting...' : 'Submit'}

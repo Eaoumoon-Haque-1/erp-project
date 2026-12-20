@@ -347,7 +347,7 @@ function AssetMovementList() {
                 aria-label={'Approve'}
                 onClick={() => handleApprove(row)}
                 className={
-                  'inline-flex h-6 items-center justify-center rounded px-2 py-[3px] text-xs font-semibold text-white bg-[#038b8d] shadow-sm transition hover:-translate-y-px hover:brightness-95 hover:shadow cursor-pointer'
+                  'inline-flex h-6 items-center justify-center rounded px-2 py-[3px] text-xs font-semibold text-white bg-[#1565c0] shadow-sm transition hover:-translate-y-px hover:brightness-95 hover:shadow cursor-pointer'
                 }
               >
                 Approve

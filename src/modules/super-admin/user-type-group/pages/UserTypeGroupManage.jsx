@@ -72,7 +72,7 @@ function UserTypeGroupManage({ editing = false }) {
   }
 
   const loadMapping = async (userTypeId, groupId, suppliedUnits = null) => {
-    if (!userTypeId) {
+    if (!userTypeId || !groupId) {
       setRows([])
       setRemovedRows([])
       return
@@ -112,7 +112,7 @@ function UserTypeGroupManage({ editing = false }) {
           if (!active) return
           const bgId = String(record.bgId ?? '')
           setValues({ BG_ID: bgId, USER_TYPE_ID: String(selectedType.id), STATUS: '1' })
-          const units = await businessUnitsApi.listByGroup(bgId)
+          const units = bgId ? await businessUnitsApi.listByGroup(bgId) : []
           if (!active) return
           setBusinessUnits(units)
           applyMapping(record, units)
@@ -281,7 +281,7 @@ function UserTypeGroupManage({ editing = false }) {
     >
       <UserTypeGroupForm values={values} errors={errors} userTypeOptions={userTypeOptions} typesLoading={loading} fieldsDisabled={mappingLoading || (editing && loading)} typeReadOnly={editing} typeRef={typeRef} onChange={handleChange} />
       <div className={'erp-role-divider'} />
-      <BusinessUnitAssignment values={assignment} errors={{ ...assignmentErrors, BU_ID: assignmentErrors.BU_ID || errors.BUSINESS_UNITS }} groupId={values.BG_ID} groupError={errors.BG_ID} groupOptions={groupOptions} businessUnitOptions={businessUnitOptions} groupsLoading={loading} unitsLoading={unitsLoading || mappingLoading} groupSelected={Boolean(values.BG_ID)} groupReadOnly={editing} hasAssignments={rows.length > 0} onGroupChange={handleChange} onChange={handleAssignmentChange} onNewRow={handleNewRow} />
+      <BusinessUnitAssignment values={assignment} errors={{ ...assignmentErrors, BU_ID: assignmentErrors.BU_ID || errors.BUSINESS_UNITS }} groupId={values.BG_ID} groupError={errors.BG_ID} groupOptions={groupOptions} businessUnitOptions={businessUnitOptions} groupsLoading={loading} unitsLoading={unitsLoading || mappingLoading} groupSelected={Boolean(values.BG_ID)} groupReadOnly={editing && Boolean(values.BG_ID)} hasAssignments={rows.length > 0} onGroupChange={handleChange} onChange={handleAssignmentChange} onNewRow={handleNewRow} />
       <BusinessUnitAssignmentTable rows={rows} userTypeName={selectedUserTypeName} businessGroupName={selectedGroupName} query={query} onQueryChange={setQuery} onDelete={handleDelete} onStatusChange={handleStatusChange} />
     </FormPage>
   )

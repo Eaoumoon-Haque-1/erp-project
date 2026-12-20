@@ -526,7 +526,7 @@ function PurchaseCsSuppQuotationModal({
           <div className={'xl:col-span-5 space-y-4'}>
             <div className={'bg-white rounded-lg border border-gray-200 shadow-xs p-3.5 space-y-3'}>
               <div className={'flex items-center gap-2 pb-2 border-b border-gray-100'}>
-                <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+                <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
                 <h4 className={'text-xs font-semibold text-gray-800 tracking-tight'}>
                   CS Item Details (1)
                 </h4>
@@ -535,7 +535,7 @@ function PurchaseCsSuppQuotationModal({
               <div className={'overflow-x-auto border border-gray-200 rounded'}>
                 <table className={'w-full text-left border-collapse text-xs'}>
                   <thead>
-                    <tr className={'bg-[#3f4b5b] text-white font-semibold select-none'}>
+                    <tr className={'bg-[#1049a8] text-white font-semibold select-none'}>
                       <th className={'py-2 px-2 w-8 text-center'}>#</th>
                       <th className={'py-2 px-2.5 min-w-[130px]'}>Item Name</th>
                       <th className={'py-2 px-2.5 min-w-[190px]'}>Item Specifications</th>
@@ -583,7 +583,7 @@ function PurchaseCsSuppQuotationModal({
           <div className={'xl:col-span-7 bg-white rounded-lg border border-gray-200 shadow-xs p-3.5 space-y-3'}>
             <div className={'flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-gray-100'}>
               <div className={'flex items-center gap-2'}>
-                <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+                <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
                 <h4 className={'text-xs font-semibold text-gray-800 tracking-tight'}>
                   Supplier Quotation Information ({cards.length})
                 </h4>
@@ -595,7 +595,7 @@ function PurchaseCsSuppQuotationModal({
                   onClick={handleAddSupplierBlock}
                   disabled={loading || saving}
                   className={
-                    'inline-flex items-center gap-1 px-3.5 py-1.5 text-xs font-semibold rounded bg-[#038b8d] hover:bg-[#027577] text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50'
+                    'inline-flex items-center gap-1 px-3.5 py-1.5 text-xs font-semibold rounded bg-[#1565c0] hover:bg-[#0e4d9c] text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50'
                   }
                 >
                   + Add New Supplier Quotation
@@ -634,7 +634,7 @@ function PurchaseCsSuppQuotationModal({
                       className={'w-[305px] sm:w-[345px] shrink-0 rounded border border-gray-200 bg-white shadow-xs'}
                     >
                       {/* Dark Slate Card Header */}
-                      <div className={'bg-[#3f4b5b] text-white px-3 py-2 rounded-t flex items-center justify-between'}>
+                      <div className={'bg-[#1049a8] text-white px-3 py-2 rounded-t flex items-center justify-between'}>
                         <span className={'text-xs font-semibold'}>
                           Supplier{cards.length > 1 ? ` #${index + 1}` : ''}
                         </span>
@@ -997,7 +997,7 @@ function PurchaseCsSuppQuotationModal({
               onClick={handleSave}
               disabled={saving || loading}
               className={
-                'px-5 py-1.5 text-xs font-semibold rounded bg-[#038b8d] hover:bg-[#027577] text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50'
+                'px-5 py-1.5 text-xs font-semibold rounded bg-[#1565c0] hover:bg-[#0e4d9c] text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50'
               }
             >
               {saving ? 'Saving...' : 'Save'}

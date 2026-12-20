@@ -192,7 +192,7 @@ function ItemStoreForm({
                 type={'button'}
                 onClick={() => setIsAssignModalOpen(true)}
                 className={
-                  'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded bg-[#48757c] hover:bg-[#3b6268] text-white shadow-xs focus:outline-none transition-colors'
+                  'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded bg-[#1565c0] hover:bg-[#0e4d9c] text-white shadow-xs focus:outline-none transition-colors'
                 }
               >
                 <span className={'text-sm font-bold leading-none'}>+</span> Assign Employee
@@ -250,7 +250,7 @@ function ItemStoreForm({
                                 onClick={() => onToggleStatus && onToggleStatus(empId, emp)}
                                 title={empStatus === 1 ? 'Change Status to Inactive' : 'Change Status to Active'}
                                 className={
-                                  'inline-flex items-center justify-center w-6 h-6 rounded bg-[#48757c] hover:bg-[#3b6268] text-white shadow-xs transition-colors focus:outline-none'
+                                  'inline-flex items-center justify-center w-6 h-6 rounded bg-[#1565c0] hover:bg-[#0e4d9c] text-white shadow-xs transition-colors focus:outline-none'
                                 }
                               >
                                 <svg
@@ -341,7 +341,7 @@ function ItemStoreForm({
                 type={'button'}
                 onClick={onEdit}
                 className={
-                  'inline-flex items-center px-4 py-1.5 text-xs font-semibold rounded bg-[#038b8d] hover:bg-[#027577] text-white shadow-xs focus:outline-none transition-colors'
+                  'inline-flex items-center px-4 py-1.5 text-xs font-semibold rounded bg-[#1565c0] hover:bg-[#0e4d9c] text-white shadow-xs focus:outline-none transition-colors'
                 }
               >
                 Edit Store
@@ -369,7 +369,7 @@ function ItemStoreForm({
               onClick={onSubmit}
               disabled={submitting}
               className={
-                'inline-flex items-center px-4 py-1.5 text-xs font-semibold rounded bg-[#038b8d] hover:bg-[#027577] text-white shadow-xs focus:outline-none disabled:opacity-50 transition-colors'
+                'inline-flex items-center px-4 py-1.5 text-xs font-semibold rounded bg-[#1565c0] hover:bg-[#0e4d9c] text-white shadow-xs focus:outline-none disabled:opacity-50 transition-colors'
               }
             >
               {submitting ? 'Updating...' : 'Update'}
@@ -396,7 +396,7 @@ function ItemStoreForm({
               onClick={onSubmit}
               disabled={submitting}
               className={
-                'inline-flex items-center px-4 py-1.5 text-xs font-semibold rounded bg-[#038b8d] hover:bg-[#027577] text-white shadow-xs focus:outline-none disabled:opacity-50 transition-colors'
+                'inline-flex items-center px-4 py-1.5 text-xs font-semibold rounded bg-[#1565c0] hover:bg-[#0e4d9c] text-white shadow-xs focus:outline-none disabled:opacity-50 transition-colors'
               }
             >
               {submitting ? 'Saving...' : 'Save'}
@@ -410,7 +410,7 @@ function ItemStoreForm({
         <div className={'bg-white p-3.5 rounded border border-gray-200 shadow-xs'}>
           <div className={'flex items-center justify-between pb-2 mb-3 border-b border-gray-100'}>
             <div className={'flex items-center gap-2'}>
-              <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+              <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
               <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
                 Audit Log :
               </h3>

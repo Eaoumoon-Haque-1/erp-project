@@ -341,7 +341,7 @@ function AssetItemInformationForm({
       <div className={'bg-white p-3.5 rounded border border-gray-200 shadow-xs'}>
         <div className={'flex items-center justify-between pb-2 mb-2.5 border-b border-gray-100'}>
           <div className={'flex items-center gap-2'}>
-            <div className={'w-1.5 h-4 bg-[#0b7562] rounded-full'} />
+            <div className={'w-1.5 h-4 bg-[#1453b8] rounded-full'} />
             <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
               Asset Item Sets
             </h3>
@@ -355,7 +355,7 @@ function AssetItemInformationForm({
             </span>
             <button
               type={'button'}
-              className={'inline-flex items-center gap-1 h-7 px-2.5 bg-[#0b7562] hover:bg-[#096353] text-white rounded text-xs font-medium cursor-pointer transition-colors shadow-xs'}
+              className={'inline-flex items-center gap-1 h-7 px-2.5 bg-[#1453b8] hover:bg-[#1046a0] text-white rounded text-xs font-medium cursor-pointer transition-colors shadow-xs'}
               onClick={handleAddMore}
             >
               <span className={'text-sm font-bold leading-none'}>+</span> Add More
@@ -371,21 +371,21 @@ function AssetItemInformationForm({
 
         <div className={'erp-table-wrap overflow-x-auto rounded border border-gray-200'}>
           <table className={'w-full text-xs text-left border-collapse'} data-table={'asset_item_set'}>
-            <thead className={'bg-[#0b7562] text-white font-semibold'}>
+            <thead className={'bg-[#1453b8] text-white font-semibold'}>
               <tr>
-                <th className={'w-12 px-2 py-1.5 text-center border-r border-[#096353]'} title={'Drag to reorder'}>
+                <th className={'w-12 px-2 py-1.5 text-center border-r border-[#1046a0]'} title={'Drag to reorder'}>
                   ≡
                 </th>
-                <th className={'min-w-[120px] w-32 px-2.5 py-1.5 border-r border-[#096353]'}>
+                <th className={'min-w-[120px] w-32 px-2.5 py-1.5 border-r border-[#1046a0]'}>
                   Asset No
                 </th>
-                <th className={'min-w-[220px] px-2.5 py-1.5 border-r border-[#096353]'}>
+                <th className={'min-w-[220px] px-2.5 py-1.5 border-r border-[#1046a0]'}>
                   Item Name <span className={'text-amber-300 font-bold'}>*</span>
                 </th>
-                <th className={'min-w-[100px] w-28 px-2.5 py-1.5 border-r border-[#096353]'}>
+                <th className={'min-w-[100px] w-28 px-2.5 py-1.5 border-r border-[#1046a0]'}>
                   Sort Order
                 </th>
-                <th className={'min-w-[120px] w-32 px-2.5 py-1.5 text-center border-r border-[#096353]'}>
+                <th className={'min-w-[120px] w-32 px-2.5 py-1.5 text-center border-r border-[#1046a0]'}>
                   Is Active?
                 </th>
                 <th className={'w-28 px-2.5 py-1.5 text-center'}>Action</th>
@@ -576,7 +576,7 @@ function AssetItemInformationForm({
         <div className={'mt-2.5 flex items-center justify-between'}>
           <button
             type={'button'}
-            className={'inline-flex items-center gap-1 h-7 px-3 bg-[#0b7562] hover:bg-[#096353] text-white rounded text-xs font-medium cursor-pointer transition-colors shadow-xs'}
+            className={'inline-flex items-center gap-1 h-7 px-3 bg-[#1453b8] hover:bg-[#1046a0] text-white rounded text-xs font-medium cursor-pointer transition-colors shadow-xs'}
             onClick={handleAddMore}
           >
             <span className={'text-sm font-bold'}>+</span> Add More
@@ -617,7 +617,7 @@ function AssetItemInformationForm({
         <div className={'bg-white p-3.5 rounded border border-gray-200 shadow-xs'}>
           <div className={'flex items-center justify-between pb-2 mb-3 border-b border-gray-100'}>
             <div className={'flex items-center gap-2'}>
-              <div className={'w-1.5 h-4 bg-[#038b8d] rounded-full'} />
+              <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
               <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
                 Audit Log :
               </h3>
