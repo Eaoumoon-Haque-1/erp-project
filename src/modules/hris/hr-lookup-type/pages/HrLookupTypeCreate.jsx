@@ -1,19 +1,19 @@
-﻿/**
- * @file Create-page controller for HR Lookup Type.
- * Sections: controlled state/refs, change handlers, validation submit/reset, and form-page composition.
- * Future create API calls belong here; keep field markup in the matching form component.
+/**
+ * @file HR Lookup Type Create page (mirrors AfmLookupCreate).
+ * Manages lookup type master creation and repeatable lookup value detail rows.
  */
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { applyApiFormErrors, getApiErrorMessage } from '../../../../api/errors'
+import useAuth from '../../../../auth/useAuth'
 import FormPage from '../../../../components/shared/FormPage'
 import { hrLookupTypesApi } from '../api/hrLookupTypeApi'
 import HrLookupTypeForm from '../components/HrLookupTypeForm'
 import { mapHrLookupTypeToApi } from '../data/hrLookupTypeApiMapper'
+import useHrLookupForm from '../data/useHrLookupForm'
 import {
-  LOOKUP_TYPE_TABLE,
-  initialHrLookupTypeValues,
-  validateHrLookupType,
+  HR_LOOKUP_TYPE_TABLE,
+  createInitialLookupValueRow,
+  initialLookupTypeValues,
 } from '../validation/hrLookupTypeValidation'
 
 const listPath = '/hris/hr-lookup-settings/hr-lookup-type'
@@ -21,84 +21,75 @@ const listPath = '/hris/hr-lookup-settings/hr-lookup-type'
 function HrLookupTypeCreate() {
   const navigate = useNavigate()
   const typeNameRef = useRef(null)
-  const [values, setValues] = useState(initialHrLookupTypeValues)
-  const [errors, setErrors] = useState({})
-  const [existingRecords, setExistingRecords] = useState([])
-  const [message, setMessage] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const { session } = useAuth()
+  const sessionGroupId = String(session?.bgId ?? '')
+  const sessionBusinessUnitId = String(session?.buId ?? '')
+  const sessionValues = { BG_ID: sessionGroupId, BU_ID: sessionBusinessUnitId }
+  const form = useHrLookupForm(
+    { ...initialLookupTypeValues, ...sessionValues },
+    [createInitialLookupValueRow({}, 1)],
+  )
+  const { setValues } = form
 
   useEffect(() => {
-    let active = true
-    hrLookupTypesApi.list()
-      .then((records) => {
-        if (active) setExistingRecords(records)
-      })
-      .catch((error) => {
-        if (active) setMessage(getApiErrorMessage(error, 'Unable to load existing HR Lookup Types.'))
-      })
-    return () => {
-      active = false
-    }
-  }, [])
-
-  const handleChange = (event) => {
-    const { name, type, value, checked } = event.target
-    const nextValue = type === 'checkbox' ? (checked ? '1' : '0') : value
-
-    setValues((current) => ({ ...current, [name]: nextValue }))
-    setErrors((current) => ({ ...current, [name]: undefined }))
-  }
+    setValues((current) => {
+      const nextBgId = sessionGroupId || current.BG_ID
+      const nextBuId = sessionBusinessUnitId || current.BU_ID
+      if (current.BG_ID === nextBgId && current.BU_ID === nextBuId) return current
+      return { ...current, BG_ID: nextBgId, BU_ID: nextBuId }
+    })
+  }, [sessionBusinessUnitId, sessionGroupId, setValues])
 
   const handleSubmit = async (event) => {
     event.preventDefault()
-    const result = validateHrLookupType(
-      values,
-      existingRecords.map((record) => record.typeName),
-      existingRecords.map((record) => record.code).filter(Boolean),
-    )
-
-    setValues(result.values)
-    setErrors(result.errors)
-
-    if (!result.isValid) {
-      requestAnimationFrame(() => document.querySelector('[aria-invalid="true"]')?.focus())
-      return
-    }
+    const result = form.validate(sessionValues)
+    if (!result.isValid) return
 
     setSubmitting(true)
-    setMessage('')
     try {
-      await hrLookupTypesApi.create(mapHrLookupTypeToApi(result.values))
+      await hrLookupTypesApi.create(mapHrLookupTypeToApi(result.values, result.rows))
       navigate(listPath)
     } catch (error) {
-      setMessage(applyApiFormErrors(error, setErrors, 'Unable to create HR Lookup Type.'))
+      await form.failWithApiError(error, 'Unable to create HR Lookup Type.')
     } finally {
       setSubmitting(false)
     }
   }
 
   const handleReset = () => {
-    setValues(initialHrLookupTypeValues)
-    setErrors({})
-    setMessage('')
+    form.reset(
+      {
+        ...initialLookupTypeValues,
+        ...sessionValues,
+      },
+      [createInitialLookupValueRow({}, 1)],
+    )
     requestAnimationFrame(() => typeNameRef.current?.focus())
   }
 
   return (
     <FormPage
-      title={'HR Lookup Type Create'}
+      title={'HR Lookup Type'}
       listTo={listPath}
-      tableName={LOOKUP_TYPE_TABLE}
+      backTo={listPath}
+      backLabel={'Back To List'}
+      tableName={HR_LOOKUP_TYPE_TABLE}
+      submitLabel={'Save'}
       onSubmit={handleSubmit}
+      onValidate={() => form.validate(sessionValues).isValid}
       onReset={handleReset}
-      message={message}
       submitting={submitting}
     >
       <HrLookupTypeForm
-        values={values}
-        errors={errors}
+        values={form.values}
+        errors={form.errors}
+        rows={form.rows}
         typeNameRef={typeNameRef}
-        onChange={handleChange}
+        onChange={form.handleChange}
+        onRowChange={form.handleRowChange}
+        onAddRow={form.handleAddRow}
+        onRemoveRow={form.handleRemoveRow}
       />
     </FormPage>
   )

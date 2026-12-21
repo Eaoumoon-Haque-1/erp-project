@@ -1,4 +1,4 @@
-﻿/**
+/**
  * @file Sidebar menu configuration for HRIS.
  * Sections: parent groups and leaf items containing visible labels, stable keys, and absolute paths.
  * Every leaf path must match the corresponding routes.jsx entry and page navigation links.
@@ -70,11 +70,6 @@ export const hrisMenu = [
             label: "HR Lookup Type",
             key: "hr-lookup-type",
             path: "/hris/hr-lookup-settings/hr-lookup-type",
-          },
-          {
-            label: "HR Lookup Value",
-            key: "hr-lookup-value",
-            path: "/hris/hr-lookup-settings/hr-lookup-value",
           },
         ],
       },

@@ -112,7 +112,9 @@ export function mapEmploymentTypeFromApi(
     GROUP_NAME: item.groupName || item.businessGroupName || item.GROUP_NAME || '',
     BUSINESS_UNIT: item.businessUnitName || item.businessUnit || item.BUSINESS_UNIT || '',
     CATEGORY: item.category || '',
+    CATEGORY_CODE: item.categoryCode || '',
     TYPE_NAME: item.typeName || '',
+    TYPE_NAME_CODE: item.typeNameCode || '',
     SHORT_NAME: item.shortName || '',
     SORT_ORDER: item.sortOrder != null ? String(item.sortOrder) : '1',
     IS_DATE_FIELD_REQUIRED: isDateRequired,
@@ -156,6 +158,12 @@ export function mapEmploymentTypeToApi(values, original = null) {
     values.SORT_ORDER !== '' && values.SORT_ORDER != null
       ? Number(values.SORT_ORDER)
       : null
+  const trimmedCategoryCode = values.CATEGORY_CODE
+    ? String(values.CATEGORY_CODE).trim()
+    : ''
+  const trimmedTypeNameCode = values.TYPE_NAME_CODE
+    ? String(values.TYPE_NAME_CODE).trim()
+    : ''
   const trimmedShortName = values.SHORT_NAME ? String(values.SHORT_NAME).trim() : ''
   const isDateRequired = String(values.IS_DATE_FIELD_REQUIRED) === '1'
   const trimmedDateLabel = values.DATE_FIELD_LABEL ? String(values.DATE_FIELD_LABEL).trim() : ''
@@ -163,8 +171,10 @@ export function mapEmploymentTypeToApi(values, original = null) {
   return {
     bgId: values.BG_ID ? Number(values.BG_ID) : original?.bgId || null,
     buId: values.BU_ID ? Number(values.BU_ID) : original?.buId || null,
-    category: values.CATEGORY ? String(values.CATEGORY).trim().toUpperCase() : '',
+    category: values.CATEGORY ? String(values.CATEGORY).trim() : '',
+    categoryCode: trimmedCategoryCode || null,
     typeName: values.TYPE_NAME ? String(values.TYPE_NAME).trim() : '',
+    typeNameCode: trimmedTypeNameCode || null,
     shortName: trimmedShortName || null,
     sortOrder: sortOrderNum,
     isDateFieldRequired: isDateRequired,

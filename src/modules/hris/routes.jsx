@@ -22,6 +22,7 @@ import EmploymentTypeList from "./employment-type/pages/EmploymentTypeList";
 import EmploymentTypeCreate from "./employment-type/pages/EmploymentTypeCreate";
 import EmploymentTypeBulkCreate from "./employment-type/pages/EmploymentTypeBulkCreate";
 import EmploymentTypeEdit from "./employment-type/pages/EmploymentTypeEdit";
+import EmploymentTypeSetupData from "./employment-type/pages/EmploymentTypeSetupData";
 import EmploymentTypeView from "./employment-type/pages/EmploymentTypeView";
 import EmploymentStatusList from "./employment-status/pages/EmploymentStatusList";
 import EmploymentStatusCreate from "./employment-status/pages/EmploymentStatusCreate";
@@ -54,6 +55,7 @@ import UserCreationFromEmployeeCreate from "./user-creation-from-employee/pages/
 import HrLookupTypeList from "./hr-lookup-type/pages/HrLookupTypeList";
 import HrLookupTypeCreate from "./hr-lookup-type/pages/HrLookupTypeCreate";
 import HrLookupTypeEdit from "./hr-lookup-type/pages/HrLookupTypeEdit";
+import HrLookupTypeSetupData from "./hr-lookup-type/pages/HrLookupTypeSetupData";
 import HrLookupTypeView from "./hr-lookup-type/pages/HrLookupTypeView";
 import HrLookupValueList from "./hr-lookup-value/pages/HrLookupValueList";
 import HrLookupValueCreate from "./hr-lookup-value/pages/HrLookupValueCreate";
@@ -178,6 +180,10 @@ export const hrisRoutes = [
     element: <EmploymentTypeBulkCreate />,
   },
   {
+    path: "hris/employee-settings/employment-type/setup-data",
+    element: <EmploymentTypeSetupData />,
+  },
+  {
     path: "hris/employee-settings/employment-type/:employmentTypeId/edit",
     element: <EmploymentTypeEdit />,
   },
@@ -258,6 +264,10 @@ export const hrisRoutes = [
   {
     path: "hris/hr-lookup-settings/hr-lookup-type/create",
     element: <HrLookupTypeCreate />,
+  },
+  {
+    path: "hris/hr-lookup-settings/hr-lookup-type/setup-data",
+    element: <HrLookupTypeSetupData />,
   },
   {
     path: "hris/hr-lookup-settings/hr-lookup-type/:lookupTypeId/edit",

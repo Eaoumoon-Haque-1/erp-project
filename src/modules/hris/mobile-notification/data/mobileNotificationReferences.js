@@ -6,7 +6,7 @@ import { hrLookupTypesApi } from '../../hr-lookup-type/api/hrLookupTypeApi'
 import { hrLookupValuesApi } from '../../hr-lookup-value/api/hrLookupValueApi'
 
 const normalized = (value) => String(value ?? '').toLowerCase().replace(/[^a-z0-9]/g, '')
-const isNotificationType = (record) => [record.typeName, record.code]
+const isNotificationType = (record) => [record.typeName, record.typeCode ?? record.code]
   .map(normalized)
   .some((name) => name === 'notificationtype' || name.includes('mobilenotification'))
 

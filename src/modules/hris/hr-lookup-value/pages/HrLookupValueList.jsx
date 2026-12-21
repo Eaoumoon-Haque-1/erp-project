@@ -18,6 +18,7 @@ const columns = [
   { key: 'GROUP_NAME', label: 'Group Name' },
   { key: 'TYPE_NAME', label: 'Type' },
   { key: 'VALUE', label: 'Value' },
+  { key: 'VALUE_CODE', label: 'Value Code' },
   { key: 'SORT_ORDER', label: 'Sort Order' },
   {
     key: 'STATUS',
@@ -41,7 +42,7 @@ function HrLookupValueList() {
   const [message, setMessage] = useState('')
   const filters = useMemo(() => [
     {
-      key: 'TYPE_ID',
+      key: 'TYPE_NAME_ID',
       label: 'Search by Type',
       placeholder: '--Search by Type--',
       options: typeOptions,
@@ -78,7 +79,9 @@ function HrLookupValueList() {
         setRows(records.map((record) => ({
           ...mapHrLookupValueFromApi(record),
           GROUP_NAME: groupNames.get(String(record.bgId)) || String(record.bgId ?? 'N/A'),
-          TYPE_NAME: typeNames.get(String(record.typeId)) || String(record.typeId ?? 'N/A'),
+          TYPE_NAME:
+            typeNames.get(String(record.typeNameId ?? record.typeId)) ||
+            String(record.typeNameId ?? record.typeId ?? 'N/A'),
         })))
       })
       .catch((error) => {

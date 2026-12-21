@@ -7,14 +7,17 @@ const resourcePath = '/hr-lookup-values'
 export const hrLookupValuesApi = {
   ...createCrudApi(resourcePath),
 
-  list: ({ businessGroupId, typeId } = {}) => unwrapApiResponse(
-    apiClient.get(resourcePath, {
-      params: {
-        ...(businessGroupId ? { bgId: businessGroupId } : {}),
-        ...(typeId ? { typeId } : {}),
-      },
-    }),
-  ),
+  list: ({ businessGroupId, typeId, typeNameId } = {}) => {
+    const resolvedTypeId = typeNameId ?? typeId
+    return unwrapApiResponse(
+      apiClient.get(resourcePath, {
+        params: {
+          ...(businessGroupId ? { bgId: businessGroupId } : {}),
+          ...(resolvedTypeId ? { typeNameId: resolvedTypeId } : {}),
+        },
+      }),
+    )
+  },
 
   getByTypeCode: (typeCode, { businessGroupId, activeOnly = true } = {}) => unwrapApiResponse(
     apiClient.get(`${resourcePath}/by-type-code/${encodeURIComponent(typeCode)}`, {
@@ -41,7 +44,7 @@ export const hrLookupValuesApi = {
         : values.filter((value) => String(value.status ?? 1) === '1')
     }
 
-    const code = String(lookupType?.code ?? '').trim()
+    const code = String(lookupType?.typeCode ?? lookupType?.code ?? '').trim()
     if (code) {
       try {
         const values = await hrLookupValuesApi.getByTypeCode(code, options)
@@ -92,7 +95,7 @@ export const hrLookupValuesApi = {
         if (batch.length) return
         const { type, businessGroupId } = requests[index]
         batches[index] = allValues.filter((value) => (
-          String(value.typeId) === String(type.id)
+          String(value.typeNameId ?? value.typeId) === String(type.id)
           && (!businessGroupId || String(value.bgId) === String(businessGroupId))
           && (activeOnly === false || String(value.status ?? 1) === '1')
         ))

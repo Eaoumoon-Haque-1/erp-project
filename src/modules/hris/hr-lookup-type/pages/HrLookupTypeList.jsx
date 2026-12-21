@@ -1,56 +1,56 @@
-﻿/**
- * @file List-page controller for HR Lookup Type.
- * Sections: filter/column/temporary-row configuration, row handlers, and ListPage composition.
- * Edit here when list columns, filters, navigation, API rows, or enabled actions change.
+/**
+ * @file HR Lookup Type List page (mirrors AfmLookupList).
+ * Displays lookup types of the logged-in user's Business Unit with search filters, lookup value counts, and row actions.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getApiErrorMessage } from '../../../../api/errors'
+import useAuth from '../../../../auth/useAuth'
+import { failActiveAction } from '../../../../components/shared/actionAlerts'
 import ListPage from '../../../../components/shared/ListPage'
 import ListRowActions from '../../../../components/shared/ListRowActions'
+import { businessGroupsApi } from '../../../super-admin/business-group/api/businessGroupApi'
+import { businessUnitsApi } from '../../../super-admin/business-unit/api/businessUnitApi'
 import { hrLookupTypesApi } from '../api/hrLookupTypeApi'
 import {
   mapHrLookupTypeFromApi,
   mapHrLookupTypeToApi,
 } from '../data/hrLookupTypeApiMapper'
 
-const basePath = '/hris/hr-lookup-settings/hr-lookup-type'
-
-const filters = [
-  {
-    key: 'TYPE_NAME',
-    label: 'Search by Type Name',
-    placeholder: '--Search by Type Name--',
-    matches: (row, value) => String(row.TYPE_NAME ?? '').toLowerCase().includes(value.toLowerCase()),
-  },
-  {
-    key: 'CODE',
-    label: 'Search by Code',
-    placeholder: '--Search by Code--',
-    matches: (row, value) => String(row.CODE ?? '').toLowerCase().includes(value.toLowerCase()),
-  },
-  {
-    key: 'STATUS',
-    label: 'Search by Status',
-    placeholder: '--Search by Status--',
-    options: [
-      { label: 'Active', value: '1' },
-      { label: 'Inactive', value: '0' },
-    ],
-  },
-]
+const listPath = '/hris/hr-lookup-settings/hr-lookup-type'
+const createPath = `${listPath}/create`
+const setupDataPath = `${listPath}/setup-data`
 
 const columns = [
-  { key: 'TYPE_NAME', label: 'Type Name' },
-  { key: 'CODE', label: 'Code' },
+  { key: 'TYPE_NAME', label: 'Lookup Type' },
+  {
+    key: 'TYPE_CODE',
+    label: 'Lookup Code',
+    render: (value) => (
+      <span className={'font-mono text-xs font-semibold text-gray-700'}>
+        {value || '-'}
+      </span>
+    ),
+  },
+  { key: 'BUSINESS_UNIT', label: 'Business Unit' },
+  {
+    key: 'ACTIVE_VALUE_COUNT',
+    label: 'Lookup Values',
+    render: (value, row) => (
+      <span className={'inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-xs font-semibold bg-gray-100 text-gray-700'}>
+        <span className={'w-1.5 h-1.5 rounded-full bg-teal-500'} />
+        {value} active / {row.VALUE_COUNT || 0} total
+      </span>
+    ),
+  },
   {
     key: 'STATUS',
     label: 'Status',
     render: (value) => (
       <span
         className={[
-          'inline-flex rounded-[5px] px-[5px] py-[3px] text-xs font-bold leading-none text-white shadow-sm',
-          String(value) === '1' ? 'bg-action-success' : 'bg-action-danger',
+          'inline-flex rounded-[5px] px-[6px] py-[3px] text-xs font-bold leading-none text-white shadow-xs',
+          String(value) === '1' ? 'bg-[#32c497]' : 'bg-[#fa5c70]',
         ].join(' ')}
       >
         {String(value) === '1' ? 'Active' : 'Inactive'}
@@ -61,65 +61,155 @@ const columns = [
 
 function HrLookupTypeList() {
   const navigate = useNavigate()
+  const { session } = useAuth()
+  const sessionGroupId = String(session?.bgId ?? '').trim()
+  const sessionBusinessUnitId = String(session?.buId ?? '').trim()
   const [rows, setRows] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [message, setMessage] = useState('')
+  const [loading, setLoading] = useState(Boolean(sessionBusinessUnitId))
 
   useEffect(() => {
+    if (!sessionBusinessUnitId) return undefined
+
     let active = true
-    hrLookupTypesApi.list()
-      .then((records) => {
-        if (active) setRows(records.map(mapHrLookupTypeFromApi))
+
+    Promise.all([
+      hrLookupTypesApi.list({ buId: sessionBusinessUnitId }),
+      businessGroupsApi.list().catch(() => []),
+      businessUnitsApi.list().catch(() => []),
+    ])
+      .then(([types, groups, units]) => {
+        if (!active) return
+        const groupMap = new Map(groups.map((g) => [String(g.id), g.groupName]))
+        const unitMap = new Map(units.map((u) => [String(u.id), u.businessUnit]))
+        const scopedTypes = (types || []).filter((type) => {
+          if (String(type.buId ?? type.BU_ID ?? '') !== sessionBusinessUnitId) return false
+          const typeBgId = String(type.bgId ?? type.BG_ID ?? '')
+          if (sessionGroupId && typeBgId && typeBgId !== sessionGroupId) return false
+          return true
+        })
+        setRows(scopedTypes.map((type) => mapHrLookupTypeFromApi(type, groupMap, unitMap)))
       })
       .catch((error) => {
-        if (active) setMessage(getApiErrorMessage(error, 'Unable to load HR Lookup Types.'))
+        if (active) getApiErrorMessage(error, 'Unable to load HR Lookup Type records.')
       })
       .finally(() => {
         if (active) setLoading(false)
       })
+
     return () => {
       active = false
     }
-  }, [])
+  }, [sessionBusinessUnitId, sessionGroupId])
+
+  const lookupTypeOptions = useMemo(() => {
+    const map = new Map()
+    rows.forEach((row) => {
+      const name = String(row.TYPE_NAME ?? '').trim()
+      if (name && !map.has(name.toLowerCase())) {
+        map.set(name.toLowerCase(), { value: name, label: name })
+      }
+    })
+    return Array.from(map.values())
+  }, [rows])
+
+  const filters = useMemo(
+    () => [
+      {
+        key: 'TYPE_NAME',
+        label: 'Search by Lookup Type',
+        placeholder: '--Search by Lookup Type--',
+        options: lookupTypeOptions,
+        searchable: true,
+        matches: (row, value) => {
+          const query = String(value ?? '').trim().toLowerCase()
+          if (!query) return true
+          return String(row.TYPE_NAME ?? '').toLowerCase().includes(query)
+        },
+      },
+      {
+        key: 'TYPE_CODE',
+        label: 'Search by Lookup Code',
+        placeholder: 'Search by Lookup Code',
+        matches: (row, value) => {
+          const query = String(value ?? '').trim().toLowerCase()
+          if (!query) return true
+          return String(row.TYPE_CODE ?? '').toLowerCase().includes(query)
+        },
+      },
+      {
+        key: 'STATUS',
+        label: 'Search by Status',
+        placeholder: '--Search by Status--',
+        options: [
+          { label: 'Active', value: '1' },
+          { label: 'Inactive', value: '0' },
+        ],
+      },
+    ],
+    [lookupTypeOptions],
+  )
 
   const handleDelete = async (row) => {
+    if (row.HAS_IN_USE_VALUES) {
+      const msg =
+        'Cannot delete this Lookup Type because one or more of its Lookup Values are already used in another table.'
+      failActiveAction(msg)
+      return false
+    }
     try {
       await hrLookupTypesApi.remove(row.ID)
       setRows((current) => current.filter((item) => item.ID !== row.ID))
     } catch (error) {
-      setMessage(getApiErrorMessage(error, 'Unable to delete HR Lookup Type.'))
+      const msg = getApiErrorMessage(error, 'Unable to delete HR Lookup Type.')
+      failActiveAction(msg)
+      return false
     }
   }
 
   const handleStatusChange = async (row) => {
     try {
+      const current = mapHrLookupTypeFromApi(await hrLookupTypesApi.get(row.ID))
+      const nextStatus = current.STATUS === '1' ? '0' : '1'
       const updated = await hrLookupTypesApi.update(
         row.ID,
-        mapHrLookupTypeToApi({ ...row, STATUS: row.STATUS === '1' ? '0' : '1' }),
+        mapHrLookupTypeToApi(
+          { ...current, STATUS: nextStatus },
+          current.LOOKUP_VALUES,
+        ),
       )
-      setRows((current) => current.map((item) => (
-        item.ID === row.ID ? mapHrLookupTypeFromApi(updated) : item
-      )))
+      setRows((items) =>
+        items.map((item) =>
+          item.ID === row.ID
+            ? { ...item, STATUS: String(updated.status ?? nextStatus) }
+            : item,
+        ),
+      )
     } catch (error) {
-      setMessage(getApiErrorMessage(error, 'Unable to update HR Lookup Type status.'))
+      getApiErrorMessage(error, 'Unable to update HR Lookup Type status.')
     }
   }
 
   return (
     <ListPage
+      defaultPageSize={50}
+      showPageSizeSelector
+      showSearch={false}
+      showTotalCount
+      totalCountPosition={'top-left'}
       title={'HR Lookup Type List'}
-      createLabel={'New'}
-      createTo={`${basePath}/create`}
+      actions={[
+        { label: 'Add Lookup Data', to: setupDataPath, variant: 'secondary' },
+        { label: 'New Lookup Type', to: createPath, variant: 'primary' },
+      ]}
       filters={filters}
       columns={columns}
       rows={rows}
       loading={loading}
-      message={message}
       renderActions={(row) => (
         <ListRowActions
           row={row}
-          onView={() => navigate(`${basePath}/${row.ID}/view`)}
-          onEdit={() => navigate(`${basePath}/${row.ID}/edit`)}
+          onView={() => navigate(`${listPath}/${row.ID}/view`)}
+          onEdit={() => navigate(`${listPath}/${row.ID}/edit`)}
           onDelete={handleDelete}
           onStatusChange={handleStatusChange}
         />

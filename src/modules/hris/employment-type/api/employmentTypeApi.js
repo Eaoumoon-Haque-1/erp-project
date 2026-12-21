@@ -13,7 +13,7 @@ export const employmentTypesApi = {
 
   /**
    * Retrieves employment types with optional filtering.
-   * Supports object params ({ bgId, buId, category, typeName, shortName, status, activeOnly })
+   * Supports object params ({ bgId, buId, category, categoryCode, typeName, typeNameCode, shortName, status, activeOnly })
    * or legacy scalar businessGroupId for backward compatibility.
    */
   list: (params = {}) =>
@@ -41,6 +41,9 @@ export const employmentTypesApi = {
    */
   createBulk: (payload) =>
     unwrapApiResponse(apiClient.post(`${RESOURCE_PATH}/bulk`, payload)),
+
+  syncSetupData: (payload) =>
+    unwrapApiResponse(apiClient.post(`${RESOURCE_PATH}/setup-data`, payload)),
 
   /**
    * Retrieves the next sort order for employment types.

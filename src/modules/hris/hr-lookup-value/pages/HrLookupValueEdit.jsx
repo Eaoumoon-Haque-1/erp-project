@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { applyApiFormErrors, getApiErrorMessage } from '../../../../api/errors'
+import useAuth from '../../../../auth/useAuth'
 import FormPage from '../../../../components/shared/FormPage'
 import useBusinessOptions from '../../../../hooks/useBusinessOptions'
 import { hrLookupTypesApi } from '../../hr-lookup-type/api/hrLookupTypeApi'
@@ -22,6 +23,7 @@ const listPath = '/hris/hr-lookup-settings/hr-lookup-value'
 function HrLookupValueEdit() {
   const { lookupValueId } = useParams()
   const navigate = useNavigate()
+  const { session } = useAuth()
   const typeRef = useRef(null)
   const [values, setValues] = useState(initialHrLookupValueValues)
   const [originalValues, setOriginalValues] = useState(initialHrLookupValueValues)
@@ -44,9 +46,13 @@ function HrLookupValueEdit() {
         setOriginalValues(mapped)
         setTypeOptions(types
           .filter((type) => (
-            String(type.status ?? 1) === '1' || String(type.id) === mapped.TYPE_ID
+            String(type.status ?? 1) === '1' || String(type.id) === mapped.TYPE_NAME_ID
           ))
-          .map((type) => ({ value: String(type.id), label: type.typeName })))
+          .map((type) => ({
+            value: String(type.id),
+            label: type.typeName,
+            typeCode: type.typeCode ?? type.code ?? '',
+          })))
       })
       .catch((error) => {
         if (active) setMessage(getApiErrorMessage(error, 'Unable to load HR Lookup Value.'))
@@ -58,16 +64,26 @@ function HrLookupValueEdit() {
 
   const handleChange = (event) => {
     const { name, type, value, checked } = event.target
-    setValues((current) => ({
-      ...current,
-      [name]: type === 'checkbox' ? (checked ? '1' : '0') : value,
-    }))
+    setValues((current) => {
+      const next = {
+        ...current,
+        [name]: type === 'checkbox' ? (checked ? '1' : '0') : value,
+      }
+      if (name === 'TYPE_NAME_ID') {
+        const selectedType = typeOptions.find((opt) => String(opt.value) === String(value))
+        next.TYPE_CODE = selectedType?.typeCode ?? ''
+      }
+      return next
+    })
     setErrors((current) => ({ ...current, [name]: undefined }))
   }
 
   const handleSubmit = async (event) => {
     event.preventDefault()
-    const result = validateHrLookupValue(values)
+    const result = validateHrLookupValue({
+      ...values,
+      BU_ID: values.BU_ID || String(session?.buId ?? session?.businessUnitId ?? '1'),
+    })
     setValues(result.values)
     setErrors(result.errors)
     if (!result.isValid) {

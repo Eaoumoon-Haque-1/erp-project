@@ -4,17 +4,21 @@
 export const EMPLOYMENT_TYPE_TABLE = 'HR_EMPLOYMENT_TYPE'
 
 export const EMPLOYMENT_TYPE_CATEGORY_OPTIONS = [
-  { value: 'ET', label: 'Employment Type - ET' },
-  { value: 'WS', label: 'Work Schedule - WS' },
-  { value: 'PS', label: 'Probation Status - PS' },
-  { value: 'ES', label: 'Employment Status - ES' },
+  { value: 'Employee Type', label: 'Employee Type' },
+  { value: 'Probation Status', label: 'Probation Status' },
+  { value: 'Work Schedule', label: 'Work Schedule' },
+  { value: 'Employment Status', label: 'Employment Status' },
 ]
 
 export const EMPLOYMENT_TYPE_CATEGORY_LABELS = {
-  ET: 'Employment Type - ET',
-  WS: 'Work Schedule - WS',
-  PS: 'Probation Status - PS',
-  ES: 'Employment Status - ES',
+  'Employee Type': 'Employee Type',
+  'Probation Status': 'Probation Status',
+  'Work Schedule': 'Work Schedule',
+  'Employment Status': 'Employment Status',
+  ET: 'Employee Type',
+  PS: 'Probation Status',
+  WS: 'Work Schedule',
+  ES: 'Employment Status',
 }
 
 export const EMPLOYMENT_TYPE_STATUS_OPTIONS = [
@@ -28,7 +32,9 @@ export const initialEmploymentTypeValues = {
   GROUP_NAME: '',
   BUSINESS_UNIT: '',
   CATEGORY: '',
+  CATEGORY_CODE: '',
   TYPE_NAME: '',
+  TYPE_NAME_CODE: '',
   SHORT_NAME: '',
   SORT_ORDER: '',
   IS_DATE_FIELD_REQUIRED: '0',
@@ -44,11 +50,26 @@ export const initialEmploymentTypeValues = {
 export function validateEmploymentType(values) {
   const errors = {}
 
-  const category = String(values.CATEGORY || '').trim().toUpperCase()
+  const category = String(values.CATEGORY || '').trim()
+  const allowedCategories = [
+    'EMPLOYEE TYPE',
+    'PROBATION STATUS',
+    'WORK SCHEDULE',
+    'EMPLOYMENT STATUS',
+    'ET',
+    'WS',
+    'PS',
+    'ES',
+  ]
   if (!category) {
     errors.CATEGORY = 'Category is required'
-  } else if (!['ET', 'WS', 'PS', 'ES'].includes(category)) {
-    errors.CATEGORY = 'Category must be one of ET, WS, PS, ES'
+  } else if (!allowedCategories.includes(category.toUpperCase())) {
+    errors.CATEGORY = 'Category must be one of Employee Type, Probation Status, Work Schedule, Employment Status'
+  }
+
+  const categoryCode = String(values.CATEGORY_CODE || '').trim()
+  if (categoryCode && categoryCode.length > 50) {
+    errors.CATEGORY_CODE = 'Category Code cannot exceed 50 characters'
   }
 
   const typeName = String(values.TYPE_NAME || '').trim()
@@ -58,6 +79,11 @@ export function validateEmploymentType(values) {
     errors.TYPE_NAME = 'Type Name must be at least 2 characters'
   } else if (typeName.length > 150) {
     errors.TYPE_NAME = 'Type Name cannot exceed 150 characters'
+  }
+
+  const typeNameCode = String(values.TYPE_NAME_CODE || '').trim()
+  if (typeNameCode && typeNameCode.length > 50) {
+    errors.TYPE_NAME_CODE = 'Type Name Code cannot exceed 50 characters'
   }
 
   const shortName = String(values.SHORT_NAME || '').trim()

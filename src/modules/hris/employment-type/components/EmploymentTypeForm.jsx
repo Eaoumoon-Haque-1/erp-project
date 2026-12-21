@@ -100,9 +100,42 @@ function EmploymentTypeForm({
                   {opt.label}
                 </option>
               ))}
+              {values.CATEGORY &&
+                !EMPLOYMENT_TYPE_CATEGORY_OPTIONS.some(
+                  (opt) => opt.value.toUpperCase() === String(values.CATEGORY).toUpperCase(),
+                ) && (
+                  <option value={values.CATEGORY}>
+                    {EMPLOYMENT_TYPE_CATEGORY_LABELS[values.CATEGORY] || values.CATEGORY}
+                  </option>
+                )}
             </select>
           )}
           <FieldError id={`${formId}-cat-err`} message={errors.CATEGORY} />
+        </div>
+
+        {/* Category Code */}
+        <div>
+          <label className={'block text-xs font-semibold text-gray-700 mb-1'}>
+            Category Code
+          </label>
+          {readOnly ? (
+            <input
+              type={'text'}
+              value={values.CATEGORY_CODE || '-'}
+              readOnly
+              className={inputClass(null, true)}
+            />
+          ) : (
+            <input
+              type={'text'}
+              maxLength={50}
+              value={values.CATEGORY_CODE || ''}
+              onChange={(e) => onChange('CATEGORY_CODE', e.target.value)}
+              placeholder={'Enter category code (optional)'}
+              className={inputClass(errors.CATEGORY_CODE, false)}
+            />
+          )}
+          <FieldError id={`${formId}-catcode-err`} message={errors.CATEGORY_CODE} />
         </div>
 
         {/* Type Name */}
@@ -128,6 +161,31 @@ function EmploymentTypeForm({
             />
           )}
           <FieldError id={`${formId}-tname-err`} message={errors.TYPE_NAME} />
+        </div>
+
+        {/* Type Name Code */}
+        <div>
+          <label className={'block text-xs font-semibold text-gray-700 mb-1'}>
+            Type Name Code
+          </label>
+          {readOnly ? (
+            <input
+              type={'text'}
+              value={values.TYPE_NAME_CODE || '-'}
+              readOnly
+              className={inputClass(null, true)}
+            />
+          ) : (
+            <input
+              type={'text'}
+              maxLength={50}
+              value={values.TYPE_NAME_CODE || ''}
+              onChange={(e) => onChange('TYPE_NAME_CODE', e.target.value)}
+              placeholder={'Enter type name code (optional)'}
+              className={inputClass(errors.TYPE_NAME_CODE, false)}
+            />
+          )}
+          <FieldError id={`${formId}-tnamecode-err`} message={errors.TYPE_NAME_CODE} />
         </div>
 
         {/* Short Name */}

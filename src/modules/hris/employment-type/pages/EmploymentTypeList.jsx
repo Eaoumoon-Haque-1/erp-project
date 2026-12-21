@@ -21,6 +21,7 @@ import {
 
 const listPath = '/hris/employee-settings/employment-type'
 const createPath = `${listPath}/create`
+const setupDataPath = `${listPath}/setup-data`
 
 const columns = [
   {
@@ -33,9 +34,19 @@ const columns = [
     ),
   },
   {
+    key: 'CATEGORY_CODE',
+    label: 'Category Code',
+    render: (value) => <span className={'font-mono text-gray-700'}>{value || '-'}</span>,
+  },
+  {
     key: 'TYPE_NAME',
     label: 'Type Name',
     render: (value) => <span className={'font-bold text-gray-900'}>{value || '-'}</span>,
+  },
+  {
+    key: 'TYPE_NAME_CODE',
+    label: 'Type Name Code',
+    render: (value) => <span className={'font-mono text-gray-700'}>{value || '-'}</span>,
   },
   {
     key: 'SHORT_NAME',
@@ -162,9 +173,31 @@ function EmploymentTypeList() {
     }
   }
 
+  const categoryOptions = useMemo(() => {
+    const known = new Set(EMPLOYMENT_TYPE_CATEGORY_OPTIONS.map((opt) => opt.value.toUpperCase()))
+    const dynamicExtras = Array.from(
+      new Set(
+        rows
+          .map((r) => String(r.CATEGORY || '').trim())
+          .filter((v) => v && !known.has(v.toUpperCase()) && !EMPLOYMENT_TYPE_CATEGORY_LABELS[v]),
+      ),
+    ).map((value) => ({ value, label: EMPLOYMENT_TYPE_CATEGORY_LABELS[value] || value }))
+    return [...EMPLOYMENT_TYPE_CATEGORY_OPTIONS, ...dynamicExtras]
+  }, [rows])
+
+  const categoryCodeOptions = useMemo(() => {
+    const codes = Array.from(new Set(rows.map((r) => r.CATEGORY_CODE).filter(Boolean))).sort()
+    return codes.map((code) => ({ value: code, label: code }))
+  }, [rows])
+
   const typeNameOptions = useMemo(() => {
     const names = Array.from(new Set(rows.map((r) => r.TYPE_NAME).filter(Boolean))).sort()
     return names.map((name) => ({ value: name, label: name }))
+  }, [rows])
+
+  const typeNameCodeOptions = useMemo(() => {
+    const codes = Array.from(new Set(rows.map((r) => r.TYPE_NAME_CODE).filter(Boolean))).sort()
+    return codes.map((code) => ({ value: code, label: code }))
   }, [rows])
 
   const shortNameOptions = useMemo(() => {
@@ -179,10 +212,27 @@ function EmploymentTypeList() {
         label: 'Category',
         placeholder: '--Select Category--',
         hidePlaceholderOption: true,
-        options: EMPLOYMENT_TYPE_CATEGORY_OPTIONS,
+        options: categoryOptions,
         matches: (row, value) => {
           if (!value) return true
-          return String(row.CATEGORY ?? '').toUpperCase() === String(value).toUpperCase()
+          const rowCat = String(row.CATEGORY ?? '').trim()
+          const rowLabel = EMPLOYMENT_TYPE_CATEGORY_LABELS[rowCat] || rowCat
+          const filterLabel = EMPLOYMENT_TYPE_CATEGORY_LABELS[value] || value
+          return rowCat.toUpperCase() === String(value).toUpperCase() ||
+            rowLabel.toUpperCase() === String(filterLabel).toUpperCase()
+        },
+      },
+      {
+        key: 'CATEGORY_CODE',
+        label: 'Search by Category Code',
+        placeholder: '--Select/Write Category Code--',
+        searchable: true,
+        hidePlaceholderOption: true,
+        options: categoryCodeOptions,
+        matches: (row, value) => {
+          const q = String(value ?? '').trim().toLowerCase()
+          if (!q) return true
+          return String(row.CATEGORY_CODE ?? '').toLowerCase().includes(q)
         },
       },
       {
@@ -196,6 +246,19 @@ function EmploymentTypeList() {
           const q = String(value ?? '').trim().toLowerCase()
           if (!q) return true
           return String(row.TYPE_NAME ?? '').toLowerCase().includes(q)
+        },
+      },
+      {
+        key: 'TYPE_NAME_CODE',
+        label: 'Search by Type Name Code',
+        placeholder: '--Select/Write Type Name Code--',
+        searchable: true,
+        hidePlaceholderOption: true,
+        options: typeNameCodeOptions,
+        matches: (row, value) => {
+          const q = String(value ?? '').trim().toLowerCase()
+          if (!q) return true
+          return String(row.TYPE_NAME_CODE ?? '').toLowerCase().includes(q)
         },
       },
       {
@@ -226,13 +289,16 @@ function EmploymentTypeList() {
         },
       },
     ],
-    [typeNameOptions, shortNameOptions],
+    [categoryOptions, categoryCodeOptions, typeNameOptions, typeNameCodeOptions, shortNameOptions],
   )
 
   return (
     <ListPage
       title={'Employment Type'}
-      actions={[{ label: 'Create New', to: createPath, variant: 'primary' }]}
+      actions={[
+        { label: 'Employee Setup Data', to: setupDataPath, variant: 'secondary' },
+        { label: 'Create New', to: createPath, variant: 'primary' },
+      ]}
       loading={loading}
       filters={filters}
       hideFilterPlaceholderOptions
@@ -240,6 +306,7 @@ function EmploymentTypeList() {
       showPageSizeSelector
       showSearch={false}
       showTotalCount
+      totalCountPosition={'top-left'}
       columns={columns}
       rows={rows}
       renderActions={(row) => (

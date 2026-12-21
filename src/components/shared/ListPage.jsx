@@ -234,6 +234,7 @@ function ListPage({
   showPageSizeSelector = false,
   pageSizeOptions = [10, 25, 50, 100],
   showTotalCount = false,
+  totalCountPosition = 'bottom',
   showSearch = true,
 }) {
   const [query, setQuery] = useState('')
@@ -330,6 +331,20 @@ function ListPage({
     setSortConfig({ key: '', direction: '' })
     setCurrentPage(1)
   }
+
+  const showTopTotalCount = showTotalCount && totalCountPosition === 'top-left'
+  const showBottomTotalCount = showTotalCount && totalCountPosition !== 'top-left'
+
+  const totalCountNode = showTotalCount ? (
+    <div className={'text-xs font-medium text-gray-600'}>
+      Total Data: <span className={'font-bold text-gray-900'}>{filteredRows.length}</span>
+      {filteredRows.length > 0 && (
+        <span className={'ml-2 text-gray-500'}>
+          (Showing {showingFrom} to {showingTo} of {filteredRows.length})
+        </span>
+      )}
+    </div>
+  ) : null
 
   return (
     <ListActionContext.Provider value={getEntityNameFromTitle(title)}>
@@ -439,8 +454,9 @@ function ListPage({
       )}
 
       <div>
-        {showPageSizeSelector ? (
+        {showPageSizeSelector || showTopTotalCount ? (
           <div className={'flex flex-wrap items-center justify-between gap-3 mb-2'}>
+            {showTopTotalCount && totalCountNode}
             {showSearch && (
               <input
                 type={'search'}
@@ -454,27 +470,29 @@ function ListPage({
                 }}
               />
             )}
-            <div className={'flex items-center gap-2 text-xs text-gray-700 ml-auto'}>
-              <span className={'font-medium'}>Show</span>
-              <select
-                aria-label={'Rows per page'}
-                className={'erp-list-control !w-auto min-w-[70px]'}
-                value={String(pageSize)}
-                onChange={(event) => {
-                  const next = event.target.value
-                  setPageSize(next === 'all' ? 'all' : Number(next))
-                  setCurrentPage(1)
-                }}
-              >
-                {pageSizeOptions.map((size) => (
-                  <option key={size} value={String(size)}>
-                    {size}
-                  </option>
-                ))}
-                <option value={'all'}>All</option>
-              </select>
-              <span className={'font-medium'}>entries</span>
-            </div>
+            {showPageSizeSelector && (
+              <div className={'flex items-center gap-2 text-xs text-gray-700 ml-auto'}>
+                <span className={'font-medium'}>Show</span>
+                <select
+                  aria-label={'Rows per page'}
+                  className={'erp-list-control !w-auto min-w-[70px]'}
+                  value={String(pageSize)}
+                  onChange={(event) => {
+                    const next = event.target.value
+                    setPageSize(next === 'all' ? 'all' : Number(next))
+                    setCurrentPage(1)
+                  }}
+                >
+                  {pageSizeOptions.map((size) => (
+                    <option key={size} value={String(size)}>
+                      {size}
+                    </option>
+                  ))}
+                  <option value={'all'}>All</option>
+                </select>
+                <span className={'font-medium'}>entries</span>
+              </div>
+            )}
           </div>
         ) : showSearch ? (
           <div className={'erp-list-search-row'}>
@@ -597,21 +615,12 @@ function ListPage({
 
         <div
           className={
-            showTotalCount
+            showBottomTotalCount
               ? 'flex flex-wrap items-center justify-between gap-3'
               : 'flex justify-end'
           }
         >
-          {showTotalCount && (
-            <div className={'text-xs font-medium text-gray-600'}>
-              Total Data: <span className={'font-bold text-gray-900'}>{filteredRows.length}</span>
-              {filteredRows.length > 0 && (
-                <span className={'ml-2 text-gray-500'}>
-                  (Showing {showingFrom} to {showingTo} of {filteredRows.length})
-                </span>
-              )}
-            </div>
-          )}
+          {showBottomTotalCount && totalCountNode}
           <div className={'erp-pagination'}>
           <button
             type={'button'}

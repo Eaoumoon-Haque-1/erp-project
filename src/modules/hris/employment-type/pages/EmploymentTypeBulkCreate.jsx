@@ -22,7 +22,9 @@ function createRow(sortOrder = 1) {
   return {
     _key: `bulk-emp-type-${Date.now()}-${rowKeyCounter}`,
     CATEGORY: '',
+    CATEGORY_CODE: '',
     TYPE_NAME: '',
+    TYPE_NAME_CODE: '',
     SHORT_NAME: '',
     IS_DATE_FIELD_REQUIRED: '0',
     DATE_FIELD_LABEL: '',
@@ -126,12 +128,27 @@ function EmploymentTypeBulkCreate() {
     rows.forEach((row, index) => {
       const rowErr = {}
       const category = String(row.CATEGORY || '').trim().toUpperCase()
+      const allowedBulkCategories = [
+        'ET',
+        'WS',
+        'PS',
+        'ES',
+        'EMPLOYEE TYPE',
+        'PROBATION STATUS',
+        'WORK SCHEDULE',
+        'EMPLOYMENT STATUS',
+      ]
       if (!category) {
         if (showRequiredErrors) {
           rowErr.CATEGORY = 'Category is required'
         }
-      } else if (!['ET', 'WS', 'PS', 'ES'].includes(category)) {
+      } else if (!allowedBulkCategories.includes(category)) {
         rowErr.CATEGORY = 'Invalid category'
+      }
+
+      const trimmedCategoryCode = String(row.CATEGORY_CODE || '').trim()
+      if (trimmedCategoryCode && trimmedCategoryCode.length > 50) {
+        rowErr.CATEGORY_CODE = 'Category Code cannot exceed 50 characters'
       }
 
       const trimmedName = String(row.TYPE_NAME || '').trim()
@@ -153,6 +170,11 @@ function EmploymentTypeBulkCreate() {
         rowErr.TYPE_NAME = `Duplicate entry: "${trimmedName}" is already entered in Row #${firstIdx + 1}.`
       } else if (category) {
         firstSeenIndexByName.set(nameScopeKey, index)
+      }
+
+      const trimmedTypeNameCode = String(row.TYPE_NAME_CODE || '').trim()
+      if (trimmedTypeNameCode && trimmedTypeNameCode.length > 50) {
+        rowErr.TYPE_NAME_CODE = 'Type Name Code cannot exceed 50 characters'
       }
 
       const trimmedShort = String(row.SHORT_NAME || '').trim()
@@ -287,7 +309,9 @@ function EmploymentTypeBulkCreate() {
         BG_ID: effectiveBgId,
         BU_ID: effectiveBuId,
         CATEGORY: row.CATEGORY,
+        CATEGORY_CODE: row.CATEGORY_CODE,
         TYPE_NAME: row.TYPE_NAME,
+        TYPE_NAME_CODE: row.TYPE_NAME_CODE,
         SHORT_NAME: row.SHORT_NAME,
         IS_DATE_FIELD_REQUIRED: row.IS_DATE_FIELD_REQUIRED,
         DATE_FIELD_LABEL: row.DATE_FIELD_LABEL,
@@ -357,9 +381,11 @@ function EmploymentTypeBulkCreate() {
                   <th className={'py-2.5 px-2 min-w-[180px]'}>
                     Category<span className={'text-rose-500 ml-0.5'}>*</span>
                   </th>
+                  <th className={'py-2.5 px-2 min-w-[130px]'}>Category Code</th>
                   <th className={'py-2.5 px-2 min-w-[200px]'}>
                     Type Name<span className={'text-rose-500 ml-0.5'}>*</span>
                   </th>
+                  <th className={'py-2.5 px-2 min-w-[140px]'}>Type Name Code</th>
                   <th className={'py-2.5 px-2 min-w-[140px]'}>Short Name</th>
                   <th className={'py-2.5 px-2 w-28 text-center'}>Date Required?</th>
                   <th className={'py-2.5 px-2 min-w-[170px]'}>Date Field Label</th>
@@ -440,6 +466,23 @@ function EmploymentTypeBulkCreate() {
                         )}
                       </td>
 
+                      {/* Category Code */}
+                      <td className={'py-2 px-2 align-top'}>
+                        <input
+                          type={'text'}
+                          maxLength={50}
+                          value={row.CATEGORY_CODE}
+                          onChange={(e) => handleRowChange(index, 'CATEGORY_CODE', e.target.value)}
+                          placeholder={'Optional'}
+                          className={inputClass(Boolean(err.CATEGORY_CODE))}
+                        />
+                        {err.CATEGORY_CODE && (
+                          <p className={'text-[11px] text-rose-600 mt-1 font-medium'}>
+                            {err.CATEGORY_CODE}
+                          </p>
+                        )}
+                      </td>
+
                       {/* Type Name */}
                       <td className={'py-2 px-2 align-top'}>
                         <input
@@ -453,6 +496,23 @@ function EmploymentTypeBulkCreate() {
                         {err.TYPE_NAME && (
                           <p className={'text-[11px] text-rose-600 mt-1 font-medium'}>
                             {err.TYPE_NAME}
+                          </p>
+                        )}
+                      </td>
+
+                      {/* Type Name Code */}
+                      <td className={'py-2 px-2 align-top'}>
+                        <input
+                          type={'text'}
+                          maxLength={50}
+                          value={row.TYPE_NAME_CODE}
+                          onChange={(e) => handleRowChange(index, 'TYPE_NAME_CODE', e.target.value)}
+                          placeholder={'Optional'}
+                          className={inputClass(Boolean(err.TYPE_NAME_CODE))}
+                        />
+                        {err.TYPE_NAME_CODE && (
+                          <p className={'text-[11px] text-rose-600 mt-1 font-medium'}>
+                            {err.TYPE_NAME_CODE}
                           </p>
                         )}
                       </td>

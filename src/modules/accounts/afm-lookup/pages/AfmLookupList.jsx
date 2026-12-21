@@ -192,6 +192,7 @@ function AfmLookupList() {
       showPageSizeSelector
       showSearch={false}
       showTotalCount
+      totalCountPosition={'top-left'}
       title={'Lookup Type List'}
       createLabel={'New Lookup Type'}
       createTo={createPath}

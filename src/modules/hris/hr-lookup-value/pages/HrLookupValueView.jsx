@@ -19,7 +19,7 @@ const viewConfig = {
       hrLookupTypesApi.list(),
     ])
     const group = groups.find((item) => String(item.id) === String(record.bgId))
-    const type = types.find((item) => String(item.id) === String(record.typeId))
+    const type = types.find((item) => String(item.id) === String(record.typeNameId ?? record.typeId))
     return {
       ...record,
       groupName: group?.groupName,
@@ -29,7 +29,10 @@ const viewConfig = {
   fields: [
     { label: 'Group Name', key: 'groupName' },
     { label: 'Type', key: 'typeName' },
+    { label: 'Type Code', key: 'typeCode' },
     { label: 'Value', key: 'value' },
+    { label: 'Value Code', key: 'valueCode' },
+    { label: 'Note', key: 'note' },
     { label: 'Sort Order', key: 'sortOrder' },
     { label: 'Status', value: getRecordStatus, type: 'status' },
   ],

@@ -30,10 +30,13 @@ const lookupAliases = {
 
 function lookupOptions(types, values, aliases) {
   const typeIds = new Set(types
-    .filter((type) => aliases.includes(normalized(type.code)) || aliases.includes(normalized(type.typeName)))
+    .filter((type) => (
+      aliases.includes(normalized(type.typeCode ?? type.code))
+      || aliases.includes(normalized(type.typeName))
+    ))
     .map((type) => String(type.id)))
   return values
-    .filter((value) => typeIds.has(String(value.typeId)) && active(value))
+    .filter((value) => typeIds.has(String(value.typeNameId ?? value.typeId)) && active(value))
     .sort((a, b) => Number(a.sortOrder ?? 0) - Number(b.sortOrder ?? 0))
     .map((value) => option(value.id, value.value, { bgId: String(value.bgId ?? '') }))
 }
@@ -121,14 +124,14 @@ export async function loadEmployeeReferences({ bgId = '', buId = '' } = {}) {
 
   const relevantLookupTypes = lookupTypes.filter((type) => (
     Object.values(lookupAliases).some((aliases) => (
-      aliases.includes(normalized(type.code)) || aliases.includes(normalized(type.typeName))
+      aliases.includes(normalized(type.typeCode ?? type.code)) || aliases.includes(normalized(type.typeName))
     ))
   ))
   const businessGroupIds = cleanBgId
     ? [cleanBgId]
     : [...new Set(businessUnits.map((unit) => String(unit.bgId ?? '')).filter(Boolean))]
   const lookupRequests = relevantLookupTypes.flatMap((type) => {
-    const typeCode = String(type.code ?? '').trim()
+    const typeCode = String(type.typeCode ?? type.code ?? '').trim()
     if (!typeCode) return []
     return businessGroupIds.map((businessGroupId) => ({ type, typeCode, businessGroupId }))
   })
@@ -140,7 +143,7 @@ export async function loadEmployeeReferences({ bgId = '', buId = '' } = {}) {
   const lookupValues = [...new Map(
     lookupValueBatches.flatMap((batch, index) => batch.map((value) => ({
       ...value,
-      typeId: value.typeId ?? lookupRequests[index].type.id,
+      typeNameId: value.typeNameId ?? value.typeId ?? lookupRequests[index].type.id,
       bgId: value.bgId ?? lookupRequests[index].businessGroupId,
     }))).map((value) => [String(value.id), value]),
   ).values()]
@@ -179,26 +182,46 @@ export async function loadEmployeeReferences({ bgId = '', buId = '' } = {}) {
     religionOptions: toSelectOptions(fixedReligionOptions),
     bloodGroupOptions: toSelectOptions(fixedBloodGroupOptions),
     employmentTypeOptions: employmentTypes
-      .filter((item) => active(item) && (!item.category || String(item.category).toUpperCase() === 'ET'))
+      .filter((item) => {
+        if (!active(item)) return false
+        const cat = String(item.category ?? '').trim().toUpperCase()
+        const catCode = String(item.categoryCode ?? '').trim().toUpperCase()
+        return !item.category || cat === 'ET' || cat === 'EMPLOYEE TYPE' || catCode === 'ET'
+      })
       .map((item) => option(item.id, item.typeName, {
         bgId: String(item.bgId ?? ''),
         buId: String(item.buId ?? ''),
       })),
     workScheduleOptions: employmentTypes
-      .filter((item) => active(item) && String(item.category ?? '').toUpperCase() === 'WS')
+      .filter((item) => {
+        if (!active(item)) return false
+        const cat = String(item.category ?? '').trim().toUpperCase()
+        const catCode = String(item.categoryCode ?? '').trim().toUpperCase()
+        return cat === 'WS' || cat === 'WORK SCHEDULE' || catCode === 'WS'
+      })
       .map((item) => option(item.id, item.typeName, {
         bgId: String(item.bgId ?? ''),
         buId: String(item.buId ?? ''),
       })),
     probationStatusOptions: employmentTypes
-      .filter((item) => active(item) && String(item.category ?? '').toUpperCase() === 'PS')
+      .filter((item) => {
+        if (!active(item)) return false
+        const cat = String(item.category ?? '').trim().toUpperCase()
+        const catCode = String(item.categoryCode ?? '').trim().toUpperCase()
+        return cat === 'PS' || cat === 'PROBATION STATUS' || catCode === 'PS'
+      })
       .map((item) => option(item.id, item.typeName, {
         bgId: String(item.bgId ?? ''),
         buId: String(item.buId ?? ''),
       })),
     employmentStatusOptions: (() => {
       const esFromTypes = employmentTypes
-        .filter((item) => active(item) && String(item.category ?? '').toUpperCase() === 'ES')
+        .filter((item) => {
+          if (!active(item)) return false
+          const cat = String(item.category ?? '').trim().toUpperCase()
+          const catCode = String(item.categoryCode ?? '').trim().toUpperCase()
+          return cat === 'ES' || cat === 'EMPLOYMENT STATUS' || catCode === 'ES'
+        })
         .map((item) => option(item.id, item.typeName, {
           bgId: String(item.bgId ?? ''),
           buId: String(item.buId ?? ''),
@@ -252,7 +275,11 @@ export function createEmployeeReferenceNames(references = {}) {
   const employmentStatusNames = new Map([
     ...(references.employmentStatuses || []).map((item) => [String(item.id), item.statusName ?? '']),
     ...(references.employmentTypes || [])
-      .filter((item) => String(item.category ?? '').toUpperCase() === 'ES')
+      .filter((item) => {
+        const cat = String(item.category ?? '').trim().toUpperCase()
+        const catCode = String(item.categoryCode ?? '').trim().toUpperCase()
+        return cat === 'ES' || cat === 'EMPLOYMENT STATUS' || catCode === 'ES'
+      })
       .map((item) => [String(item.id), item.typeName ?? '']),
   ])
   return {

@@ -1,7 +1,5 @@
-﻿/**
+/**
  * @file Controlled form presentation for HR Lookup Value.
- * Sections: field helpers, feature field groups, validation display, and exported form component.
- * Receive values/errors/callbacks through props; saving, navigation, and API calls stay in the page.
  */
 function FieldError({ id, message }) {
   if (!message) return null
@@ -46,19 +44,19 @@ function HrLookupValueForm({
       </div>
 
       <div>
-        <label className={'erp-field-label'} htmlFor={'TYPE_ID'}>
+        <label className={'erp-field-label'} htmlFor={'TYPE_NAME_ID'}>
           Type
           <span className={'erp-required'} aria-hidden={'true'}>*</span>
         </label>
         <select
           ref={typeRef}
-          id={'TYPE_ID'}
-          name={'TYPE_ID'}
-          className={fieldClass(errors.TYPE_ID)}
-          value={values.TYPE_ID}
+          id={'TYPE_NAME_ID'}
+          name={'TYPE_NAME_ID'}
+          className={fieldClass(errors.TYPE_NAME_ID)}
+          value={values.TYPE_NAME_ID}
           required
-          aria-invalid={Boolean(errors.TYPE_ID)}
-          aria-describedby={errors.TYPE_ID ? 'LOOKUP_VALUE_TYPE_ID-error' : undefined}
+          aria-invalid={Boolean(errors.TYPE_NAME_ID)}
+          aria-describedby={errors.TYPE_NAME_ID ? 'LOOKUP_VALUE_TYPE_NAME_ID-error' : undefined}
           onChange={onChange}
         >
           <option value={''}>--Select Type--</option>
@@ -66,7 +64,7 @@ function HrLookupValueForm({
             <option key={option.value} value={option.value}>{option.label}</option>
           ))}
         </select>
-        <FieldError id={'LOOKUP_VALUE_TYPE_ID-error'} message={errors.TYPE_ID} />
+        <FieldError id={'LOOKUP_VALUE_TYPE_NAME_ID-error'} message={errors.TYPE_NAME_ID} />
       </div>
 
       <div>
@@ -81,7 +79,7 @@ function HrLookupValueForm({
           className={fieldClass(errors.VALUE)}
           value={values.VALUE}
           minLength={2}
-          maxLength={20}
+          maxLength={150}
           placeholder={'Enter value'}
           required
           aria-invalid={Boolean(errors.VALUE)}
@@ -89,6 +87,40 @@ function HrLookupValueForm({
           onChange={onChange}
         />
         <FieldError id={'LOOKUP_VALUE-error'} message={errors.VALUE} />
+      </div>
+
+      <div>
+        <label className={'erp-field-label'} htmlFor={'LOOKUP_VALUE_CODE'}>Value Code</label>
+        <input
+          id={'LOOKUP_VALUE_CODE'}
+          name={'VALUE_CODE'}
+          type={'text'}
+          className={fieldClass(errors.VALUE_CODE)}
+          value={values.VALUE_CODE}
+          maxLength={50}
+          placeholder={'Enter value code'}
+          aria-invalid={Boolean(errors.VALUE_CODE)}
+          aria-describedby={errors.VALUE_CODE ? 'LOOKUP_VALUE_CODE-error' : undefined}
+          onChange={onChange}
+        />
+        <FieldError id={'LOOKUP_VALUE_CODE-error'} message={errors.VALUE_CODE} />
+      </div>
+
+      <div>
+        <label className={'erp-field-label'} htmlFor={'LOOKUP_VALUE_NOTE'}>Note</label>
+        <input
+          id={'LOOKUP_VALUE_NOTE'}
+          name={'NOTE'}
+          type={'text'}
+          className={fieldClass(errors.NOTE)}
+          value={values.NOTE}
+          maxLength={200}
+          placeholder={'Enter note'}
+          aria-invalid={Boolean(errors.NOTE)}
+          aria-describedby={errors.NOTE ? 'LOOKUP_VALUE_NOTE-error' : undefined}
+          onChange={onChange}
+        />
+        <FieldError id={'LOOKUP_VALUE_NOTE-error'} message={errors.NOTE} />
       </div>
 
       <div>
@@ -100,8 +132,8 @@ function HrLookupValueForm({
           className={fieldClass(errors.SORT_ORDER)}
           value={values.SORT_ORDER}
           min={'1'}
-          step={'1'}
-          inputMode={'numeric'}
+          step={'any'}
+          inputMode={'decimal'}
           placeholder={'Enter sort order'}
           aria-invalid={Boolean(errors.SORT_ORDER)}
           aria-describedby={errors.SORT_ORDER ? 'LOOKUP_VALUE_SORT_ORDER-error' : undefined}

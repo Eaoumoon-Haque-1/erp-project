@@ -146,6 +146,7 @@ function AfmLookupEdit() {
       createLabel={'Create New'}
       tableName={AFM_LOOKUP_TYPE_TABLE}
       submitLabel={'Update'}
+      hideActions={true}
       onSubmit={handleSubmit}
       onValidate={() => form.validate({
         BG_ID: sessionGroupId || form.values.BG_ID,

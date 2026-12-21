@@ -6,7 +6,7 @@ import { hrLookupValuesApi } from '../../hr-lookup-value/api/hrLookupValueApi'
 const normalized = (value) => String(value ?? '').toLowerCase().replace(/[^a-z0-9]/g, '')
 
 function isCalendarEventType(type) {
-  const names = [normalized(type.typeName), normalized(type.code)]
+  const names = [normalized(type.typeName), normalized(type.typeCode ?? type.code)]
   return names.some((name) => (
     name === 'eventtype'
     || name.includes('calendarevent')
