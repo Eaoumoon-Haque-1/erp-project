@@ -9,7 +9,6 @@ import useAuth from '../auth/useAuth'
 
 const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY?.trim() || ''
 const CAPTCHA_ALWAYS = import.meta.env.VITE_CAPTCHA_ALWAYS === 'true'
-const WEBSITE_URL = import.meta.env.VITE_WEBSITE_URL?.trim() || ''
 const CAPTCHA_REQUIRED_MESSAGE = 'Please complete the captcha to continue'
 const CAPTCHA_LOAD_MESSAGE = 'Captcha could not be loaded. Refresh and try again.'
 
@@ -60,62 +59,96 @@ function EyeIcon({ hidden }) {
   )
 }
 
-function DashboardIcon() {
+function GearIcon() {
   return (
-    <svg
-      viewBox={'0 0 24 24'}
-      fill={'none'}
-      stroke={'currentColor'}
-      strokeWidth={'1.75'}
-      strokeLinecap={'round'}
-      strokeLinejoin={'round'}
-      aria-hidden={'true'}
-    >
-      <rect x={'3'} y={'3'} width={'8'} height={'18'} rx={'1.5'} />
-      <rect x={'14'} y={'3'} width={'7'} height={'7'} rx={'1.5'} />
-      <rect x={'14'} y={'13'} width={'7'} height={'8'} rx={'1.5'} />
+    <svg viewBox={'0 0 32 32'} fill={'none'} aria-hidden={'true'}>
+      <path
+        d={
+          'M19.3 3.4 20.1 6a10.4 10.4 0 0 1 2.5 1l2.4-1.2 2.2 2.2-1.2 2.4c.4.8.8 1.6 1 2.5l2.6.8v3.1l-2.6.8a10.4 10.4 0 0 1-1 2.5l1.2 2.4-2.2 2.2-2.4-1.2a10.4 10.4 0 0 1-2.5 1l-.8 2.6h-3.1l-.8-2.6a10.4 10.4 0 0 1-2.5-1l-2.4 1.2-2.2-2.2 1.2-2.4a10.4 10.4 0 0 1-1-2.5l-2.6-.8v-3.1l2.6-.8a10.4 10.4 0 0 1 1-2.5L4.8 8 7 5.8l2.4 1.2a10.4 10.4 0 0 1 2.5-1l.8-2.6h3.1l.4.8h2.3l.8-.8Z'
+        }
+        fill={'#cbd5e1'}
+        stroke={'#0f172a'}
+        strokeWidth={'1.6'}
+        strokeLinejoin={'round'}
+      />
+      <circle cx={'16'} cy={'16'} r={'5.2'} fill={'#f8fafc'} stroke={'#0f172a'} strokeWidth={'1.6'} />
+      <circle cx={'16'} cy={'16'} r={'2.2'} fill={'#94a3b8'} stroke={'#0f172a'} strokeWidth={'1.4'} />
     </svg>
   )
 }
 
-function CodeIcon() {
+function ProductivityChartIcon() {
   return (
-    <svg
-      viewBox={'0 0 24 24'}
-      fill={'none'}
-      stroke={'currentColor'}
-      strokeWidth={'1.75'}
-      strokeLinecap={'round'}
-      strokeLinejoin={'round'}
-      aria-hidden={'true'}
-    >
-      <path d={'m8 8-4 4 4 4'} />
-      <path d={'m16 8 4 4-4 4'} />
-      <path d={'m13.5 6-3 12'} />
+    <svg viewBox={'0 0 32 32'} fill={'none'} aria-hidden={'true'}>
+      <rect x={'4'} y={'4'} width={'24'} height={'24'} rx={'2'} fill={'#ffffff'} stroke={'#1e293b'} strokeWidth={'1.8'} />
+      <path d={'M4 12h24M4 20h24M12 4v24M20 4v24'} stroke={'#cbd5e1'} strokeWidth={'1.1'} />
+      <path
+        d={'M6.5 23 13 17l4.2 3 8.3-11'}
+        stroke={'#dc2626'}
+        strokeWidth={'2.4'}
+        strokeLinecap={'round'}
+        strokeLinejoin={'round'}
+      />
     </svg>
   )
 }
 
-function HierarchyIcon() {
+function HandshakeIcon() {
   return (
-    <svg
-      viewBox={'0 0 24 24'}
-      fill={'none'}
-      stroke={'currentColor'}
-      strokeWidth={'1.75'}
-      strokeLinecap={'round'}
-      strokeLinejoin={'round'}
-      aria-hidden={'true'}
-    >
-      <rect x={'9.5'} y={'3'} width={'5'} height={'4'} rx={'1'} />
-      <path d={'M12 7v4'} />
-      <path d={'M5 14v-3h14v3'} />
-      <rect x={'3'} y={'14'} width={'4'} height={'4'} rx={'1'} />
-      <rect x={'10'} y={'14'} width={'4'} height={'4'} rx={'1'} />
-      <rect x={'17'} y={'14'} width={'4'} height={'4'} rx={'1'} />
+    <svg viewBox={'0 0 32 32'} fill={'none'} aria-hidden={'true'}>
+      <path
+        d={'M3.5 14.5 9.2 8.8c1-.9 2.4-1.1 3.6-.5l3.2 1.6 3.5-1.5c1.1-.5 2.4-.2 3.3.6l5.7 5.5-3.4 3.4-1.6-1.4-4.7 4.7a2.1 2.1 0 0 1-3 0l-1-1-1.3 1.3a2 2 0 0 1-2.8 0L3.5 14.5Z'}
+        fill={'#f59e0b'}
+        stroke={'#0f172a'}
+        strokeWidth={'1.6'}
+        strokeLinejoin={'round'}
+      />
+      <path
+        d={'M13.5 12.2 18.8 17.5M11.2 15l4.9 4.9M19.8 13.8l3.7 3.6'}
+        stroke={'#0f172a'}
+        strokeWidth={'1.5'}
+        strokeLinecap={'round'}
+      />
     </svg>
   )
 }
+
+function LightbulbIcon() {
+  return (
+    <svg viewBox={'0 0 32 32'} fill={'none'} aria-hidden={'true'}>
+      <path
+        d={'M16 4.2c-4.5 0-8 3.4-8 7.8 0 2.7 1.3 4.8 3.3 6.5.9.8 1.5 1.9 1.7 3h6c.2-1.1.8-2.2 1.7-3 2-1.7 3.3-3.8 3.3-6.5 0-4.4-3.5-7.8-8-7.8Z'}
+        fill={'#fde047'}
+        stroke={'#0f172a'}
+        strokeWidth={'1.7'}
+        strokeLinejoin={'round'}
+      />
+      <path d={'M12.5 21.8h7v2.4a2.2 2.2 0 0 1-2.2 2.2h-2.6a2.2 2.2 0 0 1-2.2-2.2v-2.4Z'} fill={'#cbd5e1'} stroke={'#0f172a'} strokeWidth={'1.6'} />
+      <path d={'M13.2 24.2h5.6'} stroke={'#0f172a'} strokeWidth={'1.5'} strokeLinecap={'round'} />
+    </svg>
+  )
+}
+
+function TargetGoalIcon() {
+  return (
+    <svg viewBox={'0 0 32 32'} fill={'none'} aria-hidden={'true'}>
+      <circle cx={'15'} cy={'17'} r={'10.5'} fill={'#ef4444'} stroke={'#0f172a'} strokeWidth={'1.5'} />
+      <circle cx={'15'} cy={'17'} r={'7.4'} fill={'#ffffff'} />
+      <circle cx={'15'} cy={'17'} r={'4.7'} fill={'#ef4444'} />
+      <circle cx={'15'} cy={'17'} r={'2.1'} fill={'#ffffff'} />
+      <path d={'M15 17 26.5 5.5'} stroke={'#0284c7'} strokeWidth={'2.2'} strokeLinecap={'round'} />
+      <path d={'M22.5 5.2h4.3v4.3l-2.2-2.1-2.1-2.2Z'} fill={'#38bdf8'} stroke={'#0f172a'} strokeWidth={'1.2'} strokeLinejoin={'round'} />
+    </svg>
+  )
+}
+
+const HERO_PILLARS = [
+  { label: 'Streamline\nOperations', Icon: GearIcon },
+  { label: 'Boost\nProductivity', Icon: ProductivityChartIcon },
+  { label: 'Enhance\nCollaboration', Icon: HandshakeIcon },
+  { label: 'Drive\nInnovation', Icon: LightbulbIcon },
+  { label: 'Achieve\nBusiness Goals', Icon: TargetGoalIcon },
+]
 
 function RefreshIcon() {
   return (
@@ -273,27 +306,40 @@ function LoginPage() {
 
   return (
     <main className={'login-split-page'}>
+      <Link to={'/signup'} className={'login-top-signup-btn'}>
+        <span>Try Signup For Free</span>
+        <ArrowRightIcon />
+      </Link>
       <section className={'login-hero-panel'} aria-label={'Workspace overview'}>
         <div className={'login-hero-content'}>
-          <p className={'login-hero-kicker'}>TSE / DIGITAL OPERATIONS</p>
           <h1 className={'login-hero-title'}>
-            Engineering
+            Time ERP as a Strategic
             <br />
-            what&rsquo;s <span className={'login-hero-accent'}>next.</span>
+            Lever
+            <br />
+            for <span className={'login-hero-accent'}>Digital</span>
+            <br />
+            <span className={'login-hero-accent'}>Transformation</span>
           </h1>
           <p className={'login-hero-subtitle'}>
-            One workspace to manage your website, content and customer conversations.
+            Transform your business with intelligent ERP solutions. Integrate operations, empower
+            teams, and accelerate sustainable business growth.
           </p>
-          <div className={'login-hero-icons'} aria-hidden={'true'}>
-            <div className={'login-hero-icon-tile'}>
-              <DashboardIcon />
-            </div>
-            <div className={'login-hero-icon-tile'}>
-              <CodeIcon />
-            </div>
-            <div className={'login-hero-icon-tile'}>
-              <HierarchyIcon />
-            </div>
+          <p className={'login-hero-tagline'}>Integrate. Innovate. Grow.</p>
+          <div className={'login-hero-icons'}>
+            {HERO_PILLARS.map(({ label, Icon }) => (
+              <div key={label} className={'login-hero-icon-tile'}>
+                <Icon />
+                <span className={'login-hero-icon-label'}>
+                  {label.split('\n').map((line, index) => (
+                    <span key={line}>
+                      {index > 0 && <br />}
+                      {line}
+                    </span>
+                  ))}
+                </span>
+              </div>
+            ))}
           </div>
           <p className={'login-hero-footer'}>THE SOFTWARE ENGINEERS LTD.</p>
         </div>
@@ -474,15 +520,10 @@ function LoginPage() {
             </button>
 
             <p className={'login-return-wrap'}>
-              {WEBSITE_URL ? (
-                <a href={WEBSITE_URL} className={'login-return-link'}>
-                  Return to website
-                </a>
-              ) : (
-                <Link to={'/'} className={'login-return-link'}>
-                  Return to website
-                </Link>
-              )}
+              Don&apos;t have an account?{' '}
+              <Link to={'/signup'} className={'login-return-link'}>
+                Sign up
+              </Link>
             </p>
           </form>
         </div>

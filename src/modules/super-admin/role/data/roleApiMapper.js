@@ -3,6 +3,7 @@ export function mapRoleFromApi(record = {}) {
   return {
     ID: String(record.id ?? ''),
     PERMISSION_NAME: record.roleName ?? '',
+    ROLE_CODE: record.roleCode ?? '',
     STATUS: String(record.status ?? 1),
   }
 }
@@ -10,6 +11,7 @@ export function mapRoleFromApi(record = {}) {
 export function mapRoleToApi(values) {
   return {
     roleName: values.PERMISSION_NAME,
+    roleCode: values.ROLE_CODE ? String(values.ROLE_CODE).trim() : null,
     status: Number(values.STATUS),
   }
 }

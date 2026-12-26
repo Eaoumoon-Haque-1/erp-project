@@ -1,4 +1,4 @@
-﻿/**
+/**
  * @file Controlled form presentation for Role.
  * Sections: field helpers, feature field groups, validation display, and exported form component.
  * Receive values/errors/callbacks through props; saving, navigation, and API calls stay in the page.
@@ -35,6 +35,25 @@ function RoleForm({ values, errors, roleNameRef, onChange }) {
           onChange={onChange}
         />
         <FieldError id={'PERMISSION_NAME-error'} message={errors.PERMISSION_NAME} />
+      </div>
+
+      <div>
+        <label className={'erp-field-label'} htmlFor={'ROLE_CODE'}>
+          Role Code
+        </label>
+        <input
+          id={'ROLE_CODE'}
+          name={'ROLE_CODE'}
+          type={'text'}
+          className={fieldClass(errors.ROLE_CODE)}
+          value={values.ROLE_CODE}
+          maxLength={50}
+          placeholder={'Enter Role Code'}
+          aria-invalid={Boolean(errors.ROLE_CODE)}
+          aria-describedby={errors.ROLE_CODE ? 'ROLE_CODE-error' : undefined}
+          onChange={onChange}
+        />
+        <FieldError id={'ROLE_CODE-error'} message={errors.ROLE_CODE} />
       </div>
 
       <div>

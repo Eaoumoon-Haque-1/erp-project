@@ -43,6 +43,7 @@ import {
   createInitialUserValues,
   getConfirmPasswordError,
   getPasswordFormatError,
+  getUserNameUniqueError,
   getUserValidityToDate,
   getValidityDateOrderError,
   validateUser,
@@ -76,6 +77,7 @@ function UserEdit() {
   const [businessUnitRows, setBusinessUnitRows] = useState([])
   const [originalBusinessUnitRows, setOriginalBusinessUnitRows] = useState([])
   const [employeeOptions, setEmployeeOptions] = useState([])
+  const [existingUserNames, setExistingUserNames] = useState([])
   const [activeAssignments, setActiveAssignments] = useState([])
   const [auditLog, setAuditLog] = useState(null)
   const [employeesLoading, setEmployeesLoading] = useState(true)
@@ -150,6 +152,12 @@ function UserEdit() {
         setOriginalBusinessUnitRows(nextBusinessUnitRows)
         setEmployeeOptions(options)
         setActiveAssignments(Array.isArray(assignments) ? assignments : [])
+        setExistingUserNames(
+          (Array.isArray(allUsers) ? allUsers : [])
+            .filter((u) => String(u.id ?? u.ID ?? '') !== String(userId))
+            .map((u) => String(u.userName ?? u.user_name ?? u.USER_NAME ?? '').trim())
+            .filter(Boolean),
+        )
         setAuditLog(buildUserAuditLog(user, allUsers, allEmployees))
         setUserTypeOptions(userTypes)
       })
@@ -303,6 +311,9 @@ function UserEdit() {
     setErrors((current) => ({
       ...current,
       [name]: undefined,
+      ...(name === 'USER_NAME'
+        ? { USER_NAME: getUserNameUniqueError(nextValue, existingUserNames) }
+        : {}),
       ...(name === 'PASSWORD'
         ? {
             PASSWORD: getPasswordFormatError(nextPassword),
@@ -327,7 +338,7 @@ function UserEdit() {
       && !roleOptions.some((option) => option.value === values.ROLE_ID)
       ? { ...values, ROLE_ID: '' }
       : values
-    const result = validateUser(valuesWithEligibleRole, [], [], { requirePassword: false })
+    const result = validateUser(valuesWithEligibleRole, existingUserNames, [], { requirePassword: false })
     setValues(result.values)
     setErrors(result.errors)
     if (!result.isValid) return
@@ -355,7 +366,7 @@ function UserEdit() {
       navigate(listPath)
     } catch (error) {
       setMessage(applyApiFormErrors(error, setErrors, 'Unable to update User.', {
-        userName: 'USER_NAME', fullName: 'FULL_NAME', bgId: 'BG_ID', buId: 'BU_ID',
+        userName: 'USER_NAME', username: 'USER_NAME', fullName: 'FULL_NAME', bgId: 'BG_ID', buId: 'BU_ID',
         employeeId: 'EMPLOYEE_ID', deptId: 'ASSIGNMENTS', desigId: 'ASSIGNMENTS',
         businessGroup: 'BG_ID', businessUnit: 'BU_ID', email: 'EMAIL', mobileNo: 'MOBILE_NO',
         password: 'PASSWORD', fromDate: 'FROM_DATE', toDate: 'TO_DATE',

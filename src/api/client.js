@@ -101,6 +101,17 @@ apiClient.interceptors.response.use(
     }
 
     const session = readAuthSession()
+    const sentAuth = originalRequest.headers?.Authorization
+    const latestAuth = session?.accessToken
+      ? `${session.tokenType || 'Bearer'} ${session.accessToken}`
+      : null
+    if (latestAuth && sentAuth && latestAuth !== sentAuth) {
+      originalRequest._retry = true
+      originalRequest.headers = originalRequest.headers || {}
+      originalRequest.headers.Authorization = latestAuth
+      return apiClient(originalRequest)
+    }
+
     if (!session?.refreshToken) {
       notifySessionExpired()
       return Promise.reject(error)

@@ -11,6 +11,11 @@ export const hrisMenu = [
     key: "hris",
     children: [
       {
+        label: "HRIS Global Settings",
+        key: "hr-global-settings",
+        path: "/hris/employee-settings/hr-global-settings",
+      },
+      {
         label: "Employee Settings",
         key: "employee-settings",
         children: [
@@ -30,24 +35,14 @@ export const hrisMenu = [
             path: "/hris/employee-settings/designation-department-mapping",
           },
           {
-            label: "Employment Type",
-            key: "employment-type",
-            path: "/hris/employee-settings/employment-type",
-          },
-          {
-            label: "Employment Status",
-            key: "employment-status",
-            path: "/hris/employee-settings/employment-status",
-          },
-          {
             label: "Level of Education",
-            key: "level-of-education",
-            path: "/hris/employee-settings/level-of-education",
+            key: "hr-edu-level",
+            path: "/hris/employee-settings/hr-edu-level",
           },
           {
             label: "Degree & Education Mapping",
-            key: "degree-education-mapping",
-            path: "/hris/employee-settings/degree-education-mapping",
+            key: "hr-edu-level-degree-map",
+            path: "/hris/employee-settings/hr-edu-level-degree-map",
           },
           
           // {
@@ -81,11 +76,6 @@ export const hrisMenu = [
             label: "Leave Type",
             key: "leave-type",
             path: "/hris/leave-settings/leave-type",
-          },
-          {
-            label: "Leave Type Assign",
-            key: "leave-type-assign",
-            path: "/hris/leave-settings/leave-type-assign",
           },
           {
             label: "Leave Allocation",

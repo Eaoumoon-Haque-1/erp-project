@@ -1,4 +1,4 @@
-﻿/**
+/**
  * @file Backend-facing data contract and client validation for Role.
  * Sections: exact table constant, temporary options/records, initial values, normalization, and rules.
  * Keep spreadsheet table/column identifiers exact and return { values, errors, isValid }.
@@ -7,6 +7,7 @@ export const ROLE_TABLE = 'ROLES'
 
 export const initialRoleValues = {
   PERMISSION_NAME: '',
+  ROLE_CODE: '',
   STATUS: '1',
 }
 
@@ -16,9 +17,10 @@ export const initialRoleAssignmentValues = {
   PERMISSION_ID: [],
 }
 
-export function validateRole(values, existingRoleNames = []) {
+export function validateRole(values, existingRoleNames = [], existingRoleCodes = []) {
   const normalizedValues = {
     PERMISSION_NAME: String(values.PERMISSION_NAME ?? '').trim(),
+    ROLE_CODE: String(values.ROLE_CODE ?? '').trim(),
     STATUS: String(values.STATUS) === '0' ? '0' : '1',
   }
   const errors = {}
@@ -33,6 +35,16 @@ export function validateRole(values, existingRoleNames = []) {
     (name) => String(name).trim().toLowerCase() === normalizedValues.PERMISSION_NAME.toLowerCase(),
   )) {
     errors.PERMISSION_NAME = 'Role Name must be unique.'
+  }
+
+  if (normalizedValues.ROLE_CODE) {
+    if (normalizedValues.ROLE_CODE.length > 50) {
+      errors.ROLE_CODE = 'Role Code must not exceed 50 characters.'
+    } else if (existingRoleCodes.some(
+      (code) => String(code).trim().toLowerCase() === normalizedValues.ROLE_CODE.toLowerCase(),
+    )) {
+      errors.ROLE_CODE = 'Role Code must be unique.'
+    }
   }
 
   return {

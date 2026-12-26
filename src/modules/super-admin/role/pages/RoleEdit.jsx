@@ -44,6 +44,7 @@ function RoleEdit() {
   const [permissionOptions, setPermissionOptions] = useState([])
   const [query, setQuery] = useState('')
   const [existingRoleNames, setExistingRoleNames] = useState([])
+  const [existingRoleCodes, setExistingRoleCodes] = useState([])
   const [submitting, setSubmitting] = useState(false)
 
   const reloadAssignments = async () => {
@@ -62,6 +63,12 @@ function RoleEdit() {
           roles
             .filter((item) => String(item.id) !== String(roleId))
             .map((item) => item.roleName),
+        )
+        setExistingRoleCodes(
+          roles
+            .filter((item) => String(item.id) !== String(roleId))
+            .map((item) => item.roleCode)
+            .filter(Boolean),
         )
         setModuleOptions(
           modules
@@ -91,7 +98,7 @@ function RoleEdit() {
 
   const handleRoleUpdate = async (event) => {
     event.preventDefault()
-    const result = validateRole(roleValues, existingRoleNames)
+    const result = validateRole(roleValues, existingRoleNames, existingRoleCodes)
     setRoleValues(result.values)
     setRoleErrors(result.errors)
     if (!result.isValid) return
@@ -101,7 +108,7 @@ function RoleEdit() {
     try {
       updated = await rolesApi.update(roleId, mapRoleToApi(result.values))
     } catch (error) {
-      applyApiFormErrors(error, setRoleErrors, 'Unable to update Role.', { roleName: 'PERMISSION_NAME' })
+      applyApiFormErrors(error, setRoleErrors, 'Unable to update Role.', { roleName: 'PERMISSION_NAME', roleCode: 'ROLE_CODE' })
       setSubmitting(false)
       return
     }

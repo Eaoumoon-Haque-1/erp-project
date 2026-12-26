@@ -18,6 +18,7 @@ const viewConfig = {
   },
   fields: [
     { label: 'Role Name', key: 'roleName' },
+    { label: 'Role Code', key: 'roleCode' },
     { label: 'Status', value: getRecordStatus, type: 'status' },
     { label: 'Assigned Permissions', key: 'assignments', wide: true },
   ],

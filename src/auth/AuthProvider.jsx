@@ -10,6 +10,7 @@ import {
   logout as logoutRequest,
 } from '../api/authApi'
 import {
+  AUTH_STORAGE_KEY,
   clearAuthSession,
   readAuthSession,
   saveAuthSession,
@@ -40,8 +41,14 @@ function AuthProvider({ children }) {
   useEffect(() => {
     const handleSessionExpired = () => setSession(null)
     const handleSessionRefreshed = (event) => setSession(event.detail)
+    const handleStorageSync = (event) => {
+      if (event.key === null || event.key === AUTH_STORAGE_KEY) {
+        setSession(readAuthSession())
+      }
+    }
     window.addEventListener('cloud-erp:session-expired', handleSessionExpired)
     window.addEventListener('cloud-erp:session-refreshed', handleSessionRefreshed)
+    window.addEventListener('storage', handleStorageSync)
 
     return () => {
       window.removeEventListener(
@@ -52,6 +59,7 @@ function AuthProvider({ children }) {
         'cloud-erp:session-refreshed',
         handleSessionRefreshed,
       )
+      window.removeEventListener('storage', handleStorageSync)
     }
   }, [])
 

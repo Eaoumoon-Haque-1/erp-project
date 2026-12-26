@@ -35,9 +35,7 @@ function optionsForExistingRecord(referenceResult, values) {
   const employmentType = byId(references.employmentTypes, values.EMPLOYMENT_TYPE_ID)
   const workSchedule = byId(references.employmentTypes, values.WORK_SCHEDULE)
   const probationStatus = byId(references.employmentTypes, values.PROBATION_STATUS)
-  const employmentStatus =
-    byId(references.employmentTypes, values.EMPLOYMENT_STATUS) ||
-    byId(references.employmentStatuses, values.EMPLOYMENT_STATUS)
+  const employmentStatus = byId(references.employmentTypes, values.EMPLOYMENT_STATUS)
   const reportingOfficer = byId(references.employees, values.REPORTING_OFFICER_ID)
   const level = byId(references.levels, values.HIGHEST_EDUCATION_ID)
   const lookupName = (id) => byId(references.lookupValues, id)?.value
@@ -52,13 +50,13 @@ function optionsForExistingRecord(referenceResult, values) {
       bgId: String(unit?.bgId ?? ''), businessUnitId: String(values.BUSINESS_UNIT_ID),
       departmentId: String(values.DEPARTMENT_ID),
     }),
-    employmentTypeOptions: includeOption(options.employmentTypeOptions, values.EMPLOYMENT_TYPE_ID, employmentType?.typeName),
-    workScheduleOptions: includeOption(options.workScheduleOptions, values.WORK_SCHEDULE, workSchedule?.typeName),
-    probationStatusOptions: includeOption(options.probationStatusOptions, values.PROBATION_STATUS, probationStatus?.typeName),
+    employmentTypeOptions: includeOption(options.employmentTypeOptions, values.EMPLOYMENT_TYPE_ID, employmentType?.categoryValue),
+    workScheduleOptions: includeOption(options.workScheduleOptions, values.WORK_SCHEDULE, workSchedule?.categoryValue),
+    probationStatusOptions: includeOption(options.probationStatusOptions, values.PROBATION_STATUS, probationStatus?.categoryValue),
     employmentStatusOptions: includeOption(
       options.employmentStatusOptions,
       values.EMPLOYMENT_STATUS,
-      employmentStatus?.typeName || employmentStatus?.statusName,
+      employmentStatus?.categoryValue,
     ),
     reportingOfficerOptions: includeOption(
       options.reportingOfficerOptions,

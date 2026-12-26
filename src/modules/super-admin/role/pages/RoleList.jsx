@@ -1,4 +1,4 @@
-﻿/**
+/**
  * @file List-page controller for Role.
  * Sections: filter/column/temporary-row configuration, row handlers, and ListPage composition.
  * Edit here when list columns, filters, navigation, API rows, or enabled actions change.
@@ -20,6 +20,12 @@ const filters = [
     matches: (row, value) => String(row.PERMISSION_NAME ?? '').toLowerCase().includes(value.toLowerCase()),
   },
   {
+    key: 'ROLE_CODE',
+    label: 'Search by Role Code',
+    placeholder: '--Search by Role Code--',
+    matches: (row, value) => String(row.ROLE_CODE ?? '').toLowerCase().includes(value.toLowerCase()),
+  },
+  {
     key: 'STATUS',
     label: 'Search by Status',
     placeholder: '--Search by Status--',
@@ -32,6 +38,11 @@ const filters = [
 
 const columns = [
   { key: 'PERMISSION_NAME', label: 'Role Name' },
+  {
+    key: 'ROLE_CODE',
+    label: 'Role Code',
+    render: (value) => value || '-',
+  },
   {
     key: 'STATUS',
     label: 'Status',

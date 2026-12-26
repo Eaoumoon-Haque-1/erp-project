@@ -18,32 +18,25 @@ import DesignationDepartmentMappingBulkCreate from "./designation-department-map
 import DesignationDepartmentMappingCreate from "./designation-department-mapping/pages/DesignationDepartmentMappingCreate";
 import DesignationDepartmentMappingEdit from "./designation-department-mapping/pages/DesignationDepartmentMappingEdit";
 import DesignationDepartmentMappingView from "./designation-department-mapping/pages/DesignationDepartmentMappingView";
-import EmploymentTypeList from "./employment-type/pages/EmploymentTypeList";
-import EmploymentTypeCreate from "./employment-type/pages/EmploymentTypeCreate";
-import EmploymentTypeBulkCreate from "./employment-type/pages/EmploymentTypeBulkCreate";
-import EmploymentTypeEdit from "./employment-type/pages/EmploymentTypeEdit";
-import EmploymentTypeSetupData from "./employment-type/pages/EmploymentTypeSetupData";
-import EmploymentTypeView from "./employment-type/pages/EmploymentTypeView";
-import EmploymentStatusList from "./employment-status/pages/EmploymentStatusList";
-import EmploymentStatusCreate from "./employment-status/pages/EmploymentStatusCreate";
-import EmploymentStatusEdit from "./employment-status/pages/EmploymentStatusEdit";
-import EmploymentStatusView from "./employment-status/pages/EmploymentStatusView";
-import DegreeEducationMappingList from "./degree-education-mapping/pages/DegreeEducationMappingList";
-import DegreeEducationMappingCreate from "./degree-education-mapping/pages/DegreeEducationMappingCreate";
-import DegreeEducationMappingEdit from "./degree-education-mapping/pages/DegreeEducationMappingEdit";
-import DegreeEducationMappingView from "./degree-education-mapping/pages/DegreeEducationMappingView";
-import LevelOfEducationList from "./level-of-education/pages/LevelOfEducationList";
-import LevelOfEducationCreate from "./level-of-education/pages/LevelOfEducationCreate";
-import LevelOfEducationEdit from "./level-of-education/pages/LevelOfEducationEdit";
-import LevelOfEducationView from "./level-of-education/pages/LevelOfEducationView";
+import HrGlobalSettingsList from "./hr-global-settings/pages/HrGlobalSettingsList";
+import HrGlobalSettingsCreate from "./hr-global-settings/pages/HrGlobalSettingsCreate";
+import HrGlobalSettingsBulkCreate from "./hr-global-settings/pages/HrGlobalSettingsBulkCreate";
+import HrGlobalSettingsEdit from "./hr-global-settings/pages/HrGlobalSettingsEdit";
+import HrGlobalSettingsSetupData from "./hr-global-settings/pages/HrGlobalSettingsSetupData";
+import HrGlobalSettingsView from "./hr-global-settings/pages/HrGlobalSettingsView";
+import HrEduLevelDegreeMapList from "./hr-edu-level-degree-map/pages/HrEduLevelDegreeMapList";
+import HrEduLevelDegreeMapCreate from "./hr-edu-level-degree-map/pages/HrEduLevelDegreeMapCreate";
+import HrEduLevelDegreeMapEdit from "./hr-edu-level-degree-map/pages/HrEduLevelDegreeMapEdit";
+import HrEduLevelDegreeMapView from "./hr-edu-level-degree-map/pages/HrEduLevelDegreeMapView";
+import HrEduLevelList from "./hr-edu-level/pages/HrEduLevelList";
+import HrEduLevelCreate from "./hr-edu-level/pages/HrEduLevelCreate";
+import HrEduLevelEdit from "./hr-edu-level/pages/HrEduLevelEdit";
+import HrEduLevelView from "./hr-edu-level/pages/HrEduLevelView";
 import LeaveTypeList from "./leave-type/pages/LeaveTypeList";
+import LeaveTypeBulkCreate from "./leave-type/pages/LeaveTypeBulkCreate";
 import LeaveTypeCreate from "./leave-type/pages/LeaveTypeCreate";
 import LeaveTypeEdit from "./leave-type/pages/LeaveTypeEdit";
 import LeaveTypeView from "./leave-type/pages/LeaveTypeView";
-import LeaveTypeAssignList from "./leave-type-assign/pages/LeaveTypeAssignList";
-import LeaveTypeAssignCreate from "./leave-type-assign/pages/LeaveTypeAssignCreate";
-import LeaveTypeAssignEdit from "./leave-type-assign/pages/LeaveTypeAssignEdit";
-import LeaveTypeAssignView from "./leave-type-assign/pages/LeaveTypeAssignView";
 import LeaveAllocationList from "../super-admin/leave-allocation/pages/LeaveAllocationList";
 import LeaveAllocationCreate from "../super-admin/leave-allocation/pages/LeaveAllocationCreate";
 import LeaveAllocationEdit from "../super-admin/leave-allocation/pages/LeaveAllocationEdit";
@@ -168,76 +161,60 @@ export const hrisRoutes = [
     element: <DesignationDepartmentMappingView />,
   },
   {
-    path: "hris/employee-settings/employment-type",
-    element: <EmploymentTypeList />,
+    path: "hris/employee-settings/hr-global-settings",
+    element: <HrGlobalSettingsList />,
   },
   {
-    path: "hris/employee-settings/employment-type/create",
-    element: <EmploymentTypeCreate />,
+    path: "hris/employee-settings/hr-global-settings/create",
+    element: <HrGlobalSettingsCreate />,
   },
   {
-    path: "hris/employee-settings/employment-type/bulk-create",
-    element: <EmploymentTypeBulkCreate />,
+    path: "hris/employee-settings/hr-global-settings/bulk-create",
+    element: <HrGlobalSettingsBulkCreate />,
   },
   {
-    path: "hris/employee-settings/employment-type/setup-data",
-    element: <EmploymentTypeSetupData />,
+    path: "hris/employee-settings/hr-global-settings/setup-data",
+    element: <HrGlobalSettingsSetupData />,
   },
   {
-    path: "hris/employee-settings/employment-type/:employmentTypeId/edit",
-    element: <EmploymentTypeEdit />,
+    path: "hris/employee-settings/hr-global-settings/:hrGlobalSettingsId/edit",
+    element: <HrGlobalSettingsEdit />,
   },
   {
-    path: "hris/employee-settings/employment-type/:employmentTypeId/view",
-    element: <EmploymentTypeView />,
+    path: "hris/employee-settings/hr-global-settings/:hrGlobalSettingsId/view",
+    element: <HrGlobalSettingsView />,
   },
   {
-    path: "hris/employee-settings/employment-status",
-    element: <EmploymentStatusList />,
+    path: "hris/employee-settings/hr-edu-level-degree-map",
+    element: <HrEduLevelDegreeMapList />,
   },
   {
-    path: "hris/employee-settings/employment-status/create",
-    element: <EmploymentStatusCreate />,
+    path: "hris/employee-settings/hr-edu-level-degree-map/create",
+    element: <HrEduLevelDegreeMapCreate />,
   },
   {
-    path: "hris/employee-settings/employment-status/:employmentStatusId/edit",
-    element: <EmploymentStatusEdit />,
+    path: "hris/employee-settings/hr-edu-level-degree-map/:hrEduLevelDegreeMapId/edit",
+    element: <HrEduLevelDegreeMapEdit />,
   },
   {
-    path: "hris/employee-settings/employment-status/:employmentStatusId/view",
-    element: <EmploymentStatusView />,
+    path: "hris/employee-settings/hr-edu-level-degree-map/:hrEduLevelDegreeMapId/view",
+    element: <HrEduLevelDegreeMapView />,
   },
   {
-    path: "hris/employee-settings/degree-education-mapping",
-    element: <DegreeEducationMappingList />,
+    path: "hris/employee-settings/hr-edu-level",
+    element: <HrEduLevelList />,
   },
   {
-    path: "hris/employee-settings/degree-education-mapping/create",
-    element: <DegreeEducationMappingCreate />,
+    path: "hris/employee-settings/hr-edu-level/create",
+    element: <HrEduLevelCreate />,
   },
   {
-    path: "hris/employee-settings/degree-education-mapping/:degreeId/edit",
-    element: <DegreeEducationMappingEdit />,
+    path: "hris/employee-settings/hr-edu-level/:hrEduLevelId/edit",
+    element: <HrEduLevelEdit />,
   },
   {
-    path: "hris/employee-settings/degree-education-mapping/:degreeId/view",
-    element: <DegreeEducationMappingView />,
-  },
-  {
-    path: "hris/employee-settings/level-of-education",
-    element: <LevelOfEducationList />,
-  },
-  {
-    path: "hris/employee-settings/level-of-education/create",
-    element: <LevelOfEducationCreate />,
-  },
-  {
-    path: "hris/employee-settings/level-of-education/:levelOfEducationId/edit",
-    element: <LevelOfEducationEdit />,
-  },
-  {
-    path: "hris/employee-settings/level-of-education/:levelOfEducationId/view",
-    element: <LevelOfEducationView />,
+    path: "hris/employee-settings/hr-edu-level/:hrEduLevelId/view",
+    element: <HrEduLevelView />,
   },
   // {
   //   path: "hris/employee-settings/payscale",
@@ -304,28 +281,16 @@ export const hrisRoutes = [
     element: <LeaveTypeCreate />,
   },
   {
+    path: "hris/leave-settings/leave-type/bulk-create",
+    element: <LeaveTypeBulkCreate />,
+  },
+  {
     path: "hris/leave-settings/leave-type/:leaveTypeId/edit",
     element: <LeaveTypeEdit />,
   },
   {
     path: "hris/leave-settings/leave-type/:leaveTypeId/view",
     element: <LeaveTypeView />,
-  },
-  {
-    path: "hris/leave-settings/leave-type-assign",
-    element: <LeaveTypeAssignList />,
-  },
-  {
-    path: "hris/leave-settings/leave-type-assign/create",
-    element: <LeaveTypeAssignCreate />,
-  },
-  {
-    path: "hris/leave-settings/leave-type-assign/:assignmentId/edit",
-    element: <LeaveTypeAssignEdit />,
-  },
-  {
-    path: "hris/leave-settings/leave-type-assign/:assignmentId/view",
-    element: <LeaveTypeAssignView />,
   },
   {
     path: "hris/leave-settings/leave-allocation",

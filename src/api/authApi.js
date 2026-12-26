@@ -93,6 +93,21 @@ export async function changePassword(payload) {
   return response.data
 }
 
+export async function registerAccount(payload) {
+  const response = await apiClient.post('/auth/register', payload)
+  return response.data
+}
+
+export async function signupAccount(payload) {
+  const response = await apiClient.post('/auth/signup', payload)
+  return response.data
+}
+
+export async function checkSignupAvailability(params) {
+  const response = await apiClient.get('/auth/signup/check', { params })
+  return response.data
+}
+
 // Backend message first; a missing response means the network failed.
 export function getAuthErrorMessage(error, fallbackMessage = 'Something went wrong. Please try again.') {
   if (!error?.response) return 'Network error. Please try again.'

@@ -116,6 +116,19 @@ export function getConfirmPasswordError(password, confirmPassword) {
   return undefined
 }
 
+export function getUserNameUniqueError(userName, existingUserNames = []) {
+  const clean = String(userName ?? '').trim()
+  if (!clean) return undefined
+  if (
+    existingUserNames.some(
+      (name) => String(name ?? '').trim().toLowerCase() === clean.toLowerCase(),
+    )
+  ) {
+    return 'User Name must be unique.'
+  }
+  return undefined
+}
+
 export function validateUser(
   values,
   existingUserNames = [],
@@ -158,10 +171,9 @@ export function validateUser(
     errors.USER_NAME = 'User Name must be at least 2 characters.'
   } else if (normalizedValues.USER_NAME.length > 20) {
     errors.USER_NAME = 'User Name must not exceed 20 characters.'
-  } else if (existingUserNames.some(
-    (name) => String(name).trim().toLowerCase() === normalizedValues.USER_NAME.toLowerCase(),
-  )) {
-    errors.USER_NAME = 'User Name must be unique.'
+  } else {
+    const uniqueErr = getUserNameUniqueError(normalizedValues.USER_NAME, existingUserNames)
+    if (uniqueErr) errors.USER_NAME = uniqueErr
   }
 
   if (!normalizedValues.FULL_NAME) {

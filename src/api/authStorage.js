@@ -1,14 +1,21 @@
 /**
- * @file Browser-session storage for authenticated API tokens.
- * Keep token persistence in one place so API requests and React auth state use
- * the same expiry rules. This project intentionally uses sessionStorage, so a
- * token is cleared when the browser tab/session ends.
+ * @file Browser storage for authenticated API tokens.
+ * Keep token persistence in one place so API requests, React auth state, and
+ * newly opened browser tabs in the same browser share the same session and expiry rules.
  */
-const AUTH_STORAGE_KEY = 'cloud-erp.auth'
+export const AUTH_STORAGE_KEY = 'cloud-erp.auth'
 
 export function readAuthSession() {
   try {
-    const rawSession = sessionStorage.getItem(AUTH_STORAGE_KEY)
+    let rawSession = localStorage.getItem(AUTH_STORAGE_KEY)
+    if (!rawSession) {
+      const legacySession = sessionStorage.getItem(AUTH_STORAGE_KEY)
+      if (legacySession) {
+        localStorage.setItem(AUTH_STORAGE_KEY, legacySession)
+        sessionStorage.removeItem(AUTH_STORAGE_KEY)
+        rawSession = legacySession
+      }
+    }
     if (!rawSession) return null
 
     const session = JSON.parse(rawSession)
@@ -69,10 +76,12 @@ export function saveAuthSession(response, previousSession = {}) {
     throw new Error('Authentication response did not include an access token.')
   }
 
-  sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(session))
+  localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(session))
+  sessionStorage.removeItem(AUTH_STORAGE_KEY)
   return session
 }
 
 export function clearAuthSession() {
+  localStorage.removeItem(AUTH_STORAGE_KEY)
   sessionStorage.removeItem(AUTH_STORAGE_KEY)
 }

@@ -52,6 +52,20 @@ export const departmentsApi = {
         params: buId ? { buId } : undefined,
       }),
     ),
+
+  /**
+   * Synchronizes checkbox setup selections for Department (HRIS Configure Data).
+   * @param {object} payload { bgId, buId, selectedItems, managedDepartmentNames }
+   */
+  syncSetupData: (payload) =>
+    unwrapApiResponse(apiClient.post(`${RESOURCE_PATH}/setup-data`, payload)),
+
+  /**
+   * Synchronizes all departments in the Add New popup modal for a Business Unit.
+   * @param {object} payload { bgId, buId, rows }
+   */
+  syncBatch: (payload) =>
+    unwrapApiResponse(apiClient.post(`${RESOURCE_PATH}/batch-sync`, payload)),
 }
 
 export default departmentsApi

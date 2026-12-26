@@ -69,6 +69,9 @@ export const hrLookupTypesApi = {
 
   syncSetupData: (payload) =>
     unwrapApiResponse(apiClient.post(`${RESOURCE_PATH}/setup-data`, payload)),
+
+  syncLookupValues: (payload) =>
+    unwrapApiResponse(apiClient.post(`${RESOURCE_PATH}/lookup-values`, payload)),
 }
 
 export const hrLookupApi = hrLookupTypesApi

@@ -1,54 +1,101 @@
-/** @file Loads and filters API-backed options used by Leave Allocation forms. */
+/**
+ * @file Loads and filters API-backed Employee Type (hr_global_settings) and Leave Type (hr_leave_type)
+ * options strictly scoped by login user's bg_id and bu_id.
+ */
 import { useEffect, useState } from 'react'
 import { getApiErrorMessage } from '../../../../api/errors'
-import { employmentTypesApi } from '../../../hris/employment-type/api/employmentTypeApi'
+import { showError } from '../../../../components/shared/actionAlerts'
+import { hrGlobalSettingsApi } from '../../../hris/hr-global-settings/api/hrGlobalSettingsApi'
 import { leaveTypesApi } from '../../../hris/leave-type/api/leaveTypeApi'
-import { businessUnitsApi } from '../../business-unit/api/businessUnitApi'
 
-export default function useLeaveAllocationOptions(
-  selectedBusinessUnitId,
-  { preserveBusinessUnitId = '', preserveEmploymentTypeId = '', preserveLeaveCategoryId = '' } = {},
-) {
-  const [records, setRecords] = useState({ businessUnits: [], employmentTypes: [], leaveTypes: [] })
+export default function useLeaveAllocationOptions({
+  bgId = '',
+  buId = '',
+  preserveEmploymentTypeId = '',
+  preserveLeaveTypeId = '',
+} = {}) {
+  const [records, setRecords] = useState({ employmentTypes: [], leaveTypes: [] })
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
+    const cleanBgId = String(bgId || '').trim()
+    const cleanBuId = String(buId || '').trim()
+    if (!cleanBuId) {
+      setLoading(false)
+      return undefined
+    }
+
     let active = true
+    setLoading(true)
+
     Promise.all([
-      businessUnitsApi.list(),
-      employmentTypesApi.list(),
-      leaveTypesApi.list(),
+      hrGlobalSettingsApi.list({
+        bgId: cleanBgId || undefined,
+        buId: cleanBuId,
+        category: 'Employee Type',
+      }),
+      leaveTypesApi.list({
+        bgId: cleanBgId || undefined,
+        buId: cleanBuId,
+      }),
     ])
-      .then(([businessUnits, employmentTypes, leaveTypes]) => {
-        if (active) setRecords({ businessUnits, employmentTypes, leaveTypes })
+      .then(([employmentTypes, leaveTypes]) => {
+        if (!active) return
+        setRecords({
+          employmentTypes: Array.isArray(employmentTypes) ? employmentTypes : [],
+          leaveTypes: Array.isArray(leaveTypes) ? leaveTypes : [],
+        })
       })
       .catch((error) => {
-        if (active) getApiErrorMessage(error, 'Unable to load Leave Allocation options.')
+        if (active) showError(getApiErrorMessage(error, 'Unable to load Leave Allocation options.'))
       })
       .finally(() => {
         if (active) setLoading(false)
       })
-    return () => { active = false }
-  }, [])
 
-  const selectedBusinessUnit = records.businessUnits.find(
-    (unit) => String(unit.id) === String(selectedBusinessUnitId),
-  )
-  const selectedBusinessGroupId = String(selectedBusinessUnit?.bgId ?? '')
+    return () => {
+      active = false
+    }
+  }, [bgId, buId])
+
+  const cleanBgId = String(bgId || '').trim()
+  const cleanBuId = String(buId || '').trim()
+
+  const employeeTypeOptions = records.employmentTypes
+    .filter((type) => {
+      const cat = String(type?.category ?? '').trim().toLowerCase()
+      const matchesCategory = cat === 'employee type'
+      const matchesScope =
+        (!cleanBuId || String(type?.buId ?? '') === cleanBuId) &&
+        (!cleanBgId || String(type?.bgId ?? '') === cleanBgId)
+      const isActiveOrPreserved =
+        String(type?.status ?? 1) === '1' ||
+        (preserveEmploymentTypeId && String(type?.id) === String(preserveEmploymentTypeId))
+      return matchesCategory && matchesScope && isActiveOrPreserved
+    })
+    .map((type) => ({
+      value: String(type.id),
+      label: type.categoryValue || String(type.id),
+    }))
+
+  const leaveTypeOptions = records.leaveTypes
+    .filter((type) => {
+      const matchesScope =
+        (!cleanBuId || String(type?.buId ?? '') === cleanBuId) &&
+        (!cleanBgId || String(type?.bgId ?? '') === cleanBgId)
+      const isActiveOrPreserved =
+        String(type?.status ?? 1) === '1' ||
+        (preserveLeaveTypeId && String(type?.id) === String(preserveLeaveTypeId))
+      return matchesScope && isActiveOrPreserved
+    })
+    .map((type) => ({
+      value: String(type.id),
+      label: type.leaveTypeName ?? type.typeName ?? String(type.id),
+    }))
 
   return {
     loading,
-    businessUnitOptions: records.businessUnits
-      .filter((unit) => String(unit.status ?? 1) === '1' || String(unit.id) === String(preserveBusinessUnitId))
-      .map((unit) => ({ value: String(unit.id), label: unit.businessUnit })),
-    employmentTypeOptions: records.employmentTypes
-      .filter((type) => String(type.status ?? 1) === '1' || String(type.id) === String(preserveEmploymentTypeId))
-      .map((type) => ({ value: String(type.id), label: type.typeName })),
-    leaveCategoryOptions: records.leaveTypes
-      .filter((type) =>
-        String(type.bgId) === selectedBusinessGroupId &&
-        (String(type.status ?? 1) === '1' || String(type.id) === String(preserveLeaveCategoryId)),
-      )
-      .map((type) => ({ value: String(type.id), label: type.typeName })),
+    employeeTypeOptions,
+    leaveTypeOptions,
   }
 }

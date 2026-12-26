@@ -3,7 +3,7 @@ import { businessUnitsApi } from '../../../super-admin/business-unit/api/busines
 import { departmentsApi } from '../../department/api/departmentApi'
 import { designationsApi } from '../../designation/api/designationApi'
 import { employeesApi } from '../../employee-information/api/employeeApi'
-import { employmentTypesApi } from '../../employment-type/api/employmentTypeApi'
+import { hrGlobalSettingsApi } from '../../hr-global-settings/api/hrGlobalSettingsApi'
 import { gpsInformationsApi } from '../../gps-information/api/gpsInformationApi'
 import { shiftsApi } from '../../shift/api/shiftApi'
 import { wifiInformationsApi } from '../../wifi-information/api/wifiInformationApi'
@@ -14,13 +14,13 @@ const active = (record) => text(record.status ?? 1) === '1'
 export async function loadEmployeeAttendanceConfigReferences() {
   const [businessUnits, employees, employmentTypes, departments, designations, shifts, wifi, gps] =
     await Promise.all([
-      businessUnitsApi.list(), employeesApi.list(), employmentTypesApi.list(),
+      businessUnitsApi.list(), employeesApi.list(), hrGlobalSettingsApi.list(),
       departmentsApi.list(), designationsApi.list(), shiftsApi.list(),
       wifiInformationsApi.list(), gpsInformationsApi.list(),
     ])
 
   const employmentTypeNames = new Map(employmentTypes.map((item) => [
-    text(item.id), item.typeName || item.employmentType || text(item.id),
+    text(item.id), item.categoryValue || item.employmentType || text(item.id),
   ]))
   const departmentNames = new Map(departments.map((item) => [
     text(item.id), item.departmentName || text(item.id),

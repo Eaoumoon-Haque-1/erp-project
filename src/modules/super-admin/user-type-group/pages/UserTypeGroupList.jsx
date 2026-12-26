@@ -1,5 +1,5 @@
 /** @file API-backed list of User Types available for Business Unit assignment. */
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getApiErrorMessage } from '../../../../api/errors'
 import ListPage from '../../../../components/shared/ListPage'
@@ -21,31 +21,55 @@ async function getMappingOrEmpty(userType) {
   }
 }
 
-const filters = [
+function buildUniqueOptions(rows, key) {
+  const map = new Map()
+  rows.forEach((row) => {
+    const val = String(row?.[key] ?? '').trim()
+    if (val && !map.has(val.toLowerCase())) {
+      map.set(val.toLowerCase(), { value: val, label: val })
+    }
+  })
+  return Array.from(map.values()).sort((a, b) => a.label.localeCompare(b.label))
+}
+
+const STATUS_OPTIONS = [
+  { label: 'Active', value: '1' },
+  { label: 'Inactive', value: '0' },
+]
+
+const FILTER_DEFINITIONS = [
+  {
+    key: 'GROUP_NAME',
+    label: 'Search by Business Group',
+    placeholder: '--Search by Business Group--',
+  },
+  {
+    key: 'BUSINESS_UNIT_NAME',
+    label: 'Search by Business Unit',
+    placeholder: '--Search by Business Unit--',
+  },
   {
     key: 'USER_TYPE_NAME',
     label: 'Search by Type Name',
     placeholder: '--Search by Type Name--',
-    matches: (row, value) => row.USER_TYPE_NAME.toLowerCase().includes(value.toLowerCase()),
-  },
-  {
-    key: 'STATUS',
-    label: 'Search by Assignment Status',
-    placeholder: '--Search by Status--',
-    options: [{ label: 'Active', value: '1' }, { label: 'Inactive', value: '0' }],
   },
 ]
 
 const columns = [
   { key: 'GROUP_NAME', label: 'Business Group' },
-  { key: 'USER_TYPE_NAME', label: 'Type Name' },
   { key: 'BUSINESS_UNIT_NAME', label: 'Business Unit' },
+  { key: 'USER_TYPE_NAME', label: 'Type Name' },
   {
     key: 'STATUS',
-    label: 'Assignment Status',
+    label: 'Status',
     render: (value) => (
-      <span className={['inline-flex rounded-[5px] px-[5px] py-[3px] text-xs font-bold leading-none text-white shadow-sm', value === '1' ? 'bg-action-success' : 'bg-action-danger'].join(' ')}>
-        {value === '1' ? 'Active' : 'Inactive'}
+      <span
+        className={[
+          'inline-flex rounded-[5px] px-[6px] py-[3px] text-xs font-bold leading-none text-white shadow-xs',
+          String(value) === '1' ? 'bg-[#32c497]' : 'bg-[#fa5c70]',
+        ].join(' ')}
+      >
+        {String(value) === '1' ? 'Active' : 'Inactive'}
       </span>
     ),
   },
@@ -143,8 +167,45 @@ function UserTypeGroupList() {
     }
   }
 
+  const filters = useMemo(
+    () => [
+      ...FILTER_DEFINITIONS.map((def) => ({
+        ...def,
+        options: buildUniqueOptions(rows, def.key),
+        searchable: true,
+        matches: (row, value) => {
+          const query = String(value ?? '').trim().toLowerCase()
+          if (!query) return true
+          return String(row?.[def.key] ?? '').toLowerCase().includes(query)
+        },
+      })),
+      {
+        key: 'STATUS',
+        label: 'Search by Status',
+        placeholder: '--Search by Status--',
+        options: STATUS_OPTIONS,
+        searchable: true,
+        matches: (row, value) => {
+          const query = String(value ?? '').trim().toLowerCase()
+          if (!query) return true
+          const rawStatus = String(row?.STATUS ?? '')
+          if (query === '1' || query === '0') return rawStatus === query
+          const statusLabel = rawStatus === '1' ? 'active' : 'inactive'
+          return statusLabel.includes(query)
+        },
+      },
+    ],
+    [rows],
+  )
+
   return (
     <ListPage
+      defaultPageSize={50}
+      showPageSizeSelector
+      showSearch={false}
+      showTotalCount
+      totalCountPosition={'top-left'}
+      hideFilterPlaceholderOptions
       title={'User Type Business Unit Assignments'}
       createLabel={'New'}
       createTo={'/super-admin/user-creation/user-type-group/create'}

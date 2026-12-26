@@ -34,6 +34,14 @@ export const designationDepartmentMappingsApi = {
    */
   createBulk: (payload) =>
     unwrapApiResponse(apiClient.post(`${RESOURCE_PATH}/bulk`, payload)),
+
+  /** Syncs preset Department & Designation pairs from Setup Data checkboxes. */
+  syncSetupData: (payload) =>
+    unwrapApiResponse(apiClient.post(`${RESOURCE_PATH}/setup-data`, payload)),
+
+  /** Batch-syncs Department & Designation mappings from the Add New modal. */
+  syncBatch: (payload) =>
+    unwrapApiResponse(apiClient.post(`${RESOURCE_PATH}/batch-sync`, payload)),
 }
 
 export default designationDepartmentMappingsApi

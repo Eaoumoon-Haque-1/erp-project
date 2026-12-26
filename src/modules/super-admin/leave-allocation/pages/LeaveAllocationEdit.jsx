@@ -1,8 +1,13 @@
-/** @file API-backed Leave Allocation edit page. */
-import { useEffect, useRef, useState } from 'react'
+/**
+ * @file Leave Allocation Edit page (mirrors UserSetupEdit).
+ * bg_id and bu_id are populated from login user's session and not shown in form.
+ */
+import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { applyApiFormErrors, getApiErrorMessage } from '../../../../api/errors'
+import { getApiErrorMessage } from '../../../../api/errors'
+import useAuth from '../../../../auth/useAuth'
 import FormPage from '../../../../components/shared/FormPage'
+import { showError, showSuccess } from '../../../../components/shared/actionAlerts'
 import { leaveAllocationsApi } from '../api/leaveAllocationApi'
 import LeaveAllocationForm from '../components/LeaveAllocationForm'
 import {
@@ -11,107 +16,159 @@ import {
 } from '../data/leaveAllocationApiMapper'
 import useLeaveAllocationOptions from '../hooks/useLeaveAllocationOptions'
 import {
-  LEAVE_ALLOCATION_TABLE,
   initialLeaveAllocationValues,
   validateLeaveAllocation,
 } from '../validation/leaveAllocationValidation'
 
 const listPath = '/hris/leave-settings/leave-allocation'
+const createPath = `${listPath}/create`
 
 function LeaveAllocationEdit() {
   const { leaveAllocationId } = useParams()
   const navigate = useNavigate()
-  const firstFieldRef = useRef(null)
+  const { session } = useAuth()
+  const sessionGroupId = String(session?.bgId ?? session?.businessGroupId ?? '').trim()
+  const sessionBusinessUnitId = String(session?.buId ?? session?.businessUnitId ?? '').trim()
+
   const [values, setValues] = useState(initialLeaveAllocationValues)
-  const [originalValues, setOriginalValues] = useState(initialLeaveAllocationValues)
+  const [originalRecord, setOriginalRecord] = useState(null)
+  const [auditLog, setAuditLog] = useState(null)
   const [errors, setErrors] = useState({})
+  const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
-  const options = useLeaveAllocationOptions(values.BU_ID, {
-    preserveBusinessUnitId: originalValues.BU_ID,
-    preserveEmploymentTypeId: originalValues.EMP_TYPE_ID,
-    preserveLeaveCategoryId: originalValues.LEAVE_CATEGORY_ID,
-  })
 
   useEffect(() => {
+    if (!leaveAllocationId) return undefined
     let active = true
-    leaveAllocationsApi.get(leaveAllocationId)
-      .then((record) => {
+
+    leaveAllocationsApi
+      .get(leaveAllocationId)
+      .then((data) => {
         if (!active) return
-        const mapped = mapLeaveAllocationFromApi(record)
-        setValues(mapped)
-        setOriginalValues(mapped)
+        setOriginalRecord(data)
+        const mapped = mapLeaveAllocationFromApi(data)
+        setValues({
+          ...mapped,
+          BG_ID: sessionGroupId || mapped.BG_ID || '1',
+          BU_ID: sessionBusinessUnitId || mapped.BU_ID || '1',
+        })
+        setAuditLog(mapped)
       })
-      .catch((error) => {
-        if (active) getApiErrorMessage(error, 'Unable to load Leave Allocation.')
+      .catch((err) => {
+        if (active) showError(getApiErrorMessage(err, 'Unable to load Leave Allocation record.'))
       })
-    return () => { active = false }
-  }, [leaveAllocationId])
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [leaveAllocationId, sessionGroupId, sessionBusinessUnitId])
+
+  const options = useLeaveAllocationOptions({
+    bgId: sessionGroupId || values.BG_ID || '1',
+    buId: sessionBusinessUnitId || values.BU_ID || '1',
+    preserveEmploymentTypeId: originalRecord?.empTypeId,
+    preserveLeaveTypeId: originalRecord?.leaveTypeId ?? originalRecord?.leaveCategoryId,
+  })
 
   const handleChange = (event) => {
-    const { name, type, value, checked } = event.target
-    const nextValue = type === 'checkbox' ? (checked ? '1' : '0') : value
-    setValues((current) => ({
-      ...current,
-      [name]: nextValue,
-      ...(name === 'BU_ID' ? { LEAVE_CATEGORY_ID: '' } : {}),
-    }))
-    setErrors((current) => ({
-      ...current,
-      [name]: undefined,
-      ...(name === 'BU_ID' ? { LEAVE_CATEGORY_ID: undefined } : {}),
-    }))
+    const { name, value } = event.target
+    setValues((prev) => ({ ...prev, [name]: value }))
+    if (errors[name]) {
+      setErrors((prev) => ({ ...prev, [name]: undefined }))
+    }
   }
 
-  const handleSubmit = async (event) => {
-    event.preventDefault()
-    const result = validateLeaveAllocation(values)
+  const handleSubmit = async () => {
+    const effectiveBgId = sessionGroupId || values.BG_ID || '1'
+    const effectiveBuId = sessionBusinessUnitId || values.BU_ID || '1'
+    const result = validateLeaveAllocation({
+      ...values,
+      BG_ID: effectiveBgId,
+      BU_ID: effectiveBuId,
+    })
     setValues(result.values)
-    setErrors(result.errors)
-    if (!result.isValid) return
 
+    if (!result.isValid) {
+      setErrors(result.errors)
+      const firstError = Object.values(result.errors)[0]
+      showError(firstError || 'Please correct validation errors before submitting.')
+      return
+    }
+
+    setErrors({})
     setSubmitting(true)
     try {
       await leaveAllocationsApi.update(
         leaveAllocationId,
-        mapLeaveAllocationToApi(result.values),
+        mapLeaveAllocationToApi({
+          ...result.values,
+          BG_ID: effectiveBgId,
+          BU_ID: effectiveBuId,
+        }),
       )
+      showSuccess('Leave Allocation updated successfully.')
       navigate(listPath)
-    } catch (error) {
-      applyApiFormErrors(error, setErrors, 'Unable to update Leave Allocation.', {
-        buId: 'BU_ID', empTypeId: 'EMP_TYPE_ID', leaveCategoryId: 'LEAVE_CATEGORY_ID',
-        totalLeaveDays: 'TOTAL_LEAVE_DAYS', leaveYear: 'LEAVE_YEAR',
-        sandwichLeaveApplicable: 'SANDWICH_LEAVE_APPLICABLE', withPay: 'WITH_PAY', status: 'STATUS',
-      })
+    } catch (err) {
+      showError(getApiErrorMessage(err, 'Unable to update Leave Allocation.'))
     } finally {
       setSubmitting(false)
     }
   }
 
   const handleReset = () => {
-    setValues(originalValues)
+    if (originalRecord) {
+      const mapped = mapLeaveAllocationFromApi(originalRecord)
+      setValues({
+        ...mapped,
+        BG_ID: sessionGroupId || mapped.BG_ID || '1',
+        BU_ID: sessionBusinessUnitId || mapped.BU_ID || '1',
+      })
+    }
     setErrors({})
-    requestAnimationFrame(() => firstFieldRef.current?.focus())
+  }
+
+  if (loading) {
+    return (
+      <FormPage
+        title={'Edit Leave Allocation'}
+        backTo={listPath}
+        backLabel={'Back to Leave Allocation'}
+        hideActions
+      >
+        <div className={'p-6 text-center text-sm text-gray-500'}>
+          Loading Leave Allocation details...
+        </div>
+      </FormPage>
+    )
   }
 
   return (
     <FormPage
-      title={'Leave Allocation Edit'}
+      title={'Edit Leave Allocation'}
       listTo={listPath}
-      tableName={LEAVE_ALLOCATION_TABLE}
-      onSubmit={handleSubmit}
-      onReset={handleReset}
-      submitLabel={'Update'}
-      submitting={submitting}
+      backTo={listPath}
+      backLabel={'Back to List'}
+      createTo={createPath}
+      createLabel={'Create New'}
+      hideActions
     >
       <LeaveAllocationForm
         values={values}
         errors={errors}
-        firstFieldRef={firstFieldRef}
-        businessUnitOptions={options.businessUnitOptions}
-        employeeTypeOptions={options.employmentTypeOptions}
-        leaveCategoryOptions={options.leaveCategoryOptions}
+        employeeTypeOptions={options.employeeTypeOptions}
+        leaveTypeOptions={options.leaveTypeOptions}
         optionsLoading={options.loading}
+        isEdit={true}
+        readOnly={false}
+        auditLog={auditLog}
+        submitLabel={'Update'}
+        submitting={submitting}
         onChange={handleChange}
+        onSubmit={handleSubmit}
+        onReset={handleReset}
       />
     </FormPage>
   )

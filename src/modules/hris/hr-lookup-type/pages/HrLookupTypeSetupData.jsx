@@ -1,6 +1,6 @@
 /**
  * @file HR Lookup Data page for HR Lookup Type & Values (hr_lookup_type / hr_lookup_value).
- * Mirrors EmploymentTypeSetupData layout, checkbox rules, Reset, confirmation, and Add To DB sync.
+ * Mirrors HrGlobalSettingsSetupData layout, checkbox rules, Reset, confirmation, and Add To DB sync.
  */
 import { useEffect, useState } from 'react'
 import { getApiErrorMessage } from '../../../../api/errors'
@@ -14,7 +14,7 @@ const listPath = '/hris/hr-lookup-settings/hr-lookup-type'
 const SETUP_BLOCKS = [
   {
     typeName: 'Nationality',
-    typeCode: 'N001',
+    typeCode: 'NN',
     items: [
       { number: 1, value: 'Bangladeshi' },
       { number: 2, value: 'Indian' },
@@ -30,7 +30,7 @@ const SETUP_BLOCKS = [
   },
   {
     typeName: 'Country',
-    typeCode: 'C001',
+    typeCode: 'CN',
     items: [
       { number: 1, value: 'Bangladesh' },
       { number: 2, value: 'India' },

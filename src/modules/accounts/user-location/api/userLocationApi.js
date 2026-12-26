@@ -26,6 +26,20 @@ export const userLocationApi = {
             : undefined,
       }),
     ),
+
+  /**
+   * Syncs User Location Setup Data checkbox selections.
+   * @param {object} payload Setup sync payload
+   */
+  syncSetupData: (payload) =>
+    unwrapApiResponse(apiClient.post(`${RESOURCE_PATH}/setup-data`, payload)),
+
+  /**
+   * Syncs User Location rows in batch from the popup modal.
+   * @param {object} payload Batch sync payload
+   */
+  syncBatch: (payload) =>
+    unwrapApiResponse(apiClient.post(`${RESOURCE_PATH}/batch-sync`, payload)),
 }
 
 export default userLocationApi

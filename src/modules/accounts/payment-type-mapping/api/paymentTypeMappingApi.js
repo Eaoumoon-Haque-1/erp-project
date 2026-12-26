@@ -39,6 +39,20 @@ export const paymentTypeMappingApi = {
         params: { buId, paymentTypeId, status },
       }),
     ),
+
+  /**
+   * Syncs Payment Type and Payment Through Map setup selections.
+   * @param {object} payload Setup sync payload
+   */
+  syncSetupData: (payload) =>
+    unwrapApiResponse(apiClient.post(`${RESOURCE_PATH}/setup-data`, payload)),
+
+  /**
+   * Syncs Payment Type and Payment Through Map rows in batch from the popup modal.
+   * @param {object} payload Batch sync payload
+   */
+  syncBatch: (payload) =>
+    unwrapApiResponse(apiClient.post(`${RESOURCE_PATH}/batch-sync`, payload)),
 }
 
 export default paymentTypeMappingApi

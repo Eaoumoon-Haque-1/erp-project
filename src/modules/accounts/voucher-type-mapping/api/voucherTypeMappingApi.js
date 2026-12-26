@@ -39,6 +39,20 @@ export const voucherTypeMappingApi = {
         params: { buId, voucherTypeId, status },
       }),
     ),
+
+  /**
+   * Syncs Voucher Type and Payment Type Map setup selections.
+   * @param {object} payload Setup sync payload
+   */
+  syncSetupData: (payload) =>
+    unwrapApiResponse(apiClient.post(`${RESOURCE_PATH}/setup-data`, payload)),
+
+  /**
+   * Syncs Voucher Type and Payment Type Map rows in batch from the popup modal.
+   * @param {object} payload Batch sync payload
+   */
+  syncBatch: (payload) =>
+    unwrapApiResponse(apiClient.post(`${RESOURCE_PATH}/batch-sync`, payload)),
 }
 
 export default voucherTypeMappingApi

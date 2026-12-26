@@ -1,71 +1,83 @@
-﻿/**
- * @file Backend-facing data contract and client validation for Leave Allocation.
- * Sections: exact table constant, initial values, normalization, and rules.
- * Keep spreadsheet table/column identifiers exact and return { values, errors, isValid }.
+/**
+ * @file Validation schema and constants for Leave Allocation (hr_leave_allocation).
  */
-export const LEAVE_ALLOCATION_TABLE = "HR_LEAVE_ALLOCATION";
+export const LEAVE_ALLOCATION_TABLE = 'HR_LEAVE_ALLOCATION'
+
+export const LEAVE_ALLOCATION_YES_NO_OPTIONS = [
+  { value: '1', label: 'Yes' },
+  { value: '0', label: 'No' },
+]
 
 export const initialLeaveAllocationValues = {
-  BU_ID: "",
-  EMP_TYPE_ID: "",
-  LEAVE_CATEGORY_ID: "",
-  TOTAL_LEAVE_DAYS: "",
+  BG_ID: '',
+  BU_ID: '',
+  EMP_TYPE_ID: '',
+  EMPLOYEE_TYPE: '',
+  LEAVE_TYPE_ID: '',
+  LEAVE_TYPE_NAME: '',
+  TOTAL_LEAVE_DAYS: '',
   LEAVE_YEAR: String(new Date().getFullYear()),
-  SANDWICH_LEAVE_APPLICABLE: "0",
-  WITH_PAY: "1",
-  STATUS: "1",
-};
+  SANDWICH_LEAVE_APPLICABLE: '0',
+  WITH_PAY: '1',
+  STATUS: '1',
+}
 
-export const createInitialLeaveAllocationValues = () => ({
+export const createInitialLeaveAllocationValues = (overrides = {}) => ({
   ...initialLeaveAllocationValues,
-});
+  ...overrides,
+})
 
 export function validateLeaveAllocation(values) {
   const normalizedValues = {
-    BU_ID: String(values.BU_ID ?? "").trim(),
-    EMP_TYPE_ID: String(values.EMP_TYPE_ID ?? "").trim(),
-    LEAVE_CATEGORY_ID: String(values.LEAVE_CATEGORY_ID ?? "").trim(),
-    TOTAL_LEAVE_DAYS: String(values.TOTAL_LEAVE_DAYS ?? "").trim(),
-    LEAVE_YEAR: String(values.LEAVE_YEAR ?? "").trim(),
+    BG_ID: String(values.BG_ID ?? '').trim(),
+    BU_ID: String(values.BU_ID ?? '').trim(),
+    EMP_TYPE_ID: String(values.EMP_TYPE_ID ?? '').trim(),
+    LEAVE_TYPE_ID: String(values.LEAVE_TYPE_ID ?? '').trim(),
+    TOTAL_LEAVE_DAYS: String(values.TOTAL_LEAVE_DAYS ?? '').trim(),
+    LEAVE_YEAR: String(values.LEAVE_YEAR ?? '').trim(),
     SANDWICH_LEAVE_APPLICABLE:
-      String(values.SANDWICH_LEAVE_APPLICABLE) === "1" ? "1" : "0",
-    WITH_PAY: String(values.WITH_PAY) === "1" ? "1" : "0",
-    STATUS: String(values.STATUS) === "0" ? "0" : "1",
-  };
-  const errors = {};
+      String(values.SANDWICH_LEAVE_APPLICABLE) === '1' ? '1' : '0',
+    WITH_PAY: String(values.WITH_PAY) === '0' ? '0' : '1',
+    STATUS: String(values.STATUS) === '0' ? '0' : '1',
+  }
+  const errors = {}
 
-  [
-    ["BU_ID", "Business Unit"],
-    ["EMP_TYPE_ID", "Employee Type"],
-    ["LEAVE_CATEGORY_ID", "Leave Category"],
-    ["TOTAL_LEAVE_DAYS", "Total Leave Days per Year"],
-    ["LEAVE_YEAR", "Year"],
-  ].forEach(([key, label]) => {
-    if (!normalizedValues[key]) errors[key] = `${label} is required.`;
-  });
-
-  if (normalizedValues.TOTAL_LEAVE_DAYS) {
-    const totalDays = Number(normalizedValues.TOTAL_LEAVE_DAYS);
-    if (!/^\d+(?:\.\d{1,2})?$/.test(normalizedValues.TOTAL_LEAVE_DAYS)) {
-      errors.TOTAL_LEAVE_DAYS =
-        "Total Leave Days must be a number with no more than 2 decimal places.";
-    } else if (totalDays < 0.5) {
-      errors.TOTAL_LEAVE_DAYS = "Total Leave Days must be at least 0.5.";
-    } else if (totalDays > 999.99) {
-      errors.TOTAL_LEAVE_DAYS = "Total Leave Days cannot exceed 999.99.";
+  if (!normalizedValues.EMP_TYPE_ID) {
+    errors.EMP_TYPE_ID = 'Employee Type is required'
+  }
+  if (!normalizedValues.LEAVE_TYPE_ID) {
+    errors.LEAVE_TYPE_ID = 'Leave Type is required'
+  }
+  if (!normalizedValues.LEAVE_YEAR) {
+    errors.LEAVE_YEAR = 'Year is required'
+  } else if (!/^(19|20)\d{2}$/.test(normalizedValues.LEAVE_YEAR)) {
+    errors.LEAVE_YEAR = 'Year must be a valid 4-digit year'
+  } else {
+    const yearNum = Number(normalizedValues.LEAVE_YEAR)
+    if (yearNum < 2000 || yearNum > 2100) {
+      errors.LEAVE_YEAR = 'Year must be between 2000 and 2100'
     }
   }
 
-  if (
-    normalizedValues.LEAVE_YEAR &&
-    !/^(19|20)\d{2}$/.test(normalizedValues.LEAVE_YEAR)
-  ) {
-    errors.LEAVE_YEAR = "Year must be a valid 4-digit year.";
+  if (!normalizedValues.TOTAL_LEAVE_DAYS) {
+    errors.TOTAL_LEAVE_DAYS = 'Total Leave Days per Year is required'
+  } else {
+    const totalDays = Number(normalizedValues.TOTAL_LEAVE_DAYS)
+    if (!/^\d+(?:\.\d{1,2})?$/.test(normalizedValues.TOTAL_LEAVE_DAYS)) {
+      errors.TOTAL_LEAVE_DAYS =
+        'Total Leave Days must be a number with no more than 2 decimal places'
+    } else if (totalDays < 0.5) {
+      errors.TOTAL_LEAVE_DAYS = 'Total Leave Days must be greater than 0'
+    } else if (totalDays > 366) {
+      errors.TOTAL_LEAVE_DAYS = 'Total Leave Days cannot exceed 366'
+    } else if (Math.round(totalDays * 2) !== totalDays * 2) {
+      errors.TOTAL_LEAVE_DAYS = 'Total Leave Days must be in steps of 0.5'
+    }
   }
 
   return {
-    values: normalizedValues,
+    values: { ...values, ...normalizedValues },
     errors,
     isValid: Object.keys(errors).length === 0,
-  };
+  }
 }

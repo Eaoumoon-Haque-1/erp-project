@@ -39,12 +39,12 @@ import {
   createInitialUserValues,
   getConfirmPasswordError,
   getPasswordFormatError,
+  getUserNameUniqueError,
   getUserValidityToDate,
   getValidityDateOrderError,
   validateUser,
 } from '../validation/userValidation'
 
-const existingUserNames = []
 const existingMobileNumbers = []
 const listPath = '/super-admin/user-creation/user'
 
@@ -76,6 +76,7 @@ function UserCreate({ fixedBusinessContext = false, title = 'User Create' }) {
     createSessionBusinessUnitRow,
   )
   const [employeeOptions, setEmployeeOptions] = useState([])
+  const [existingUserNames, setExistingUserNames] = useState([])
   const [activeAssignments, setActiveAssignments] = useState([])
   const [employeesLoading, setEmployeesLoading] = useState(true)
   const [createdUserId, setCreatedUserId] = useState('')
@@ -101,14 +102,20 @@ function UserCreate({ fixedBusinessContext = false, title = 'User Create' }) {
       loadUserTypeBusinessUnitOptions().catch(() => []),
       employeesApi.list(empParams),
       userAssignmentsApi.getActiveEmployeeAssignments().catch(() => []),
+      usersApi.list().catch(() => []),
     ])
-      .then(([userTypes, employees, assignments]) => {
+      .then(([userTypes, employees, assignments, allUsers]) => {
         if (!active) return
         setUserTypeOptions(userTypes)
         setEmployeeOptions(
           mapEmployeeOptions(employees, { bgId: authBgId, buId: authBuId }),
         )
         setActiveAssignments(Array.isArray(assignments) ? assignments : [])
+        setExistingUserNames(
+          (Array.isArray(allUsers) ? allUsers : [])
+            .map((u) => String(u.userName ?? u.user_name ?? u.USER_NAME ?? '').trim())
+            .filter(Boolean),
+        )
       })
       .catch((error) => {
         if (active) setMessage(getApiErrorMessage(error, 'Unable to load User options.'))
@@ -269,6 +276,9 @@ function UserCreate({ fixedBusinessContext = false, title = 'User Create' }) {
     setErrors((current) => ({
       ...current,
       [name]: undefined,
+      ...(name === 'USER_NAME'
+        ? { USER_NAME: getUserNameUniqueError(nextValue, existingUserNames) }
+        : {}),
       ...(name === 'PASSWORD'
         ? {
             PASSWORD: getPasswordFormatError(nextPassword),
@@ -337,6 +347,7 @@ function UserCreate({ fixedBusinessContext = false, title = 'User Create' }) {
     } catch (error) {
       setMessage(applyApiFormErrors(error, setErrors, error.response ? 'Unable to create User.' : error.message || 'Unable to create User.', {
         userName: 'USER_NAME',
+        username: 'USER_NAME',
         fullName: 'FULL_NAME',
         bgId: 'BG_ID',
         buId: 'BU_ID',

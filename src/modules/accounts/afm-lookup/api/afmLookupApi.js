@@ -109,6 +109,20 @@ export const afmLookupApi = {
     unwrapApiResponse(
       apiClient.delete(`${RESOURCE_PATH}/${typeId}/values/${valueId}`),
     ),
+
+  /**
+   * Syncs Accounts Setup Data block selections with AfmLookupType and AfmLookupValue.
+   * @param {object} payload Setup sync payload
+   */
+  syncSetupData: (payload) =>
+    unwrapApiResponse(apiClient.post(`${RESOURCE_PATH}/setup-data`, payload)),
+
+  /**
+   * Syncs all lookup value rows for an Accounts Lookup Type in batch.
+   * @param {object} payload Lookup values batch payload
+   */
+  syncLookupValues: (payload) =>
+    unwrapApiResponse(apiClient.post(`${RESOURCE_PATH}/lookup-values`, payload)),
 }
 
 export default afmLookupApi

@@ -52,6 +52,20 @@ export const designationsApi = {
         params: buId ? { buId } : undefined,
       }),
     ),
+
+  /**
+   * Synchronizes checkbox setup selections for Designation (HRIS Configure Data).
+   * @param {object} payload { bgId, buId, selectedItems, managedDesignationNames }
+   */
+  syncSetupData: (payload) =>
+    unwrapApiResponse(apiClient.post(`${RESOURCE_PATH}/setup-data`, payload)),
+
+  /**
+   * Synchronizes all designations in the Add New popup modal for a Business Unit.
+   * @param {object} payload { bgId, buId, rows }
+   */
+  syncBatch: (payload) =>
+    unwrapApiResponse(apiClient.post(`${RESOURCE_PATH}/batch-sync`, payload)),
 }
 
 export default designationsApi

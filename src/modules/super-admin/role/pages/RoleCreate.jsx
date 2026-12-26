@@ -1,4 +1,4 @@
-﻿/**
+/**
  * @file Create-page controller for Role.
  * Sections: controlled state/refs, change handlers, validation submit/reset, and form-page composition.
  * Future create API calls belong here; keep field markup in the matching form component.
@@ -22,12 +22,15 @@ function RoleCreate() {
   const [message, setMessage] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [existingRoleNames, setExistingRoleNames] = useState([])
+  const [existingRoleCodes, setExistingRoleCodes] = useState([])
 
   useEffect(() => {
     let active = true
     rolesApi.list()
       .then((roles) => {
-        if (active) setExistingRoleNames(roles.map((role) => role.roleName))
+        if (!active) return
+        setExistingRoleNames(roles.map((role) => role.roleName))
+        setExistingRoleCodes(roles.map((role) => role.roleCode).filter(Boolean))
       })
       .catch((error) => {
         if (active) setMessage(getApiErrorMessage(error, 'Unable to load existing Roles.'))
@@ -44,7 +47,7 @@ function RoleCreate() {
 
   const handleSubmit = async (event) => {
     event.preventDefault()
-    const result = validateRole(values, existingRoleNames)
+    const result = validateRole(values, existingRoleNames, existingRoleCodes)
     setValues(result.values)
     setErrors(result.errors)
 
@@ -59,7 +62,7 @@ function RoleCreate() {
       await rolesApi.create(mapRoleToApi(result.values))
       navigate(listPath)
     } catch (error) {
-      setMessage(applyApiFormErrors(error, setErrors, 'Unable to create Role.', { roleName: 'PERMISSION_NAME' }))
+      setMessage(applyApiFormErrors(error, setErrors, 'Unable to create Role.', { roleName: 'PERMISSION_NAME', roleCode: 'ROLE_CODE' }))
     } finally {
       setSubmitting(false)
     }
