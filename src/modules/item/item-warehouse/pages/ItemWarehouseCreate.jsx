@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { getApiErrorMessage } from '../../../../api/errors'
 import useAuth from '../../../../auth/useAuth'
+import useMenuPermissions from '../../../../auth/useMenuPermissions'
 import FormPage from '../../../../components/shared/FormPage'
 import { confirmAction, showError, showSuccess } from '../../../../components/shared/actionAlerts'
 import { employeesApi } from '../../../hris/employee-information/api/employeeApi'
@@ -25,6 +26,7 @@ function ItemWarehouseCreate() {
   const location = useLocation()
   const listPath = defaultListPath
   const { session } = useAuth()
+  const { canEdit, canList } = useMenuPermissions(defaultListPath)
   const sessionGroupId = String(session?.bgId ?? session?.businessGroupId ?? '').trim()
   const sessionBuId = String(session?.buId ?? session?.businessUnitId ?? '').trim()
   const sessionGroupName = session?.groupName || session?.businessGroupName || ''
@@ -186,7 +188,7 @@ function ItemWarehouseCreate() {
         const saved = await itemWarehouseApi.create(payload)
         showSuccess('Warehouse and assigned employees saved to database!')
         const newId = saved?.id || saved?.ID
-        if (newId) {
+        if (newId && canEdit) {
           navigate(`${listPath}/${newId}/edit`, { replace: true })
         } else {
           setAssignedEmployees(combinedEmpList)
@@ -287,7 +289,11 @@ function ItemWarehouseCreate() {
       const payload = mapItemWarehouseToApi(submitValues)
       await itemWarehouseApi.create(payload)
       showSuccess('Item Warehouse created successfully!')
-      navigate(listPath)
+      if (canList) {
+        navigate(listPath)
+      } else {
+        handleReset()
+      }
     } catch (err) {
       const msg = getApiErrorMessage(err, 'Unable to create item warehouse.')
       showError(msg)
@@ -309,7 +315,7 @@ function ItemWarehouseCreate() {
   return (
     <FormPage
       title={'New Item Warehouse'}
-      listTo={listPath}
+      listTo={canList ? listPath : undefined}
       submitLabel={'Save'}
       hideActions
       onSubmit={handleSubmit}
@@ -330,7 +336,7 @@ function ItemWarehouseCreate() {
         onRemoveEmployee={handleRemoveEmployee}
         onToggleStatus={handleToggleStatus}
         onReset={handleReset}
-        onCancel={() => navigate(listPath)}
+        onCancel={canList ? () => navigate(listPath) : undefined}
       />
     </FormPage>
   )

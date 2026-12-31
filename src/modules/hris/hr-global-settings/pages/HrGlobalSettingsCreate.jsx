@@ -113,10 +113,10 @@ function HrGlobalSettingsCreate() {
         BU_ID: sessionBuId || values.BU_ID || '1',
       })
       await hrGlobalSettingsApi.create(payload)
-      showSuccess('HRIS Global Settings created successfully.')
+      showSuccess('Global Settings created successfully.')
       navigate(listPath)
     } catch (err) {
-      showError(getApiErrorMessage(err, 'Failed to create HRIS Global Settings.'))
+      showError(getApiErrorMessage(err, 'Failed to create Global Settings.'))
     } finally {
       setSubmitting(false)
     }
@@ -136,7 +136,7 @@ function HrGlobalSettingsCreate() {
 
   return (
     <FormPage
-      title={'Create HRIS Global Settings'}
+      title={'Create Global Settings'}
       backTo={listPath}
       backLabel={'Back to List'}
       hideCreate={true}

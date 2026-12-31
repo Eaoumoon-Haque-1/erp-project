@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getApiErrorMessage } from '../../../../api/errors'
 import useAuth from '../../../../auth/useAuth'
+import useMenuPermissions from '../../../../auth/useMenuPermissions'
 import FormPage from '../../../../components/shared/FormPage'
 import { showError, showSuccess } from '../../../../components/shared/actionAlerts'
 import { getNextSortOrder } from '../../../../utils/sortOrder'
@@ -22,6 +23,7 @@ const listPath = '/item/item-specification'
 function ItemSpecificationCreate() {
   const navigate = useNavigate()
   const { session } = useAuth()
+  const { canBulkEntry, canList } = useMenuPermissions(listPath)
   const sessionGroupId = String(session?.bgId ?? session?.businessGroupId ?? '').trim()
   const sessionBuId = String(session?.buId ?? session?.businessUnitId ?? '').trim()
   const sessionGroupName = session?.groupName || session?.businessGroupName || ''
@@ -120,7 +122,11 @@ function ItemSpecificationCreate() {
       })
       await itemSpecificationApi.create(payload)
       showSuccess('Item specification created successfully.')
-      navigate(listPath)
+      if (canList) {
+        navigate(listPath)
+      } else {
+        handleReset()
+      }
     } catch (err) {
       const msg = getApiErrorMessage(err, 'Unable to create item specification.')
       showError(msg)
@@ -145,9 +151,9 @@ function ItemSpecificationCreate() {
     <FormPage
       title={'Create Item Specification'}
       subtitle={'Define a new item specification and sort order'}
-      backTo={listPath}
+      backTo={canList ? listPath : undefined}
       backLabel={'Back to List'}
-      actions={[{ label: 'Bulk Entry', to: `${listPath}/bulk-create`, variant: 'primary' }]}
+      actions={canBulkEntry ? [{ label: 'Bulk Entry', to: `${listPath}/bulk-create`, variant: 'primary' }] : []}
       hideCreate={true}
       hideActions={true}
     >
@@ -160,7 +166,7 @@ function ItemSpecificationCreate() {
         onChange={handleChange}
         onSubmit={handleSubmit}
         onReset={handleReset}
-        onCancel={() => navigate(listPath)}
+        onCancel={canList ? () => navigate(listPath) : undefined}
       />
     </FormPage>
   )

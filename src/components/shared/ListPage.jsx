@@ -318,7 +318,9 @@ function ListPage({
     setFilterValues((current) => {
       const next = { ...current, [key]: value }
       filters.forEach((filter) => {
-        if (filter.dependsOn === key) next[filter.key] = ''
+        if (filter.dependsOn === key || (Array.isArray(filter.resetOn) && filter.resetOn.includes(key))) {
+          next[filter.key] = ''
+        }
       })
       return next
     })

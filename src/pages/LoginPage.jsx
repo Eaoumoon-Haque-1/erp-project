@@ -6,6 +6,7 @@ import { Turnstile } from '@marsidev/react-turnstile'
 import { useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import useAuth from '../auth/useAuth'
+import { getPasswordInputProps } from '../components/shared/PasswordInput'
 
 const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY?.trim() || ''
 const CAPTCHA_ALWAYS = import.meta.env.VITE_CAPTCHA_ALWAYS === 'true'
@@ -341,7 +342,16 @@ function LoginPage() {
               </div>
             ))}
           </div>
-          <p className={'login-hero-footer'}>THE SOFTWARE ENGINEERS LTD.</p>
+          <p className={'login-hero-footer'}>
+            <a
+              href={'https://www.tse.bd/'}
+              target={'_blank'}
+              rel={'noopener noreferrer'}
+              className={'login-hero-footer-link'}
+            >
+              THE SOFTWARE ENGINEERS LTD.
+            </a>
+          </p>
         </div>
       </section>
 
@@ -358,7 +368,7 @@ function LoginPage() {
             Sign in to your secure management workspace.
           </p>
 
-          <form onSubmit={handleSubmit} noValidate>
+          <form onSubmit={handleSubmit} autoComplete={'off'} noValidate>
             <div className={'login-field'}>
               <label className={'login-label'} htmlFor={'username'}>
                 username
@@ -397,7 +407,6 @@ function LoginPage() {
                 <input
                   id={'password'}
                   name={'password'}
-                  type={showPassword ? 'text' : 'password'}
                   className={[
                     'login-input',
                     'login-input-password',
@@ -406,15 +415,14 @@ function LoginPage() {
                     .filter(Boolean)
                     .join(' ')}
                   value={values.password}
-                  autoComplete={'current-password'}
                   aria-invalid={Boolean(errors.password)}
                   onChange={handleChange}
+                  {...getPasswordInputProps(showPassword)}
                 />
                 <button
                   type={'button'}
                   className={'login-password-toggle'}
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  title={showPassword ? 'Hide password' : 'Show password'}
                   onClick={() => setShowPassword((current) => !current)}
                 >
                   <EyeIcon hidden={showPassword} />

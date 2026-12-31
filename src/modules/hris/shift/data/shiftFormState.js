@@ -1,11 +1,12 @@
 /** @file Shared dependent-field behavior for Shift create and edit pages. */
 export const shiftFieldMap = {
-  buId: 'BU_ID', shiftTitle: 'SHIFT_TITLE', shiftStartTime: 'SHIFT_START_TIME',
+  bgId: 'BG_ID', buId: 'BU_ID', shiftTitle: 'SHIFT_TITLE', shiftStartTime: 'SHIFT_START_TIME',
   shiftEndTime: 'SHIFT_END_TIME', applyLateIn: 'APPLY_LATE_IN', lateInDays: 'LATE_IN_DAYS',
   lateInDeduction: 'LATE_IN_DEDUCTION', applyEarlyOut: 'APPLY_EARLY_OUT',
   earlyOutDays: 'EARLY_OUT_DAYS', earlyOutDeduction: 'EARLY_OUT_DEDUCTION',
   weekendDays: 'WEEKEND', graceTimeMinutes: 'GRACE_TIME_MINUTES',
   allowLateInMsg: 'ALLOW_LATE_IN_MSG', allowEarlyOutMsg: 'ALLOW_EARLY_OUT_MSG',
+  lateInMessage: 'LATE_IN_MESSAGE', earlyOutMessage: 'EARLY_OUT_MESSAGE',
   attnInOutPolicy: 'ATTN_IN_OUT_POLICY', startBefore: 'START_BEFORE', closeAfter: 'CLOSE_AFTER',
   notAllowAttn: 'NOT_ALLOW_ATTN', inTimeStart: 'IN_TIME_START', inTimeClose: 'IN_TIME_CLOSE',
   outTimeStart: 'OUT_TIME_START', outTimeClose: 'OUT_TIME_CLOSE',
@@ -21,7 +22,12 @@ export function getShiftValuePatch(name, nextValue) {
       LATE_IN_DAYS: '',
       LATE_IN_DEDUCTION: '',
       ALLOW_LATE_IN_MSG: '0',
+      LATE_IN_MESSAGE: '',
     })
+  }
+
+  if (name === 'ALLOW_LATE_IN_MSG' && nextValue === '0') {
+    patch.LATE_IN_MESSAGE = ''
   }
 
   if (name === 'APPLY_EARLY_OUT' && nextValue === '0') {
@@ -29,7 +35,12 @@ export function getShiftValuePatch(name, nextValue) {
       EARLY_OUT_DAYS: '',
       EARLY_OUT_DEDUCTION: '',
       ALLOW_EARLY_OUT_MSG: '0',
+      EARLY_OUT_MESSAGE: '',
     })
+  }
+
+  if (name === 'ALLOW_EARLY_OUT_MSG' && nextValue === '0') {
+    patch.EARLY_OUT_MESSAGE = ''
   }
 
   if (name === 'ATTN_IN_OUT_POLICY' && nextValue === '0') {

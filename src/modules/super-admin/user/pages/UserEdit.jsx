@@ -34,11 +34,6 @@ import {
   syncEmployeeHistoryRows,
 } from '../data/userEmployeeHistory'
 import {
-  filterUserTypesByBusinessUnit,
-  isUserTypeAvailableForBusinessUnit,
-  loadUserTypeBusinessUnitOptions,
-} from '../data/userTypeBusinessUnitOptions'
-import {
   USER_TABLE,
   createInitialUserValues,
   getConfirmPasswordError,
@@ -81,8 +76,6 @@ function UserEdit() {
   const [activeAssignments, setActiveAssignments] = useState([])
   const [auditLog, setAuditLog] = useState(null)
   const [employeesLoading, setEmployeesLoading] = useState(true)
-  const [userTypeOptions, setUserTypeOptions] = useState([])
-  const [userTypesLoading, setUserTypesLoading] = useState(true)
   const [errors, setErrors] = useState({})
   const [message, setMessage] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -98,7 +91,6 @@ function UserEdit() {
 
     Promise.all([
       usersApi.get(userId),
-      loadUserTypeBusinessUnitOptions().catch(() => []),
       employeesApi.list(empParams),
       employeesApi.list().catch(() => []),
       usersApi.list().catch(() => []),
@@ -107,7 +99,7 @@ function UserEdit() {
       businessUnitsApi.list().catch(() => []),
       userAssignmentsApi.getActiveEmployeeAssignments().catch(() => []),
     ])
-      .then(async ([user, userTypes, scopedEmployees, allEmployees, allUsers, employeeHistory, unitAssignments, units, assignments]) => {
+      .then(async ([user, scopedEmployees, allEmployees, allUsers, employeeHistory, unitAssignments, units, assignments]) => {
         const employees = scopedEmployees
         const unit = user.buId ? await businessUnitsApi.get(user.buId).catch(() => null) : null
         if (!active) return
@@ -138,14 +130,8 @@ function UserEdit() {
           DESIG_ID: activeHistoryRow?.DESIG_ID || mapped.DESIG_ID || '',
         }
 
-        const mappedWithEligibleUserType = isUserTypeAvailableForBusinessUnit(
-          userTypes,
-          mappedWithEmployee.USER_TYPE_ID,
-          mappedWithEmployee.BU_ID,
-        ) ? mappedWithEmployee : { ...mappedWithEmployee, USER_TYPE_ID: '' }
-
-        setValues(mappedWithEligibleUserType)
-        setOriginalValues(mappedWithEligibleUserType)
+        setValues(mappedWithEmployee)
+        setOriginalValues(mappedWithEmployee)
         setEmployeeRows(nextEmployeeRows)
         setOriginalEmployeeRows(nextEmployeeRows)
         setBusinessUnitRows(nextBusinessUnitRows)
@@ -159,14 +145,12 @@ function UserEdit() {
             .filter(Boolean),
         )
         setAuditLog(buildUserAuditLog(user, allUsers, allEmployees))
-        setUserTypeOptions(userTypes)
       })
       .catch((error) => {
         if (active) setMessage(getApiErrorMessage(error, 'Unable to load User.'))
       })
       .finally(() => {
         if (active) {
-          setUserTypesLoading(false)
           setEmployeesLoading(false)
         }
       })
@@ -262,16 +246,18 @@ function UserEdit() {
           ? nextValue
           : values.TO_DATE
 
+    if ((name === 'DATA_PERMISSION' || name === 'STATUS') && values.IS_ADMIN !== 'false') {
+      return
+    }
+
     setValues((current) => ({
       ...current,
       [name]: nextValue,
+      ...(name === 'IS_ADMIN' && nextValue === 'true'
+        ? { DATA_PERMISSION: 'All Data', STATUS: '1' }
+        : {}),
       ...(name === 'BG_ID' ? { BU_ID: '', ROLE_ID: '' } : {}),
       ...(name === 'BU_ID' ? { ROLE_ID: '' } : {}),
-      ...(name === 'BG_ID' || (name === 'BU_ID' && !isUserTypeAvailableForBusinessUnit(
-        userTypeOptions,
-        current.USER_TYPE_ID,
-        nextValue,
-      )) ? { USER_TYPE_ID: '' } : {}),
       ...(name === 'FROM_DATE' && !current.TO_DATE
         ? { TO_DATE: getUserValidityToDate(nextValue) }
         : {}),
@@ -305,6 +291,9 @@ function UserEdit() {
       }
     }
     if (name === 'STATUS') setEmployeeRows((current) => applyUserStatusToEmployeeRows(current, nextValue))
+    if (name === 'IS_ADMIN' && nextValue === 'true') {
+      setEmployeeRows((current) => applyUserStatusToEmployeeRows(current, '1'))
+    }
 
     const nextPassword = name === 'PASSWORD' ? nextValue : values.PASSWORD
     const nextConfirmPassword = name === 'CONFIRM_PASSWORD' ? nextValue : values.CONFIRM_PASSWORD
@@ -327,7 +316,6 @@ function UserEdit() {
         : {}),
       ...(name === 'BG_ID' ? { BU_ID: undefined, ROLE_ID: undefined } : {}),
       ...(name === 'BU_ID' ? { ROLE_ID: undefined } : {}),
-      ...((name === 'BG_ID' || name === 'BU_ID') ? { USER_TYPE_ID: undefined } : {}),
       ...((name === 'FROM_DATE' || name === 'TO_DATE') ? { FROM_DATE: undefined, TO_DATE: undefined } : {}),
     }))
   }
@@ -352,6 +340,7 @@ function UserEdit() {
 
     try {
       await usersApi.update(userId, mapUserToApi(result.values, selectedEmployee))
+      window.dispatchEvent(new Event('cloud-erp:menus-updated'))
       try {
         await userAssignmentsApi.saveBusinessUnits(
           userId,
@@ -371,7 +360,7 @@ function UserEdit() {
         businessGroup: 'BG_ID', businessUnit: 'BU_ID', email: 'EMAIL', mobileNo: 'MOBILE_NO',
         password: 'PASSWORD', fromDate: 'FROM_DATE', toDate: 'TO_DATE',
         validFromDate: 'FROM_DATE', validToDate: 'TO_DATE', roleId: 'ROLE_ID',
-        userTypeId: 'USER_TYPE_ID', androidId: 'ANDROID_ID',
+        androidId: 'ANDROID_ID', dataPermission: 'DATA_PERMISSION', isAdmin: 'IS_ADMIN',
       }))
     } finally {
       setSubmitting(false)
@@ -392,7 +381,6 @@ function UserEdit() {
   const selectedOption = resolveOptionForId(values.EMPLOYEE_ID)
   const employeeDisplayValue =
     selectedOption?.label || activeEmployeeRow?.DISPLAY_NAME || ''
-  const visibleUserTypeOptions = filterUserTypesByBusinessUnit(userTypeOptions, values.BU_ID)
 
   const removeBusinessUnit = (indexToRemove) => {
     const removed = businessUnitRows[indexToRemove]
@@ -418,8 +406,6 @@ function UserEdit() {
         businessUnitReadOnly
         roleOptions={roleOptions}
         rolesLoading={rolesLoading}
-        userTypeOptions={visibleUserTypeOptions}
-        userTypesLoading={userTypesLoading}
         employeeOptions={employeeOptions}
         employeesLoading={employeesLoading}
         employeeDisplayValue={employeeDisplayValue}

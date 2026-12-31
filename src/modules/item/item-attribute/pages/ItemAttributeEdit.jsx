@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { getApiErrorMessage } from '../../../../api/errors'
 import useAuth from '../../../../auth/useAuth'
+import useMenuPermissions from '../../../../auth/useMenuPermissions'
 import FormPage from '../../../../components/shared/FormPage'
 import { showError, showSuccess } from '../../../../components/shared/actionAlerts'
 import { employeesApi } from '../../../hris/employee-information/api/employeeApi'
@@ -24,6 +25,7 @@ function ItemAttributeEdit() {
   const { id } = useParams()
   const navigate = useNavigate()
   const { session } = useAuth()
+  const { canBulkEntry, canView, canList } = useMenuPermissions(listPath)
   const sessionGroupId = String(session?.bgId ?? session?.businessGroupId ?? '').trim()
   const sessionBuId = String(session?.buId ?? session?.businessUnitId ?? '').trim()
 
@@ -139,7 +141,11 @@ function ItemAttributeEdit() {
       const payload = mapItemAttributeToApi(submitValues, originalRecord)
       await itemAttributeApi.update(id, payload)
       showSuccess('Item Attribute updated successfully!')
-      navigate(listPath)
+      if (canList) {
+        navigate(listPath)
+      } else if (canView) {
+        navigate(`${listPath}/${id}/view`)
+      }
     } catch (err) {
       const msg = getApiErrorMessage(err, 'Unable to update item attribute.')
       showError(msg)
@@ -163,7 +169,7 @@ function ItemAttributeEdit() {
 
   if (loading) {
     return (
-      <FormPage title={'Edit Item Attribute'} listTo={listPath} hideCreate hideActions>
+      <FormPage title={'Edit Item Attribute'} listTo={canList ? listPath : undefined} hideCreate hideActions>
         <div className={'py-12 text-center text-xs text-gray-500'}>
           Loading attribute data...
         </div>
@@ -174,8 +180,8 @@ function ItemAttributeEdit() {
   return (
     <FormPage
       title={`Edit Item Attribute: ${values.ATTRIBUTE_NAME || ''}`}
-      listTo={listPath}
-      actions={[{ label: 'Bulk Entry', to: `${listPath}/bulk-create`, variant: 'primary' }]}
+      listTo={canList ? listPath : undefined}
+      actions={canBulkEntry ? [{ label: 'Bulk Entry', to: `${listPath}/bulk-create`, variant: 'primary' }] : []}
       submitLabel={'Update'}
       hideCreate
       hideActions
@@ -192,7 +198,7 @@ function ItemAttributeEdit() {
         onChange={handleChange}
         onSubmit={handleSubmit}
         onReset={handleReset}
-        onCancel={() => navigate(listPath)}
+        onCancel={canList ? () => navigate(listPath) : undefined}
       />
     </FormPage>
   )

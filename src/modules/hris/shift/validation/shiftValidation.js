@@ -1,4 +1,4 @@
-﻿/**
+/**
  * @file Backend-facing data contract and client validation for Shift.
  * Sections: exact table constant, initial values, normalization, and rules.
  * Keep spreadsheet table/column identifiers exact and return { values, errors, isValid }.
@@ -15,6 +15,7 @@ export const weekendDropdownOptions = [
 ];
 
 export const initialShiftValues = {
+  BG_ID: "",
   BU_ID: "",
   SHIFT_TITLE: "",
   SHIFT_START_TIME: "",
@@ -28,7 +29,9 @@ export const initialShiftValues = {
   WEEKEND: "Friday",
   GRACE_TIME_MINUTES: "15",
   ALLOW_LATE_IN_MSG: "0",
+  LATE_IN_MESSAGE: "",
   ALLOW_EARLY_OUT_MSG: "0",
+  EARLY_OUT_MESSAGE: "",
   ATTN_IN_OUT_POLICY: "0",
   START_BEFORE: "",
   CLOSE_AFTER: "",
@@ -54,6 +57,7 @@ const isNonNegativeDecimal = (value) =>
 export function validateShift(inputValues) {
   const values = {
     ...inputValues,
+    BG_ID: String(inputValues.BG_ID ?? "").trim(),
     BU_ID: String(inputValues.BU_ID ?? "").trim(),
     SHIFT_TITLE: String(inputValues.SHIFT_TITLE ?? "").trim(),
     SHIFT_START_TIME: String(inputValues.SHIFT_START_TIME ?? "").trim(),
@@ -73,8 +77,10 @@ export function validateShift(inputValues) {
     ).trim(),
     ALLOW_LATE_IN_MSG:
       String(inputValues.ALLOW_LATE_IN_MSG) === "1" ? "1" : "0",
+    LATE_IN_MESSAGE: String(inputValues.LATE_IN_MESSAGE ?? "").trim(),
     ALLOW_EARLY_OUT_MSG:
       String(inputValues.ALLOW_EARLY_OUT_MSG) === "1" ? "1" : "0",
+    EARLY_OUT_MESSAGE: String(inputValues.EARLY_OUT_MESSAGE ?? "").trim(),
     ATTN_IN_OUT_POLICY:
       String(inputValues.ATTN_IN_OUT_POLICY) === "1" ? "1" : "0",
     START_BEFORE: String(inputValues.START_BEFORE ?? "").trim(),
@@ -95,7 +101,6 @@ export function validateShift(inputValues) {
   };
   const errors = {};
 
-  if (!values.BU_ID) errors.BU_ID = "Business Unit is required.";
   if (!values.SHIFT_TITLE) {
     errors.SHIFT_TITLE = "Shift Title is required.";
   } else if (values.SHIFT_TITLE.length < 2) {
@@ -149,6 +154,27 @@ export function validateShift(inputValues) {
       errors.EARLY_OUT_DEDUCTION =
         "Early Out Deduction must be greater than 0 and no more than 1.";
     }
+  }
+
+  if (values.APPLY_LATE_IN === "1" && values.ALLOW_LATE_IN_MSG === "1") {
+    if (!values.LATE_IN_MESSAGE) {
+      errors.LATE_IN_MESSAGE = "Late In Message is required.";
+    } else if (values.LATE_IN_MESSAGE.length > 500) {
+      errors.LATE_IN_MESSAGE = "Late In Message must not exceed 500 characters.";
+    }
+  } else {
+    values.LATE_IN_MESSAGE = "";
+  }
+
+  if (values.APPLY_EARLY_OUT === "1" && values.ALLOW_EARLY_OUT_MSG === "1") {
+    if (!values.EARLY_OUT_MESSAGE) {
+      errors.EARLY_OUT_MESSAGE = "Early Out Message is required.";
+    } else if (values.EARLY_OUT_MESSAGE.length > 500) {
+      errors.EARLY_OUT_MESSAGE =
+        "Early Out Message must not exceed 500 characters.";
+    }
+  } else {
+    values.EARLY_OUT_MESSAGE = "";
   }
 
   if (!values.WEEKEND) errors.WEEKEND = "Weekend is required.";

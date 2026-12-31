@@ -1,4 +1,4 @@
-﻿/**
+/**
  * @file Reusable option and temporary reference data for User.
  * Sections: exported option collections and lookup records consumed by pages/forms.
  * Replace temporary collections with API-shaped data without changing consumer contracts unnecessarily.
@@ -23,9 +23,4 @@ export const designationOptions = [
 export const roleOptions = [
   { value: '1', label: 'Super Admin' },
   { value: '2', label: 'Administrator' },
-]
-
-export const userTypeOptions = [
-  { value: '1', label: 'Admin User' },
-  { value: '2', label: 'Employee User' },
 ]

@@ -5,6 +5,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { getApiErrorMessage } from '../../../../api/errors'
 import { showError, showSuccess } from '../../../../components/shared/actionAlerts'
+import SearchableMultiSelect from '../../../../components/shared/SearchableMultiSelect'
+import SearchableSelect from '../../../../components/shared/SearchableSelect'
 import { departmentsApi } from '../../department/api/departmentApi'
 import { designationDepartmentMappingsApi } from '../../designation-department-mapping/api/designationDepartmentMappingApi'
 import { designationsApi } from '../../designation/api/designationApi'
@@ -17,6 +19,15 @@ import { afmLookupApi } from '../../../accounts/afm-lookup/api/afmLookupApi'
 import { paymentTypeMappingApi } from '../../../accounts/payment-type-mapping/api/paymentTypeMappingApi'
 import { userLocationApi } from '../../../accounts/user-location/api/userLocationApi'
 import { voucherTypeMappingApi } from '../../../accounts/voucher-type-mapping/api/voucherTypeMappingApi'
+import { itemAttributeApi } from '../../../item/item-attribute/api/itemAttributeApi'
+import { itemBrandApi } from '../../../item/item-brand/api/itemBrandApi'
+import { itemCategoryApi } from '../../../item/item-category/api/itemCategoryApi'
+import { itemSpecificationApi } from '../../../item/item-specification/api/itemSpecificationApi'
+import { itemStoreApi } from '../../../item/item-store/api/itemStoreApi'
+import { itemStoreEmployeeMapApi } from '../../../item/item-store/api/itemStoreEmployeeMapApi'
+import { itemUomsApi } from '../../../item/item-uom/api/itemUomApi'
+import { itemWarehouseApi } from '../../../item/item-warehouse/api/itemWarehouseApi'
+import { itemWarehouseEmployeeMapApi } from '../../../item/item-warehouse/api/itemWarehouseEmployeeMapApi'
 import { hrGlobalSettingsApi } from '../api/hrGlobalSettingsApi'
 
 const MODAL_MODE_CONFIG = {
@@ -55,7 +66,7 @@ const MODAL_MODE_CONFIG = {
     duplicateShortCheck: true,
     hideMasterSection: true,
     hideModalTitle: true,
-    masterValue: 'HRIS Configure Data',
+    masterValue: 'HRIS Settings',
   },
   'hr-desig': {
     masterLabel: 'Configure Section',
@@ -70,7 +81,7 @@ const MODAL_MODE_CONFIG = {
     duplicateShortCheck: true,
     hideMasterSection: true,
     hideModalTitle: true,
-    masterValue: 'HRIS Configure Data',
+    masterValue: 'HRIS Settings',
   },
   'hr-edu-level': {
     masterLabel: 'Section',
@@ -85,23 +96,27 @@ const MODAL_MODE_CONFIG = {
     duplicateShortCheck: true,
     hideMasterSection: true,
     hideModalTitle: true,
-    masterValue: 'Education and Degree',
+    masterValue: 'HRIS Settings',
   },
   'hr-edu-level-degree-map': {
     masterLabel: 'Section',
     masterCodeLabel: 'Target Table',
     sectionLabel: 'Degree & Education Level Maps',
-    valueLabel: 'Degree Name',
-    valueCodeLabel: 'Short Name',
     parentLabel: 'Level of Education',
+    valueLabel: 'Degree',
+    parentIdField: 'hrEduLevelId',
+    childIdField: 'degreeName',
+    parentItemKey: 'levelName',
+    childItemKey: 'degreeName',
+    isPairMap: true,
+    searchableParent: true,
+    multiSelectChild: true,
+    creatableChild: true,
+    uniqueChildGlobally: true,
     valueMaxLength: 50,
-    codeMaxLength: 100,
-    codeMinLength: 2,
-    codePlaceholder: 'e.g. SSC',
-    duplicateShortCheck: true,
     hideMasterSection: true,
     hideModalTitle: true,
-    masterValue: 'Education and Degree',
+    masterValue: 'HRIS Settings',
   },
   'hr-dept-desig-map': {
     masterLabel: 'Configure Section',
@@ -114,9 +129,11 @@ const MODAL_MODE_CONFIG = {
     parentItemKey: 'deptName',
     childItemKey: 'desigName',
     isPairMap: true,
+    searchableParent: true,
+    multiSelectChild: true,
     hideMasterSection: true,
     hideModalTitle: true,
-    masterValue: 'HRIS Configure Data',
+    masterValue: 'HRIS Settings',
   },
   'hr-leave-type': {
     masterLabel: 'Section',
@@ -132,7 +149,7 @@ const MODAL_MODE_CONFIG = {
     duplicateShortCheck: true,
     hideMasterSection: true,
     hideModalTitle: true,
-    masterValue: 'Leave Settings',
+    masterValue: 'HRIS Settings',
   },
   'asset-lookup': {
     masterLabel: 'Asset Lookup Type',
@@ -167,6 +184,8 @@ const MODAL_MODE_CONFIG = {
     parentItemKey: 'paymentTypeName',
     childItemKey: 'paymentThroughName',
     isPairMap: true,
+    searchableParent: true,
+    multiSelectChild: true,
     hideMasterSection: true,
     hideModalTitle: true,
     masterValue: 'Accounts Settings',
@@ -182,6 +201,8 @@ const MODAL_MODE_CONFIG = {
     parentItemKey: 'voucherTypeName',
     childItemKey: 'paymentTypeName',
     isPairMap: true,
+    searchableParent: true,
+    multiSelectChild: true,
     hideMasterSection: true,
     hideModalTitle: true,
     masterValue: 'Accounts Settings',
@@ -200,6 +221,143 @@ const MODAL_MODE_CONFIG = {
     hideMasterSection: true,
     hideModalTitle: true,
     masterValue: 'Accounts Settings',
+  },
+  'item-specification': {
+    masterLabel: 'Item Section',
+    masterCodeLabel: 'Target Table',
+    sectionLabel: 'Item Specifications',
+    valueLabel: 'Specification Name',
+    valueMaxLength: 150,
+    hideValueCode: true,
+    hideMasterSection: true,
+    hideModalTitle: true,
+    masterValue: 'Item Settings',
+  },
+  'item-attribute': {
+    masterLabel: 'Item Section',
+    masterCodeLabel: 'Target Table',
+    sectionLabel: 'Item Attributes',
+    valueLabel: 'Attribute Name',
+    valueCodeLabel: 'Attribute Code',
+    valueMinLength: 1,
+    valueMaxLength: 150,
+    codeMaxLength: 50,
+    codeMinLength: 0,
+    codePlaceholder: 'Auto (e.g. ATTR-00001)',
+    duplicateShortCheck: true,
+    hideMasterSection: true,
+    hideModalTitle: true,
+    masterValue: 'Item Settings',
+  },
+  'item-category': {
+    masterLabel: 'Item Section',
+    masterCodeLabel: 'Target Table',
+    sectionLabel: 'Item Categories',
+    valueLabel: 'Category Name',
+    valueCodeLabel: 'Category Code',
+    valueMinLength: 2,
+    valueMaxLength: 150,
+    codeMaxLength: 50,
+    codeMinLength: 0,
+    codePlaceholder: 'Auto (e.g. CAT-00001)',
+    duplicateShortCheck: true,
+    hideMasterSection: true,
+    hideModalTitle: true,
+    masterValue: 'Item Settings',
+  },
+  'item-uom': {
+    masterLabel: 'Item Section',
+    masterCodeLabel: 'Target Table',
+    sectionLabel: 'Unit of measurement (UOM)',
+    valueLabel: 'Unit Name',
+    valueMinLength: 2,
+    valueMaxLength: 50,
+    hideValueCode: true,
+    hideMasterSection: true,
+    hideModalTitle: true,
+    masterValue: 'Item Settings',
+  },
+  'item-brand': {
+    masterLabel: 'Item Section',
+    masterCodeLabel: 'Target Table',
+    sectionLabel: 'Item Brands',
+    valueLabel: 'Brand Name',
+    valueCodeLabel: 'Brand Code',
+    valueMinLength: 2,
+    valueMaxLength: 150,
+    codeMaxLength: 50,
+    codeMinLength: 0,
+    codePlaceholder: 'Auto (e.g. BRD-00001)',
+    duplicateShortCheck: true,
+    hideMasterSection: true,
+    hideModalTitle: true,
+    masterValue: 'Item Settings',
+  },
+  'item-store': {
+    masterLabel: 'Item Section',
+    masterCodeLabel: 'Target Table',
+    sectionLabel: 'Item Stores',
+    valueLabel: 'Store Name',
+    valueCodeLabel: 'Store Code',
+    valueMinLength: 2,
+    valueMaxLength: 150,
+    codeMaxLength: 50,
+    codeMinLength: 0,
+    codePlaceholder: 'Auto (e.g. STR-00001)',
+    duplicateShortCheck: true,
+    hideMasterSection: true,
+    hideModalTitle: true,
+    masterValue: 'Item Settings',
+  },
+  'item-warehouse': {
+    masterLabel: 'Item Section',
+    masterCodeLabel: 'Target Table',
+    sectionLabel: 'Item Warehouses',
+    valueLabel: 'Warehouse Name',
+    valueCodeLabel: 'Warehouse Code',
+    valueMinLength: 2,
+    valueMaxLength: 150,
+    codeMaxLength: 50,
+    codeMinLength: 0,
+    codePlaceholder: 'Auto (e.g. WH-00001)',
+    duplicateShortCheck: true,
+    hideMasterSection: true,
+    hideModalTitle: true,
+    masterValue: 'Item Settings',
+  },
+  'item-store-empl-map': {
+    masterLabel: 'Item Section',
+    masterCodeLabel: 'Target Table',
+    sectionLabel: 'Assign Employee to Store',
+    parentLabel: 'Store',
+    valueLabel: 'Employee',
+    parentIdField: 'storeId',
+    childIdField: 'employeeId',
+    parentItemKey: 'storeName',
+    childItemKey: 'employeeName',
+    isPairMap: true,
+    searchableParent: true,
+    multiSelectChild: true,
+    hideMasterSection: true,
+    hideModalTitle: true,
+    masterValue: 'Item Settings',
+  },
+  'item-warehouse-empl-map': {
+    masterLabel: 'Item Section',
+    masterCodeLabel: 'Target Table',
+    sectionLabel: 'Assign Employee To Warehouse',
+    parentLabel: 'Warehouse',
+    valueLabel: 'Employee',
+    parentIdField: 'warehouseId',
+    childIdField: 'employeeId',
+    parentItemKey: 'warehouseName',
+    childItemKey: 'employeeName',
+    isPairMap: true,
+    searchableParent: true,
+    multiSelectChild: true,
+    hideMasterSection: true,
+    hideModalTitle: true,
+    masterValue: 'Item Settings',
   },
 }
 
@@ -224,6 +382,28 @@ function createEmptyModalRow(sortOrder = 1) {
   }
 }
 
+function expandMultiChildPairRows(pairRows, existingRecords, parentField, childField) {
+  const existingIdByPair = new Map(
+    (Array.isArray(existingRecords) ? existingRecords : [])
+      .filter((r) => r?.[parentField] != null && r?.[childField] != null && r?.id != null)
+      .map((r) => [`${r[parentField]}::${r[childField]}`, Number(r.id)]),
+  )
+  return pairRows.flatMap((row) => {
+    const parentId = Number(row.HR_EDU_LEVEL_ID)
+    const statusVal = Number(row.STATUS ?? '1')
+    return String(row.DESIG_ID || '')
+      .split(',')
+      .map((v) => v.trim())
+      .filter(Boolean)
+      .map((childId) => ({
+        id: existingIdByPair.get(`${parentId}::${childId}`) ?? null,
+        [parentField]: parentId,
+        [childField]: Number(childId),
+        status: statusVal,
+      }))
+  })
+}
+
 function buildInitialRows(
   dbRecords = [],
   checkedNames = [],
@@ -234,6 +414,8 @@ function buildInitialRows(
 ) {
   const {
     isPairMap = false,
+    multiSelectChild = false,
+    creatableChild = false,
     parentIdField = 'deptId',
     childIdField = 'desigId',
     parentItemKey = 'deptName',
@@ -268,51 +450,97 @@ function buildInitialRows(
       ]),
   )
 
-  const rows = sortedDb.map((rec, idx) => {
-    const valueText = String(
-      rec.categoryValue ??
-        rec.value ??
-        rec.location ??
-        rec.departmentName ??
-        rec.designationName ??
-        rec.eduLevelName ??
-        rec.levelOfEdu ??
-        rec.degreeName ??
-        rec.leaveTypeName ??
-        '',
-    )
-    const fixedCode =
-      String(rec.leaveTypeCode ?? '').trim() ||
-      fixedCodeByEntityName.get(valueText.trim().toLowerCase()) ||
-      ''
-    const rawParentId =
-      rec.hrEduLevelId ?? rec.levelOfEduId ?? (isPairMap ? rec[parentIdField] : rec.deptId)
-    const rawChildId = isPairMap ? rec[childIdField] : rec.desigId
-    return {
-      _key: nextModalRowKey(),
-      ID: rec.id != null ? String(rec.id) : '',
-      HR_EDU_LEVEL_ID: rawParentId != null ? String(rawParentId) : '',
-      DESIG_ID: rawChildId != null ? String(rawChildId) : '',
-      CATEGORY_VALUE: valueText,
-      FIXED_CODE: fixedCode,
-      CATEGORY_VALUE_CODE: String(
-        rec.categoryValueCode ?? rec.valueCode ?? rec.shortName ?? '',
-      ),
-      SORT_ORDER: rec.sortOrder != null ? String(Math.floor(Number(rec.sortOrder)) || idx + 1) : String(idx + 1),
-      STATUS: rec.status != null ? String(rec.status) : '1',
-      IN_USE: Boolean(rec.inUse),
-    }
-  })
+  const rows =
+    isPairMap && multiSelectChild
+      ? (() => {
+          const grouped = new Map()
+          sortedDb.forEach((rec) => {
+            const rawPId = rec?.[parentIdField] ?? rec?.hrEduLevelId ?? rec?.levelOfEduId
+            const pId = rawPId != null ? String(rawPId) : ''
+            const cId = rec?.[childIdField] != null ? String(rec[childIdField]).trim() : ''
+            if (!pId && !cId) return
+            if (!grouped.has(pId)) {
+              grouped.set(pId, {
+                parentId: pId,
+                childIds: [],
+                statuses: [],
+                inUse: false,
+              })
+            }
+            const entry = grouped.get(pId)
+            if (cId && !entry.childIds.includes(cId)) entry.childIds.push(cId)
+            entry.statuses.push(String(rec?.status ?? 1))
+            if (rec?.inUse) entry.inUse = true
+          })
+          return Array.from(grouped.values()).map((entry, idx) => ({
+            _key: nextModalRowKey(),
+            ID: entry.parentId,
+            HR_EDU_LEVEL_ID: entry.parentId,
+            DESIG_ID: entry.childIds.join(','),
+            CATEGORY_VALUE: '',
+            FIXED_CODE: '',
+            CATEGORY_VALUE_CODE: '',
+            SORT_ORDER: String(idx + 1),
+            STATUS: entry.statuses.includes('1') ? '1' : entry.statuses[0] || '1',
+            IN_USE: entry.inUse,
+          }))
+        })()
+      : sortedDb.map((rec, idx) => {
+          const valueText = String(
+            rec.categoryValue ??
+              rec.value ??
+              rec.location ??
+              rec.specName ??
+              rec.attributeName ??
+              rec.categoryName ??
+              rec.unitName ??
+              rec.brandName ??
+              rec.storeName ??
+              rec.warehouseName ??
+              rec.departmentName ??
+              rec.designationName ??
+              rec.eduLevelName ??
+              rec.levelOfEdu ??
+              rec.degreeName ??
+              rec.leaveTypeName ??
+              '',
+          )
+          const fixedCode =
+            String(rec.leaveTypeCode ?? '').trim() ||
+            fixedCodeByEntityName.get(valueText.trim().toLowerCase()) ||
+            ''
+          const rawParentId =
+            rec.hrEduLevelId ?? rec.levelOfEduId ?? (isPairMap ? rec[parentIdField] : rec.deptId)
+          const rawChildId = isPairMap ? rec[childIdField] : rec.desigId
+          return {
+            _key: nextModalRowKey(),
+            ID: rec.id != null ? String(rec.id) : '',
+            HR_EDU_LEVEL_ID: rawParentId != null ? String(rawParentId) : '',
+            DESIG_ID: rawChildId != null ? String(rawChildId) : '',
+            CATEGORY_VALUE: valueText,
+            FIXED_CODE: fixedCode,
+            CATEGORY_VALUE_CODE: String(
+              rec.categoryValueCode ?? rec.valueCode ?? rec.shortName ?? rec.attributeCode ?? rec.categoryCode ?? rec.brandCode ?? rec.storeCode ?? rec.warehouseCode ?? '',
+            ),
+            SORT_ORDER: rec.sortOrder != null ? String(Math.floor(Number(rec.sortOrder)) || idx + 1) : String(idx + 1),
+            STATUS: rec.status != null ? String(rec.status) : '1',
+            IN_USE: Boolean(rec.inUse),
+          }
+        })
 
   const itemByTypeName = new Map(
     (Array.isArray(blockItems) ? blockItems : []).map((item) => [item.typeName, item]),
   )
   const presentKeys = new Set(rows.map((r) => r.CATEGORY_VALUE.trim().toLowerCase()))
-  const presentPairs = new Set(
-    rows
-      .filter((r) => r.HR_EDU_LEVEL_ID && r.DESIG_ID)
-      .map((r) => `${r.HR_EDU_LEVEL_ID}::${r.DESIG_ID}`),
-  )
+  const presentPairs = new Set()
+  rows.forEach((r) => {
+    if (!r.HR_EDU_LEVEL_ID || !r.DESIG_ID) return
+    String(r.DESIG_ID)
+      .split(',')
+      .map((v) => v.trim())
+      .filter(Boolean)
+      .forEach((cid) => presentPairs.add(`${r.HR_EDU_LEVEL_ID}::${cid.toLowerCase()}`))
+  })
   let maxOrder = rows.reduce((max, r) => Math.max(max, Number(r.SORT_ORDER) || 0), 0)
 
   checkedNames.forEach((name) => {
@@ -324,12 +552,28 @@ function buildInitialRows(
         ? parentIdByLabel.get(String(parentName).trim().toLowerCase()) || ''
         : ''
       const resolvedChildId = childName
-        ? childIdByLabel.get(String(childName).trim().toLowerCase()) || ''
+        ? childIdByLabel.get(String(childName).trim().toLowerCase()) ||
+          (creatableChild ? String(childName).trim() : '')
         : ''
       if (!resolvedParentId && !resolvedChildId) return
-      const pairKey = `${resolvedParentId}::${resolvedChildId}`
+      const pairKey = `${resolvedParentId}::${resolvedChildId.toLowerCase()}`
       if (resolvedParentId && resolvedChildId && presentPairs.has(pairKey)) return
       if (resolvedParentId && resolvedChildId) presentPairs.add(pairKey)
+      if (multiSelectChild && resolvedParentId) {
+        const existingParentRow = rows.find((r) => r.HR_EDU_LEVEL_ID === resolvedParentId)
+        if (existingParentRow) {
+          if (resolvedChildId) {
+            const currentIds = String(existingParentRow.DESIG_ID || '')
+              .split(',')
+              .map((v) => v.trim())
+              .filter(Boolean)
+            if (!currentIds.includes(resolvedChildId)) {
+              existingParentRow.DESIG_ID = [...currentIds, resolvedChildId].join(',')
+            }
+          }
+          return
+        }
+      }
       maxOrder += 1
       rows.push({
         _key: nextModalRowKey(),
@@ -423,8 +667,14 @@ function HrGlobalSettingsCategoryModal({
     valueCodeLabel,
     parentLabel,
     isPairMap = false,
+    searchableParent = false,
+    multiSelectChild = false,
+    creatableChild = false,
+    uniqueChildGlobally = false,
+    hideValueCode = false,
     hideMasterSection = false,
     hideModalTitle = false,
+    valueMinLength = 2,
     valueMaxLength,
     codeMaxLength,
     codeMinLength,
@@ -470,15 +720,45 @@ function HrGlobalSettingsCategoryModal({
         err.HR_EDU_LEVEL_ID = `${parentLabel} is required`
       }
       if (isPairMap) {
-        const childVal = String(row.DESIG_ID || '').trim()
-        if (showRequiredErrors && !childVal) {
-          err.DESIG_ID = `${valueLabel} is required`
-        } else if (parentVal && childVal) {
-          const pairKey = `${parentVal}::${childVal}`
-          if (firstSeenPair.has(pairKey)) {
-            err.DESIG_ID = `Duplicate mapping (already in row #${firstSeenPair.get(pairKey) + 1})`
-          } else {
-            firstSeenPair.set(pairKey, index)
+        if (multiSelectChild) {
+          const childIds = String(row.DESIG_ID || '')
+            .split(',')
+            .map((v) => v.trim())
+            .filter(Boolean)
+          if (showRequiredErrors && childIds.length === 0) {
+            err.DESIG_ID = `${valueLabel} is required`
+          } else if (creatableChild && valueMaxLength && childIds.some((cid) => cid.length > valueMaxLength)) {
+            const tooLong = childIds.find((cid) => cid.length > valueMaxLength)
+            err.DESIG_ID = `'${tooLong}' cannot exceed ${valueMaxLength} characters`
+          } else if ((parentVal || uniqueChildGlobally) && childIds.length > 0) {
+            const dupChild = childIds.find((cid) => {
+              const normChild = cid.toLowerCase()
+              const pairKey = uniqueChildGlobally ? normChild : `${parentVal}::${normChild}`
+              if (firstSeenPair.has(pairKey)) return true
+              firstSeenPair.set(pairKey, index)
+              return false
+            })
+            if (dupChild !== undefined) {
+              const dupKey = uniqueChildGlobally
+                ? dupChild.toLowerCase()
+                : `${parentVal}::${dupChild.toLowerCase()}`
+              const dupRowIdx = firstSeenPair.get(dupKey)
+              err.DESIG_ID = uniqueChildGlobally
+                ? `Duplicate ${valueLabel} '${dupChild}' (already in row #${dupRowIdx + 1})`
+                : `Duplicate mapping (already in row #${dupRowIdx + 1})`
+            }
+          }
+        } else {
+          const childVal = String(row.DESIG_ID || '').trim()
+          if (showRequiredErrors && !childVal) {
+            err.DESIG_ID = `${valueLabel} is required`
+          } else if (parentVal && childVal) {
+            const pairKey = `${parentVal}::${childVal}`
+            if (firstSeenPair.has(pairKey)) {
+              err.DESIG_ID = `Duplicate mapping (already in row #${firstSeenPair.get(pairKey) + 1})`
+            } else {
+              firstSeenPair.set(pairKey, index)
+            }
           }
         }
         if (Object.keys(err).length > 0) {
@@ -493,8 +773,8 @@ function HrGlobalSettingsCategoryModal({
         if (showRequiredErrors) {
           err.CATEGORY_VALUE = `${valueLabel} is required`
         }
-      } else if (trimmedName.length < 2) {
-        err.CATEGORY_VALUE = 'Must be at least 2 characters'
+      } else if (trimmedName.length < valueMinLength) {
+        err.CATEGORY_VALUE = `Must be at least ${valueMinLength} character${valueMinLength > 1 ? 's' : ''}`
       } else if (trimmedName.length > valueMaxLength) {
         err.CATEGORY_VALUE = `Cannot exceed ${valueMaxLength} characters`
       } else if (firstSeen.has(lowerName)) {
@@ -503,8 +783,8 @@ function HrGlobalSettingsCategoryModal({
         firstSeen.set(lowerName, index)
       }
 
-      const trimmedCode = String(row.CATEGORY_VALUE_CODE || '').trim()
-      if (trimmedCode) {
+      const trimmedCode = hideValueCode ? '' : String(row.CATEGORY_VALUE_CODE || '').trim()
+      if (!hideValueCode && trimmedCode) {
         if (codeMinLength > 0 && trimmedCode.length < codeMinLength) {
           err.CATEGORY_VALUE_CODE = `Must be at least ${codeMinLength} characters`
         } else if (trimmedCode.length > codeMaxLength) {
@@ -525,7 +805,30 @@ function HrGlobalSettingsCategoryModal({
     })
 
     return errs
-  }, [rows, showRequiredErrors, hasParentSelect, isPairMap, parentLabel, valueLabel, valueCodeLabel, valueMaxLength, codeMinLength, codeMaxLength, modeCfg.duplicateShortCheck])
+  }, [rows, showRequiredErrors, hasParentSelect, isPairMap, multiSelectChild, creatableChild, uniqueChildGlobally, hideValueCode, parentLabel, valueLabel, valueCodeLabel, valueMinLength, valueMaxLength, codeMinLength, codeMaxLength, modeCfg.duplicateShortCheck])
+
+  const effectiveChildOptions = useMemo(() => {
+    if (!creatableChild) return childOptions
+    const seen = new Set(
+      (Array.isArray(childOptions) ? childOptions : []).map((o) =>
+        String(o.value ?? '').trim().toLowerCase(),
+      ),
+    )
+    const extra = []
+    rows.forEach((r) => {
+      String(r.DESIG_ID || '')
+        .split(',')
+        .map((v) => v.trim())
+        .filter(Boolean)
+        .forEach((val) => {
+          const key = val.toLowerCase()
+          if (seen.has(key)) return
+          seen.add(key)
+          extra.push({ value: val, label: val })
+        })
+    })
+    return extra.length > 0 ? [...childOptions, ...extra] : childOptions
+  }, [childOptions, creatableChild, rows])
 
   if (!open || !block) return null
 
@@ -647,27 +950,48 @@ function HrGlobalSettingsCategoryModal({
               status: Number(row.STATUS ?? '1'),
             })),
           }),
-        'hr-edu-level-degree-map': () =>
-          hrEduLevelDegreeMapsApi.syncBatch({
-            rows: rows.map((row, idx) => ({
-              id: row.ID ? Number(row.ID) : null,
-              hrEduLevelId: Number(row.HR_EDU_LEVEL_ID),
-              degreeName: String(row.CATEGORY_VALUE).trim(),
-              shortName: String(row.CATEGORY_VALUE_CODE || '').trim() || null,
+        'hr-edu-level-degree-map': () => {
+          const existingByPair = new Map()
+          const existingByName = new Map()
+          ;(Array.isArray(dbRecords) ? dbRecords : []).forEach((r) => {
+            const lvl = r?.hrEduLevelId ?? r?.levelOfEduId
+            const degKey = String(r?.degreeName ?? '').trim().toLowerCase()
+            if (!degKey) return
+            if (lvl != null) existingByPair.set(`${lvl}::${degKey}`, r)
+            existingByName.set(degKey, r)
+          })
+          const expandedRows = rows
+            .flatMap((row) => {
+              const hrEduLevelId = Number(row.HR_EDU_LEVEL_ID)
+              const statusVal = Number(row.STATUS ?? '1')
+              return String(row.DESIG_ID || '')
+                .split(',')
+                .map((v) => v.trim())
+                .filter(Boolean)
+                .map((degreeName) => {
+                  const matched =
+                    existingByPair.get(`${hrEduLevelId}::${degreeName.toLowerCase()}`) ||
+                    existingByName.get(degreeName.toLowerCase())
+                  return {
+                    id: matched?.id != null ? Number(matched.id) : null,
+                    hrEduLevelId,
+                    degreeName,
+                    shortName: matched?.shortName ? String(matched.shortName).trim() : null,
+                    status: statusVal,
+                  }
+                })
+            })
+            .map((item, idx) => ({
+              ...item,
               sortOrder: idx + 1,
-              status: Number(row.STATUS ?? '1'),
-            })),
-          }),
+            }))
+          return hrEduLevelDegreeMapsApi.syncBatch({ rows: expandedRows })
+        },
         'hr-dept-desig-map': () =>
           designationDepartmentMappingsApi.syncBatch({
             bgId: numericBgId,
             buId: numericBuId,
-            rows: rows.map((row) => ({
-              id: row.ID ? Number(row.ID) : null,
-              deptId: Number(row.HR_EDU_LEVEL_ID),
-              desigId: Number(row.DESIG_ID),
-              status: Number(row.STATUS ?? '1'),
-            })),
+            rows: expandMultiChildPairRows(rows, dbRecords, 'deptId', 'desigId'),
           }),
         'hr-leave-type': () =>
           leaveTypesApi.syncBatch({
@@ -689,23 +1013,13 @@ function HrGlobalSettingsCategoryModal({
           paymentTypeMappingApi.syncBatch({
             bgId: numericBgId,
             buId: numericBuId,
-            rows: rows.map((row) => ({
-              id: row.ID ? Number(row.ID) : null,
-              paymentTypeId: Number(row.HR_EDU_LEVEL_ID),
-              paymentThroughId: Number(row.DESIG_ID),
-              status: Number(row.STATUS ?? '1'),
-            })),
+            rows: expandMultiChildPairRows(rows, dbRecords, 'paymentTypeId', 'paymentThroughId'),
           }),
         'afm-vtype-ptype-map': () =>
           voucherTypeMappingApi.syncBatch({
             bgId: numericBgId,
             buId: numericBuId,
-            rows: rows.map((row) => ({
-              id: row.ID ? Number(row.ID) : null,
-              voucherTypeId: Number(row.HR_EDU_LEVEL_ID),
-              paymentTypeId: Number(row.DESIG_ID),
-              status: Number(row.STATUS ?? '1'),
-            })),
+            rows: expandMultiChildPairRows(rows, dbRecords, 'voucherTypeId', 'paymentTypeId'),
           }),
         'afm-user-location': () =>
           userLocationApi.syncBatch({
@@ -717,6 +1031,95 @@ function HrGlobalSettingsCategoryModal({
               shortName: String(row.CATEGORY_VALUE_CODE || '').trim() || null,
               status: Number(row.STATUS ?? '1'),
             })),
+          }),
+        'item-specification': () =>
+          itemSpecificationApi.syncBatch({
+            bgId: numericBgId,
+            buId: numericBuId,
+            rows: rows.map((row, idx) => ({
+              id: row.ID ? Number(row.ID) : null,
+              specName: String(row.CATEGORY_VALUE).trim(),
+              sortOrder: idx + 1,
+              status: Number(row.STATUS ?? '1'),
+            })),
+          }),
+        'item-attribute': () =>
+          itemAttributeApi.syncBatch({
+            bgId: numericBgId,
+            buId: numericBuId,
+            rows: rows.map((row) => ({
+              id: row.ID ? Number(row.ID) : null,
+              attributeName: String(row.CATEGORY_VALUE).trim(),
+              attributeCode: String(row.CATEGORY_VALUE_CODE || '').trim() || null,
+              status: Number(row.STATUS ?? '1'),
+            })),
+          }),
+        'item-category': () =>
+          itemCategoryApi.syncBatch({
+            bgId: numericBgId,
+            buId: numericBuId,
+            rows: rows.map((row) => ({
+              id: row.ID ? Number(row.ID) : null,
+              categoryName: String(row.CATEGORY_VALUE).trim(),
+              categoryCode: String(row.CATEGORY_VALUE_CODE || '').trim() || null,
+              status: Number(row.STATUS ?? '1'),
+            })),
+          }),
+        'item-uom': () =>
+          itemUomsApi.syncBatch({
+            bgId: numericBgId,
+            buId: numericBuId,
+            rows: rows.map((row, idx) => ({
+              id: row.ID ? Number(row.ID) : null,
+              unitName: String(row.CATEGORY_VALUE).trim(),
+              sortOrder: idx + 1,
+              status: Number(row.STATUS ?? '1'),
+            })),
+          }),
+        'item-brand': () =>
+          itemBrandApi.syncBatch({
+            bgId: numericBgId,
+            buId: numericBuId,
+            rows: rows.map((row) => ({
+              id: row.ID ? Number(row.ID) : null,
+              brandName: String(row.CATEGORY_VALUE).trim(),
+              brandCode: String(row.CATEGORY_VALUE_CODE || '').trim() || null,
+              status: Number(row.STATUS ?? '1'),
+            })),
+          }),
+        'item-store': () =>
+          itemStoreApi.syncBatch({
+            bgId: numericBgId,
+            buId: numericBuId,
+            rows: rows.map((row) => ({
+              id: row.ID ? Number(row.ID) : null,
+              storeName: String(row.CATEGORY_VALUE).trim(),
+              storeCode: String(row.CATEGORY_VALUE_CODE || '').trim() || null,
+              status: Number(row.STATUS ?? '1'),
+            })),
+          }),
+        'item-warehouse': () =>
+          itemWarehouseApi.syncBatch({
+            bgId: numericBgId,
+            buId: numericBuId,
+            rows: rows.map((row) => ({
+              id: row.ID ? Number(row.ID) : null,
+              warehouseName: String(row.CATEGORY_VALUE).trim(),
+              warehouseCode: String(row.CATEGORY_VALUE_CODE || '').trim() || null,
+              status: Number(row.STATUS ?? '1'),
+            })),
+          }),
+        'item-store-empl-map': () =>
+          itemStoreEmployeeMapApi.syncBatch({
+            bgId: numericBgId,
+            buId: numericBuId,
+            rows: expandMultiChildPairRows(rows, dbRecords, 'storeId', 'employeeId'),
+          }),
+        'item-warehouse-empl-map': () =>
+          itemWarehouseEmployeeMapApi.syncBatch({
+            bgId: numericBgId,
+            buId: numericBuId,
+            rows: expandMultiChildPairRows(rows, dbRecords, 'warehouseId', 'employeeId'),
           }),
         'global-settings': () =>
           hrGlobalSettingsApi.syncCategoryValues({
@@ -888,7 +1291,7 @@ function HrGlobalSettingsCategoryModal({
                           {readonlyFixedCodeLabel}
                         </th>
                       )}
-                      {!isPairMap && (
+                      {!isPairMap && !hideValueCode && (
                         <th className={'min-w-[160px] px-2.5 py-2 border-r border-[#1046a0]'}>
                           {valueCodeLabel}
                         </th>
@@ -902,7 +1305,7 @@ function HrGlobalSettingsCategoryModal({
                   <tbody className={'divide-y divide-gray-200 bg-white'}>
                     {rows.length === 0 ? (
                       <tr>
-                        <td colSpan={(hasParentSelect ? (isPairMap ? 5 : 6) : 5) + (readonlyFixedCodeLabel ? 1 : 0)} className={'px-3 py-6 text-center text-gray-500 bg-gray-50/50'}>
+                        <td colSpan={4 + (hasParentSelect ? 1 : 0) + (readonlyFixedCodeLabel ? 1 : 0) + (!isPairMap && !hideValueCode ? 1 : 0)} className={'px-3 py-6 text-center text-gray-500 bg-gray-50/50'}>
                           <p className={'text-xs font-medium text-gray-600'}>No {valueLabel} added yet.</p>
                           <p className={'text-[11px] text-gray-400 mt-0.5'}>
                             Click &quot;+ Add More&quot; below to add values.
@@ -964,20 +1367,35 @@ function HrGlobalSettingsCategoryModal({
 
                             {hasParentSelect && (
                               <td className={'px-1.5 py-1.5 border-r border-gray-100 align-top'}>
-                                <select
-                                  value={row.HR_EDU_LEVEL_ID}
-                                  onChange={(e) =>
-                                    handleRowChange(row._key, 'HR_EDU_LEVEL_ID', e.target.value)
-                                  }
-                                  className={tableInputClass(Boolean(err.HR_EDU_LEVEL_ID))}
-                                >
-                                  <option value={''}>--Select {parentLabel}--</option>
-                                  {parentOptions.map((opt) => (
-                                    <option key={opt.value} value={opt.value}>
-                                      {opt.label}
-                                    </option>
-                                  ))}
-                                </select>
+                                {searchableParent ? (
+                                  <SearchableSelect
+                                    value={row.HR_EDU_LEVEL_ID}
+                                    options={parentOptions}
+                                    placeholder={`--Select ${parentLabel}--`}
+                                    hidePlaceholderOption={true}
+                                    hideOptionCode={true}
+                                    error={Boolean(err.HR_EDU_LEVEL_ID)}
+                                    onChange={(val) =>
+                                      handleRowChange(row._key, 'HR_EDU_LEVEL_ID', String(val ?? ''))
+                                    }
+                                    inputClassName={'!h-8'}
+                                  />
+                                ) : (
+                                  <select
+                                    value={row.HR_EDU_LEVEL_ID}
+                                    onChange={(e) =>
+                                      handleRowChange(row._key, 'HR_EDU_LEVEL_ID', e.target.value)
+                                    }
+                                    className={tableInputClass(Boolean(err.HR_EDU_LEVEL_ID))}
+                                  >
+                                    <option value={''}>--Select {parentLabel}--</option>
+                                    {parentOptions.map((opt) => (
+                                      <option key={opt.value} value={opt.value}>
+                                        {opt.label}
+                                      </option>
+                                    ))}
+                                  </select>
+                                )}
                                 {err.HR_EDU_LEVEL_ID && (
                                   <p className={'text-[11px] text-rose-600 mt-1 font-medium'}>
                                     {err.HR_EDU_LEVEL_ID}
@@ -989,20 +1407,39 @@ function HrGlobalSettingsCategoryModal({
                             <td className={'px-1.5 py-1.5 border-r border-gray-100 align-top'}>
                               {isPairMap ? (
                                 <>
-                                  <select
-                                    value={row.DESIG_ID}
-                                    onChange={(e) =>
-                                      handleRowChange(row._key, 'DESIG_ID', e.target.value)
-                                    }
-                                    className={tableInputClass(Boolean(err.DESIG_ID))}
-                                  >
-                                    <option value={''}>--Select {valueLabel}--</option>
-                                    {childOptions.map((opt) => (
-                                      <option key={opt.value} value={opt.value}>
-                                        {opt.label}
-                                      </option>
-                                    ))}
-                                  </select>
+                                  {multiSelectChild ? (
+                                    <SearchableMultiSelect
+                                      value={row.DESIG_ID}
+                                      options={effectiveChildOptions}
+                                      placeholder={`--Select ${valueLabel}--`}
+                                      searchPlaceholder={
+                                        creatableChild
+                                          ? `Type to filter or add ${valueLabel.toLowerCase()}...`
+                                          : `Type to filter ${valueLabel.toLowerCase()}s...`
+                                      }
+                                      emptyText={`No ${valueLabel.toLowerCase()}s found`}
+                                      creatable={creatableChild}
+                                      error={Boolean(err.DESIG_ID)}
+                                      onChange={(val) =>
+                                        handleRowChange(row._key, 'DESIG_ID', val)
+                                      }
+                                    />
+                                  ) : (
+                                    <select
+                                      value={row.DESIG_ID}
+                                      onChange={(e) =>
+                                        handleRowChange(row._key, 'DESIG_ID', e.target.value)
+                                      }
+                                      className={tableInputClass(Boolean(err.DESIG_ID))}
+                                    >
+                                      <option value={''}>--Select {valueLabel}--</option>
+                                      {childOptions.map((opt) => (
+                                        <option key={opt.value} value={opt.value}>
+                                          {opt.label}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  )}
                                   {err.DESIG_ID && (
                                     <p className={'text-[11px] text-rose-600 mt-1 font-medium'}>
                                       {err.DESIG_ID}
@@ -1043,7 +1480,7 @@ function HrGlobalSettingsCategoryModal({
                               </td>
                             )}
 
-                            {!isPairMap && (
+                            {!isPairMap && !hideValueCode && (
                               <td className={'px-1.5 py-1.5 border-r border-gray-100 align-top'}>
                                 <input
                                   type={'text'}

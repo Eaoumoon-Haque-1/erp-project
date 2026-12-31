@@ -1,4 +1,4 @@
-﻿/**
+/**
  * @file Route registry for Super Admin.
  * Sections: page imports and relative path-to-component mappings grouped by sidebar section.
  * Keep paths synchronized with menu.js and all List/New/Edit navigation links.
@@ -13,14 +13,12 @@ import BusinessUnitCreate from "./business-unit/pages/BusinessUnitCreate";
 import BusinessUnitEdit from "./business-unit/pages/BusinessUnitEdit";
 import BusinessUnitList from "./business-unit/pages/BusinessUnitList";
 import BusinessUnitView from "./business-unit/pages/BusinessUnitView";
+import ModuleBulkCreate from "./module/pages/ModuleBulkCreate";
 import ModuleCreate from "./module/pages/ModuleCreate";
 import ModuleEdit from "./module/pages/ModuleEdit";
 import ModuleList from "./module/pages/ModuleList";
 import ModuleView from "./module/pages/ModuleView";
-import MenuPermissionCreate from "./menu-permission/pages/MenuPermissionCreate";
-import MenuPermissionEdit from "./menu-permission/pages/MenuPermissionEdit";
-import MenuPermissionList from "./menu-permission/pages/MenuPermissionList";
-import MenuPermissionView from "./menu-permission/pages/MenuPermissionView";
+import CreateMenuBulkCreate from "./create-menu/pages/CreateMenuBulkCreate";
 import CreateMenuCreate from "./create-menu/pages/CreateMenuCreate";
 import CreateMenuEdit from "./create-menu/pages/CreateMenuEdit";
 import CreateMenuList from "./create-menu/pages/CreateMenuList";
@@ -34,14 +32,6 @@ import AssignRoleBusinessUnitCreate from "./assign-role-business-unit/pages/Assi
 import MenuAssignRoleList from "./menu-assign-role/pages/MenuAssignRoleList";
 import MenuAssignRoleCreate from "./menu-assign-role/pages/MenuAssignRoleCreate";
 import MenuAssignRoleView from "./menu-assign-role/pages/MenuAssignRoleView";
-import UserTypeList from "./user-type/pages/UserTypeList";
-import UserTypeCreate from "./user-type/pages/UserTypeCreate";
-import UserTypeEdit from "./user-type/pages/UserTypeEdit";
-import UserTypeView from "./user-type/pages/UserTypeView";
-import UserTypeGroupList from "./user-type-group/pages/UserTypeGroupList";
-import UserTypeGroupCreate from "./user-type-group/pages/UserTypeGroupCreate";
-import UserTypeGroupEdit from "./user-type-group/pages/UserTypeGroupEdit";
-import UserTypeGroupView from "./user-type-group/pages/UserTypeGroupView";
 import UserList from "./user/pages/UserList";
 import UserCreate from "./user/pages/UserCreate";
 import IndividualUserCreate from "./user/pages/IndividualUserCreate";
@@ -105,6 +95,10 @@ export const superAdminRoutes = [
         element: <ModuleCreate />,
       },
       {
+        path: "menu-creation/module/bulk-create",
+        element: <ModuleBulkCreate />,
+      },
+      {
         path: "menu-creation/module/:moduleId/edit",
         element: <ModuleEdit />,
       },
@@ -113,28 +107,16 @@ export const superAdminRoutes = [
         element: <ModuleView />,
       },
       {
-        path: "menu-creation/menu-permission",
-        element: <MenuPermissionList />,
-      },
-      {
-        path: "menu-creation/menu-permission/create",
-        element: <MenuPermissionCreate />,
-      },
-      {
-        path: "menu-creation/menu-permission/:permissionId/edit",
-        element: <MenuPermissionEdit />,
-      },
-      {
-        path: "menu-creation/menu-permission/:permissionId/view",
-        element: <MenuPermissionView />,
-      },
-      {
         path: "menu-creation/create-menu",
         element: <CreateMenuList />,
       },
       {
         path: "menu-creation/create-menu/create",
         element: <CreateMenuCreate />,
+      },
+      {
+        path: "menu-creation/create-menu/bulk-create",
+        element: <CreateMenuBulkCreate />,
       },
       {
         path: "menu-creation/create-menu/:menuId/edit",
@@ -193,38 +175,6 @@ export const superAdminRoutes = [
         element: <RoleEdit />,
       },
       {
-        path: "user-creation/user-type",
-        element: <UserTypeList />,
-      },
-      {
-        path: "user-creation/user-type/create",
-        element: <UserTypeCreate />,
-      },
-      {
-        path: "user-creation/user-type/:userTypeId/edit",
-        element: <UserTypeEdit />,
-      },
-      {
-        path: "user-creation/user-type/:userTypeId/view",
-        element: <UserTypeView />,
-      },
-      {
-        path: "user-creation/user-type-group",
-        element: <UserTypeGroupList />,
-      },
-      {
-        path: "user-creation/user-type-group/create",
-        element: <UserTypeGroupCreate />,
-      },
-      {
-        path: "user-creation/user-type-group/:userTypeGroupId/edit",
-        element: <UserTypeGroupEdit />,
-      },
-      {
-        path: "user-creation/user-type-group/:userTypeGroupId/view",
-        element: <UserTypeGroupView />,
-      },
-      {
         path: "user-creation/user",
         element: <UserList />,
       },
@@ -250,30 +200,6 @@ export const superAdminRoutes = [
       },
       // Legacy short URLs retained for compatibility. New links should use
       // the grouped menu-creation, role-creation, or user-creation paths.
-      {
-        path: "user-type",
-        element: <UserTypeList />,
-      },
-      {
-        path: "user-type/create",
-        element: <UserTypeCreate />,
-      },
-      {
-        path: "user-type-group",
-        element: <UserTypeGroupList />,
-      },
-      {
-        path: "user-type-group/create",
-        element: <UserTypeGroupCreate />,
-      },
-      {
-        path: "user-type-group/:userTypeGroupId/edit",
-        element: <UserTypeGroupEdit />,
-      },
-      {
-        path: "user-type-group/:userTypeGroupId/view",
-        element: <UserTypeGroupView />,
-      },
       {
         path: "user",
         element: <UserList />,

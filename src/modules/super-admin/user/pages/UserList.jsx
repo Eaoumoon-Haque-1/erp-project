@@ -9,7 +9,6 @@ import useAuth from '../../../../auth/useAuth'
 import { businessUnitsApi } from '../../business-unit/api/businessUnitApi'
 import { departmentsApi } from '../../../hris/department/api/departmentApi'
 import { rolesApi } from '../../role/api/roleApi'
-import { userTypesApi } from '../../user-type/api/userTypeApi'
 import { usersApi } from '../api/userApi'
 import { getApiErrorMessage } from '../../../../api/errors'
 import ListPage from '../../../../components/shared/ListPage'
@@ -56,7 +55,8 @@ const columns = [
   { key: 'BUSINESS_UNIT_NAME', label: 'Business Unit' },
   { key: 'DEPARTMENT_NAME', label: 'Department' },
   { key: 'ROLE_NAME', label: 'User Role' },
-  { key: 'USER_TYPE_NAME', label: 'User Type' },
+  { key: 'DATA_PERMISSION', label: 'Data Permission' },
+  { key: 'IS_ADMIN_LABEL', label: 'Is Admin' },
   { key: 'STATUS', label: 'Status', render: (value) => <span className={['inline-flex rounded-[5px] px-[5px] py-[3px] text-xs font-bold leading-none text-white shadow-sm', String(value) === '1' ? 'bg-action-success' : 'bg-action-danger'].join(' ')}>{String(value) === '1' ? 'Active' : 'Inactive'}</span> },
 ]
 
@@ -99,13 +99,12 @@ function UserList() {
 
   useEffect(() => {
     let active = true
-    Promise.all([usersApi.list({ scoped: true }), rolesApi.list(), userTypesApi.list(), businessUnitsApi.list(), departmentsApi.list()])
-      .then(([users, roles, userTypes, units, departments]) => {
+    Promise.all([usersApi.list({ scoped: true }), rolesApi.list(), businessUnitsApi.list(), departmentsApi.list()])
+      .then(([users, roles, units, departments]) => {
         if (!active) return
         const lookups = {
           businessGroupId: session?.bgId ?? session?.businessGroupId ?? '',
           roles: new Map(roles.map((role) => [String(role.id), role.roleName])),
-          userTypes: new Map(userTypes.map((type) => [String(type.id), type.typeName])),
           businessUnits: new Map(units.map((unit) => [String(unit.id), unit.businessUnit])),
           departments: new Map(departments.map((department) => [String(department.id), department.departmentName])),
         }

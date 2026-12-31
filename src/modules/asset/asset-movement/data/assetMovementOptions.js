@@ -9,7 +9,6 @@ import {
   USAGE_STATUS_OPTIONS,
 } from '../../../../config/dropdownData'
 import { departmentsApi } from '../../../hris/department/api/departmentApi'
-import { departmentGroupsApi } from '../../../hris/department-group/api/departmentGroupApi'
 import { employeesApi } from '../../../hris/employee-information/api/employeeApi'
 import { itemStoreApi } from '../../../item/item-store/api/itemStoreApi'
 import { itemMasterApi } from '../../../item/item-master/api/itemMasterApi'
@@ -38,7 +37,6 @@ export async function loadAssetMovementReferences(buId, bgId) {
     rawAssetItems,
     employees,
     departments,
-    departmentGroups,
     rawLocations,
     rawStores,
   ] = await Promise.all([
@@ -47,9 +45,11 @@ export async function loadAssetMovementReferences(buId, bgId) {
     assetItemsApi.list(buIdParam).catch(() => []),
     employeesApi.list(buIdParam).catch(() => []),
     departmentsApi
-      .listByGroup(bgIdParam || effectiveBgId)
-      .catch(() => departmentsApi.list(bgIdParam || effectiveBgId).catch(() => [])),
-    departmentGroupsApi.list().catch(() => []),
+      .list({
+        ...(bgIdParam || effectiveBgId ? { bgId: bgIdParam || effectiveBgId } : {}),
+        ...(buIdParam ? { buId: buIdParam } : {}),
+      })
+      .catch(() => []),
     assetLocationsApi.list(buIdParam).catch(() => []),
     itemStoreApi
       .list(buIdParam ? { buId: buIdParam, status: 1 } : { status: 1 })
@@ -113,13 +113,9 @@ export async function loadAssetMovementReferences(buId, bgId) {
   const departmentOptions = (departments || [])
     .filter((department) => {
       const activeDept = String(department.status ?? 1) === '1'
-      const mappedToBu = (departmentGroups || []).some(
-        (m) =>
-          String(m.buId) === String(effectiveBuId) &&
-          String(m.deptId) === String(department.id) &&
-          String(m.status ?? 1) === '1',
-      )
-      return activeDept && (effectiveBuId && (departmentGroups || []).length > 0 ? mappedToBu : true)
+      const matchesBu = !effectiveBuId || String(department.buId ?? '') === String(effectiveBuId)
+      const matchesBg = !effectiveBgId || String(department.bgId ?? '') === String(effectiveBgId)
+      return activeDept && matchesBu && matchesBg
     })
     .map((department) => ({
       value: String(department.id),

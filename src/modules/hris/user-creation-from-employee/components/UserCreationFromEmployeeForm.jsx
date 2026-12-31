@@ -1,9 +1,10 @@
-﻿/**
+/**
  * @file Controlled form presentation for User Creation From Employee.
  * Sections: field helpers, feature field groups, validation display, and exported form component.
  * Receive values/errors/callbacks through props; saving, navigation, and API calls stay in the page.
  */
 import { useState } from 'react'
+import { getPasswordInputProps } from '../../../../components/shared/PasswordInput'
 import DateInput from '../../../../components/shared/DateInput'
 
 function FieldError({ id, message }) {
@@ -53,7 +54,6 @@ function UserCreationFromEmployeeForm({
   values,
   errors,
   roleOptions = [],
-  userTypeOptions = [],
   passwordRequired = true,
   showPasswordFields = true,
   readOnly = false,
@@ -134,26 +134,6 @@ function UserCreationFromEmployeeForm({
           <FieldError id={'USER_ROLE-error'} message={errors.USER_ROLE} />
         </div>
 
-        {/* 5. User Type */}
-        <div>
-          <RequiredLabel htmlFor={'USER_TYPE'}>User Type</RequiredLabel>
-          <select
-            id={'USER_TYPE'}
-            name={'USER_TYPE'}
-            className={fieldClass(errors.USER_TYPE)}
-            value={values.USER_TYPE || ''}
-            onChange={onChange}
-          >
-            <option value={''}>--Select User Type--</option>
-            {userTypeOptions.map((type) => (
-              <option key={type.value} value={type.value}>
-                {type.label}
-              </option>
-            ))}
-          </select>
-          <FieldError id={'USER_TYPE-error'} message={errors.USER_TYPE} />
-        </div>
-
         {/* --- ROW 2 --- */}
         {/* 6 (Row 2, Col 1). Password */}
         {showPasswordFields && <div>
@@ -162,17 +142,16 @@ function UserCreationFromEmployeeForm({
             <input
               id={'PASSWORD'}
               name={'PASSWORD'}
-              type={showPassword ? 'text' : 'password'}
               className={fieldClass(errors.PASSWORD, 'pr-11')}
               placeholder={'Min 8 chars (A-Z, a-z, 0-9, #)'}
               value={values.PASSWORD || ''}
               onChange={onChange}
+              {...getPasswordInputProps(showPassword)}
             />
             <button
               type={'button'}
               className={'absolute right-0 top-0 inline-flex h-9 w-10 items-center justify-center border-l border-gray-300 text-gray-600 hover:text-gray-900'}
               aria-label={showPassword ? 'Hide password' : 'Show password'}
-              title={showPassword ? 'Hide password' : 'Show password'}
               onClick={() => setShowPassword((current) => !current)}
             >
               <PasswordVisibilityIcon visible={showPassword} />
@@ -188,17 +167,16 @@ function UserCreationFromEmployeeForm({
             <input
               id={'CONFIRM_PASSWORD'}
               name={'CONFIRM_PASSWORD'}
-              type={showConfirmPassword ? 'text' : 'password'}
               className={fieldClass(errors.CONFIRM_PASSWORD, 'pr-11')}
               placeholder={'Re-type password'}
               value={values.CONFIRM_PASSWORD || ''}
               onChange={onChange}
+              {...getPasswordInputProps(showConfirmPassword)}
             />
             <button
               type={'button'}
               className={'absolute right-0 top-0 inline-flex h-9 w-10 items-center justify-center border-l border-gray-300 text-gray-600 hover:text-gray-900'}
               aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
-              title={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
               onClick={() => setShowConfirmPassword((current) => !current)}
             >
               <PasswordVisibilityIcon visible={showConfirmPassword} />

@@ -28,7 +28,7 @@ export async function loadAuthIdentity(session) {
   const assignmentRequest = session?.userId && !session.employeeName
     ? apiClient.get(`/users/${session.userId}/employee`).then(responseData)
     : Promise.resolve(null)
-  const userRequest = session?.userId && !session.businessUnitName
+  const userRequest = session?.userId && (!session.businessUnitName || !session.bgId || !session.buId)
     ? apiClient.get(`/users/${session.userId}`).then(responseData)
     : Promise.resolve(null)
   const [assignmentResult, userResult] = await Promise.allSettled([

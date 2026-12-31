@@ -79,11 +79,11 @@ function ChangePasswordPage() {
     <div className={'erp-list-page'}>
       <PageHeader title={'Change Password'} />
       <section className={'erp-form-card'}>
-        <form onSubmit={handleSubmit} noValidate>
+        <form onSubmit={handleSubmit} autoComplete={'off'} noValidate>
           <div className={'erp-form-grid'}>
-            <PasswordInput id={'currentPassword'} name={'currentPassword'} label={'Current Password'} value={values.currentPassword} error={errors.currentPassword} autoComplete={'current-password'} inputRef={currentRef} onChange={handleChange} />
-            <PasswordInput id={'newPassword'} name={'newPassword'} label={'New Password'} value={values.newPassword} error={errors.newPassword} autoComplete={'new-password'} onChange={handleChange} />
-            <PasswordInput id={'confirmPassword'} name={'confirmPassword'} label={'Confirm Password'} value={values.confirmPassword} error={errors.confirmPassword} autoComplete={'new-password'} onChange={handleChange} />
+            <PasswordInput id={'currentPassword'} name={'currentPassword'} label={'Current Password'} value={values.currentPassword} error={errors.currentPassword} inputRef={currentRef} onChange={handleChange} />
+            <PasswordInput id={'newPassword'} name={'newPassword'} label={'New Password'} value={values.newPassword} error={errors.newPassword} onChange={handleChange} />
+            <PasswordInput id={'confirmPassword'} name={'confirmPassword'} label={'Confirm Password'} value={values.confirmPassword} error={errors.confirmPassword} onChange={handleChange} />
           </div>
           <PasswordPolicy password={values.newPassword} confirmPassword={values.confirmPassword} />
           {message && <p className={'auth-error'} role={'alert'}>{message}</p>}

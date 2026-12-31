@@ -7,10 +7,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { getApiErrorMessage } from '../../../../api/errors'
 import useAuth from '../../../../auth/useAuth'
 import FormPage from '../../../../components/shared/FormPage'
+import SearchableSelect from '../../../../components/shared/SearchableSelect'
 import { confirmAction, showError, showSuccess } from '../../../../components/shared/actionAlerts'
 import { departmentsApi } from '../../department/api/departmentApi'
 import { designationDepartmentMappingsApi } from '../../designation-department-mapping/api/designationDepartmentMappingApi'
 import { designationsApi } from '../../designation/api/designationApi'
+import { employeesApi } from '../../employee-information/api/employeeApi'
 import { hrLookupTypesApi } from '../../hr-lookup-type/api/hrLookupTypeApi'
 import { hrEduLevelsApi } from '../../hr-edu-level/api/hrEduLevelApi'
 import { hrEduLevelDegreeMapsApi } from '../../hr-edu-level-degree-map/api/hrEduLevelDegreeMapApi'
@@ -20,10 +22,17 @@ import { afmLookupApi } from '../../../accounts/afm-lookup/api/afmLookupApi'
 import { paymentTypeMappingApi } from '../../../accounts/payment-type-mapping/api/paymentTypeMappingApi'
 import { userLocationApi } from '../../../accounts/user-location/api/userLocationApi'
 import { voucherTypeMappingApi } from '../../../accounts/voucher-type-mapping/api/voucherTypeMappingApi'
+import { itemAttributeApi } from '../../../item/item-attribute/api/itemAttributeApi'
+import { itemBrandApi } from '../../../item/item-brand/api/itemBrandApi'
+import { itemCategoryApi } from '../../../item/item-category/api/itemCategoryApi'
+import { itemSpecificationApi } from '../../../item/item-specification/api/itemSpecificationApi'
+import { itemStoreApi } from '../../../item/item-store/api/itemStoreApi'
+import { itemStoreEmployeeMapApi } from '../../../item/item-store/api/itemStoreEmployeeMapApi'
+import { itemUomsApi } from '../../../item/item-uom/api/itemUomApi'
+import { itemWarehouseApi } from '../../../item/item-warehouse/api/itemWarehouseApi'
+import { itemWarehouseEmployeeMapApi } from '../../../item/item-warehouse/api/itemWarehouseEmployeeMapApi'
 import { hrGlobalSettingsApi } from '../api/hrGlobalSettingsApi'
 import HrGlobalSettingsCategoryModal from '../components/HrGlobalSettingsCategoryModal'
-
-const listPath = '/hris/employee-settings/hr-global-settings'
 
 const EMPLOYEE_SETUP_BLOCKS = [
   {
@@ -133,6 +142,17 @@ const HR_LOOKUP_BLOCKS = [
       { number: 10, typeName: 'Multiple Disabilities' },
     ],
   },
+  {
+    category: 'Event Type',
+    categoryCode: 'AET',
+    items: [
+      { number: 1, typeName: 'International Mother Language Day' },
+      { number: 2, typeName: 'Independence Day' },
+      { number: 3, typeName: 'Victory Day' },
+      { number: 4, typeName: 'Eid-ul-Fitr' },
+      { number: 5, typeName: 'Eid-ul-Azha' },
+    ],
+  },
 ]
 
 const deptDesigMapItem = (number, deptName, desigName) => ({
@@ -184,7 +204,11 @@ const HRIS_CONFIGURE_BLOCKS = [
     categoryCode: 'hr_dept_desig_map',
     modalMode: 'hr-dept-desig-map',
     colSpanClass: 'lg:col-span-2',
+    paginated: true,
+    defaultPageSize: 10,
+    pageSizeOptions: [5, 10, 25, 50, 100],
     twoColumnHeaders: ['Department', 'Designation'],
+    searchableColumns: true,
     items: [
       deptDesigMapItem(1, 'Human Resources', 'Chief Human Resources Officer'),
       deptDesigMapItem(2, 'Human Resources', 'Manager'),
@@ -236,7 +260,11 @@ const EDUCATION_DEGREE_BLOCKS = [
     categoryCode: 'hr_edu_level_degree_map',
     modalMode: 'hr-edu-level-degree-map',
     colSpanClass: 'lg:col-span-2',
+    paginated: true,
+    defaultPageSize: 10,
+    pageSizeOptions: [5, 10, 25, 50, 100],
     twoColumnHeaders: ['Level of Education', 'Degree'],
+    searchableColumns: true,
     items: [
       degreeMapItem(1, 'Secondary School Certificate', 'SSC'),
       degreeMapItem(2, 'Secondary School Certificate', 'Dhakhil'),
@@ -366,7 +394,11 @@ const ACCOUNTS_SETTINGS_BLOCKS = [
     categoryCode: 'afm_v_type_p_type_map',
     modalMode: 'afm-vtype-ptype-map',
     colSpanClass: 'lg:col-span-2',
+    paginated: true,
+    defaultPageSize: 10,
+    pageSizeOptions: [5, 10, 25, 50, 100],
     twoColumnHeaders: ['Voucher Type', 'Payment Type'],
+    searchableColumns: true,
     items: [
       vTypePTypeMapItem(1, 'Bank Payment Voucher', 'Cheque'),
       vTypePTypeMapItem(2, 'Bank Payment Voucher', 'Credit card master'),
@@ -386,7 +418,11 @@ const ACCOUNTS_SETTINGS_BLOCKS = [
     categoryCode: 'afm_p_type_p_through_map',
     modalMode: 'afm-ptype-pthrough-map',
     colSpanClass: 'lg:col-span-2',
+    paginated: true,
+    defaultPageSize: 10,
+    pageSizeOptions: [5, 10, 25, 50, 100],
     twoColumnHeaders: ['Payment Type', 'Payment Through'],
+    searchableColumns: true,
     items: [
       pTypePThroughMapItem(1, 'Cash', 'Cash'),
       pTypePThroughMapItem(2, 'Cash', 'RTGS'),
@@ -411,6 +447,152 @@ const ACCOUNTS_SETTINGS_BLOCKS = [
       { number: 3, typeName: 'Warehouse (WH)', entityName: 'Warehouse', shortName: 'WH' },
       { number: 4, typeName: 'Factory (FAC)', entityName: 'Factory', shortName: 'FAC' },
     ],
+  },
+]
+
+const ITEM_SETTINGS_BLOCKS = [
+  {
+    category: 'Item Specification',
+    categoryCode: 'item_specification',
+    entityField: 'specName',
+    modalMode: 'item-specification',
+    items: [
+      { number: 1, typeName: 'Processor (CPU)', entityName: 'Processor (CPU)' },
+      {
+        number: 2,
+        typeName: 'Memory (RAM)',
+        entityName: 'Memory (RAM)',
+        aliases: ['Memory (RAM'],
+      },
+      { number: 3, typeName: 'Storage: Drive type', entityName: 'Storage: Drive type' },
+      { number: 4, typeName: 'Graphics (GPU)', entityName: 'Graphics (GPU)' },
+      { number: 5, typeName: 'Display', entityName: 'Display' },
+      { number: 6, typeName: 'Battery & Power', entityName: 'Battery & Power' },
+      { number: 7, typeName: 'Operating System', entityName: 'Operating System' },
+      { number: 8, typeName: 'Make & Model', entityName: 'Make & Model' },
+      { number: 9, typeName: 'Serial Number', entityName: 'Serial Number' },
+      { number: 10, typeName: 'Connectivity & I/O', entityName: 'Connectivity & I/O' },
+    ],
+  },
+  {
+    category: 'Item Attributes',
+    categoryCode: 'item_attribute',
+    entityField: 'attributeName',
+    modalMode: 'item-attribute',
+    items: [
+      { number: 1, typeName: 'XS', entityName: 'XS' },
+      { number: 2, typeName: 'S', entityName: 'S' },
+      { number: 3, typeName: 'M', entityName: 'M' },
+      { number: 4, typeName: 'L', entityName: 'L' },
+      { number: 5, typeName: 'XL', entityName: 'XL' },
+      { number: 6, typeName: 'XXL', entityName: 'XXL' },
+      { number: 7, typeName: 'Slim', entityName: 'Slim' },
+      { number: 8, typeName: 'Regular', entityName: 'Regular' },
+      { number: 9, typeName: 'Relaxed', entityName: 'Relaxed' },
+      { number: 10, typeName: 'Oversized', entityName: 'Oversized' },
+    ],
+  },
+  {
+    category: 'Item Category',
+    categoryCode: 'item_category',
+    entityField: 'categoryName',
+    modalMode: 'item-category',
+    items: [
+      { number: 1, typeName: 'IT & Computing Hardware', entityName: 'IT & Computing Hardware' },
+      { number: 2, typeName: 'Home, Furniture & Appliances', entityName: 'Home, Furniture & Appliances' },
+      { number: 3, typeName: 'Sports, Fitness & Outdoors', entityName: 'Sports, Fitness & Outdoors' },
+      { number: 4, typeName: 'Office, Stationery & Media', entityName: 'Office, Stationery & Media' },
+      { number: 5, typeName: 'Filing, Binding & Desk Accessories', entityName: 'Filing, Binding & Desk Accessories' },
+      { number: 6, typeName: 'Pantry & Breakroom', entityName: 'Pantry & Breakroom' },
+      { number: 7, typeName: 'Cleaning, Janitorial & Washroom', entityName: 'Cleaning, Janitorial & Washroom' },
+      { number: 8, typeName: 'Electrical, Lighting & Facility Fixtures', entityName: 'Electrical, Lighting & Facility Fixtures' },
+      { number: 9, typeName: 'Safety & Security', entityName: 'Safety & Security' },
+      { number: 10, typeName: 'Software & Subscriptions', entityName: 'Software & Subscriptions' },
+    ],
+  },
+  {
+    category: 'Unit of measurement (UOM)',
+    categoryCode: 'item_uom',
+    entityField: 'unitName',
+    modalMode: 'item-uom',
+    items: [
+      { number: 1, typeName: 'Piece', entityName: 'Piece' },
+      { number: 2, typeName: 'Pair', entityName: 'Pair' },
+      { number: 3, typeName: 'Set', entityName: 'Set' },
+      { number: 4, typeName: 'Pack / Packet', entityName: 'Pack / Packet' },
+      { number: 5, typeName: 'Box', entityName: 'Box' },
+      { number: 6, typeName: 'Ream', entityName: 'Ream' },
+      { number: 7, typeName: 'Gram', entityName: 'Gram' },
+      { number: 8, typeName: 'Litre', entityName: 'Litre' },
+      { number: 9, typeName: 'Gigabyte', entityName: 'Gigabyte' },
+      { number: 10, typeName: 'Carton / Case', entityName: 'Carton / Case' },
+    ],
+  },
+  {
+    category: 'Item Brand',
+    categoryCode: 'item_brand',
+    entityField: 'brandName',
+    modalMode: 'item-brand',
+    items: [
+      { number: 1, typeName: 'Dell', entityName: 'Dell' },
+      { number: 2, typeName: 'Lenovo', entityName: 'Lenovo' },
+      { number: 3, typeName: 'HP', entityName: 'HP' },
+      { number: 4, typeName: 'Apple', entityName: 'Apple' },
+      { number: 5, typeName: 'ASUS', entityName: 'ASUS' },
+      { number: 6, typeName: 'Samsung', entityName: 'Samsung' },
+      { number: 7, typeName: 'Logitech', entityName: 'Logitech' },
+      { number: 8, typeName: 'Cisco', entityName: 'Cisco' },
+      { number: 9, typeName: 'MikroTik', entityName: 'MikroTik' },
+      { number: 10, typeName: 'Canon', entityName: 'Canon' },
+    ],
+  },
+  {
+    category: 'Item Store',
+    categoryCode: 'item_store',
+    entityField: 'storeName',
+    modalMode: 'item-store',
+    items: [
+      { number: 1, typeName: 'Stationery & Paper Supplies', entityName: 'Stationery & Paper Supplies' },
+      { number: 2, typeName: 'IT & Electronics', entityName: 'IT & Electronics' },
+      { number: 3, typeName: 'Furniture & Fixtures', entityName: 'Furniture & Fixtures' },
+      { number: 4, typeName: 'Pantry, Cleaning & Facilities', entityName: 'Pantry, Cleaning & Facilities' },
+      { number: 5, typeName: 'Safety, ID & Events', entityName: 'Safety, ID & Events' },
+    ],
+  },
+  {
+    category: 'Item Warehouse',
+    categoryCode: 'item_warehouse',
+    entityField: 'warehouseName',
+    modalMode: 'item-warehouse',
+    items: [
+      { number: 1, typeName: 'Stocked Items (Consumables & Spares)', entityName: 'Stocked Items (Consumables & Spares)' },
+      { number: 2, typeName: 'Fixed Assets & Buffer Stock', entityName: 'Fixed Assets & Buffer Stock' },
+      { number: 3, typeName: 'Warehouse Equipment (Store Room Setup)', entityName: 'Warehouse Equipment (Store Room Setup)' },
+    ],
+  },
+  {
+    category: 'Assign Employee to Store',
+    categoryCode: 'item_store_empl_map',
+    modalMode: 'item-store-empl-map',
+    colSpanClass: 'lg:col-span-2',
+    twoColumnHeaders: ['Store', 'Employee'],
+    searchableColumns: true,
+    paginated: true,
+    defaultPageSize: 10,
+    pageSizeOptions: [5, 10, 25, 50, 100],
+    items: [],
+  },
+  {
+    category: 'Assign Employee To Warehouse',
+    categoryCode: 'item_warehs_empl_map',
+    modalMode: 'item-warehouse-empl-map',
+    colSpanClass: 'lg:col-span-2',
+    twoColumnHeaders: ['Warehouse', 'Employee'],
+    searchableColumns: true,
+    paginated: true,
+    defaultPageSize: 10,
+    pageSizeOptions: [5, 10, 25, 50, 100],
+    items: [],
   },
 ]
 
@@ -460,23 +642,86 @@ function extractSelectedFromLookupTypes(records = [], blocks = HR_LOOKUP_BLOCKS)
   return result
 }
 
+function mergeExtraPairItems(baseItems = [], dbPairs = [], makeItem) {
+  const items = Array.isArray(baseItems) ? [...baseItems] : []
+  const existingKeys = new Set(
+    items.map((item) => String(item.typeName ?? '').trim().toLowerCase()),
+  )
+  dbPairs.forEach(({ leftLabel, rightLabel }) => {
+    const cleanLeft = String(leftLabel ?? '').trim()
+    const cleanRight = String(rightLabel ?? '').trim()
+    if (!cleanLeft || !cleanRight) return
+    const key = `${cleanLeft}::${cleanRight}`.toLowerCase()
+    if (existingKeys.has(key)) return
+    existingKeys.add(key)
+    items.push(makeItem(items.length + 1, cleanLeft, cleanRight))
+  })
+  return items
+}
+
+function resolveAfmPairs(mapRecords = [], recordLeftKey, recordRightKey) {
+  return (Array.isArray(mapRecords) ? mapRecords : [])
+    .map((item) => ({
+      leftLabel: String(item?.[recordLeftKey] ?? '').trim(),
+      rightLabel: String(item?.[recordRightKey] ?? '').trim(),
+    }))
+    .filter((pair) => pair.leftLabel && pair.rightLabel)
+}
+
+function resolveEduDegreePairs(mapRecords = [], levels = []) {
+  const levelNameById = new Map(
+    (Array.isArray(levels) ? levels : []).map((lvl) => [
+      String(lvl.id),
+      String(lvl.eduLevelName ?? lvl.levelOfEdu ?? '').trim(),
+    ]),
+  )
+  return (Array.isArray(mapRecords) ? mapRecords : [])
+    .map((item) => ({
+      leftLabel:
+        levelNameById.get(String(item?.hrEduLevelId ?? item?.levelOfEduId ?? '')) ||
+        String(item?.eduLevelName ?? '').trim(),
+      rightLabel: String(item?.degreeName ?? '').trim(),
+    }))
+    .filter((pair) => pair.leftLabel && pair.rightLabel)
+}
+
+function resolveDeptDesigPairs(mapRecords = [], departments = [], designations = []) {
+  const deptNameById = new Map(
+    (Array.isArray(departments) ? departments : []).map((d) => [
+      String(d.id),
+      String(d.departmentName ?? '').trim(),
+    ]),
+  )
+  const desigNameById = new Map(
+    (Array.isArray(designations) ? designations : []).map((d) => [
+      String(d.id),
+      String(d.designationName ?? '').trim(),
+    ]),
+  )
+  return (Array.isArray(mapRecords) ? mapRecords : [])
+    .map((item) => ({
+      leftLabel:
+        deptNameById.get(String(item?.deptId ?? '')) ||
+        String(item?.departmentName ?? '').trim(),
+      rightLabel:
+        desigNameById.get(String(item?.desigId ?? '')) ||
+        String(item?.designationName ?? '').trim(),
+    }))
+    .filter((pair) => pair.leftLabel && pair.rightLabel)
+}
+
 function extractSelectedFromPairMaps(
   mapRecords = [],
   block,
-  { recordLeftKey, recordRightKey, itemLeftKey, itemRightKey },
+  { recordLeftKey, recordRightKey, itemLeftKey, itemRightKey, makeItem },
 ) {
   if (!block) return []
-  const list = Array.isArray(mapRecords) ? mapRecords : []
+  const dbPairs = resolveAfmPairs(mapRecords, recordLeftKey, recordRightKey)
   const presentPairs = new Set(
-    list
-      .map((item) => {
-        const left = String(item?.[recordLeftKey] ?? '').trim().toLowerCase()
-        const right = String(item?.[recordRightKey] ?? '').trim().toLowerCase()
-        return left && right ? `${left}::${right}` : ''
-      })
-      .filter(Boolean),
+    dbPairs.map((pair) => `${pair.leftLabel.toLowerCase()}::${pair.rightLabel.toLowerCase()}`),
   )
-  return block.items
+  const allItems = makeItem ? mergeExtraPairItems(block.items, dbPairs, makeItem) : block.items
+  return allItems
     .filter((item) =>
       presentPairs.has(
         `${String(item?.[itemLeftKey] ?? '').toLowerCase()}::${String(item?.[itemRightKey] ?? '').toLowerCase()}`,
@@ -512,18 +757,12 @@ function extractSelectedFromConfigureBlocks(
       const levels = Array.isArray(recordsByCategory['Level of Education'])
         ? recordsByCategory['Level of Education']
         : []
-      const levelNameById = new Map(
-        levels.map((lvl) => [String(lvl.id), String(lvl.eduLevelName ?? lvl.levelOfEdu ?? '').trim().toLowerCase()]),
-      )
+      const dbPairs = resolveEduDegreePairs(list, levels)
       const presentPairs = new Set(
-        list.map((item) => {
-          const lvlId = String(item?.hrEduLevelId ?? item?.levelOfEduId ?? '')
-          const lvlName = levelNameById.get(lvlId) || ''
-          const degName = String(item?.degreeName ?? '').trim().toLowerCase()
-          return `${lvlName}::${degName}`
-        }),
+        dbPairs.map((pair) => `${pair.leftLabel.toLowerCase()}::${pair.rightLabel.toLowerCase()}`),
       )
-      result[block.category] = block.items
+      const allItems = mergeExtraPairItems(block.items, dbPairs, degreeMapItem)
+      result[block.category] = allItems
         .filter((item) =>
           presentPairs.has(`${item.levelName.toLowerCase()}::${item.degreeName.toLowerCase()}`),
         )
@@ -537,24 +776,12 @@ function extractSelectedFromConfigureBlocks(
       const designations = Array.isArray(recordsByCategory.Designation)
         ? recordsByCategory.Designation
         : []
-      const deptNameById = new Map(
-        departments.map((d) => [String(d.id), String(d.departmentName ?? '').trim().toLowerCase()]),
-      )
-      const desigNameById = new Map(
-        designations.map((d) => [String(d.id), String(d.designationName ?? '').trim().toLowerCase()]),
-      )
+      const dbPairs = resolveDeptDesigPairs(list, departments, designations)
       const presentPairs = new Set(
-        list.map((item) => {
-          const dName =
-            deptNameById.get(String(item?.deptId ?? '')) ||
-            String(item?.departmentName ?? '').trim().toLowerCase()
-          const gName =
-            desigNameById.get(String(item?.desigId ?? '')) ||
-            String(item?.designationName ?? '').trim().toLowerCase()
-          return `${dName}::${gName}`
-        }),
+        dbPairs.map((pair) => `${pair.leftLabel.toLowerCase()}::${pair.rightLabel.toLowerCase()}`),
       )
-      result[block.category] = block.items
+      const allItems = mergeExtraPairItems(block.items, dbPairs, deptDesigMapItem)
+      result[block.category] = allItems
         .filter((item) =>
           presentPairs.has(`${item.deptName.toLowerCase()}::${item.desigName.toLowerCase()}`),
         )
@@ -565,15 +792,57 @@ function extractSelectedFromConfigureBlocks(
       list.map((item) => String(item?.[block.entityField] ?? '').trim().toLowerCase()).filter(Boolean),
     )
     result[block.category] = block.items
-      .filter((item) => presentKeys.has(item.entityName.toLowerCase()))
+      .filter((item) => {
+        const candidates = [item.entityName, ...(Array.isArray(item.aliases) ? item.aliases : [])]
+        return candidates.some((name) => presentKeys.has(String(name).trim().toLowerCase()))
+      })
       .map((item) => item.typeName)
   })
 
   return result
 }
 
+const PAIR_MAP_MODES = new Set([
+  'hr-dept-desig-map',
+  'afm-vtype-ptype-map',
+  'afm-ptype-pthrough-map',
+  'hr-edu-level-degree-map',
+  'item-store-empl-map',
+  'item-warehouse-empl-map',
+])
+
+function hasBlockListPendingChanges(blocks = [], selectedMap = {}, savedMap = {}) {
+  return blocks.some((block) => {
+    const selectedNames = selectedMap[block.category] || []
+    const savedNames = savedMap[block.category] || []
+    const selectedSet = new Set(selectedNames)
+    const savedSet = new Set(savedNames)
+    return (
+      selectedSet.size !== savedSet.size ||
+      [...selectedSet].some((name) => !savedSet.has(name))
+    )
+  })
+}
+
 function emptySelectionFor(blocks) {
   return Object.fromEntries(blocks.map((block) => [block.category, []]))
+}
+
+function getVisiblePageNumbers(currentPage, totalPages) {
+  if (totalPages <= 5) {
+    return Array.from({ length: totalPages }, (_, idx) => idx + 1)
+  }
+  const pages = new Set([1, totalPages, currentPage - 1, currentPage, currentPage + 1])
+  return Array.from(pages)
+    .filter((page) => page >= 1 && page <= totalPages)
+    .sort((a, b) => a - b)
+    .reduce((acc, page) => {
+      if (acc.length > 0 && page - acc[acc.length - 1] > 1) {
+        acc.push('...')
+      }
+      acc.push(page)
+      return acc
+    }, [])
 }
 
 function SetupCategoryBlock({
@@ -589,6 +858,94 @@ function SetupCategoryBlock({
   onReset,
   onAddToDb,
 }) {
+  const isPaginated = Boolean(block.paginated)
+  const hasColumnSearch = Boolean(
+    block.searchableColumns &&
+      Array.isArray(block.twoColumnHeaders) &&
+      block.twoColumnHeaders.length === 2,
+  )
+  const pageSizeOptions = block.pageSizeOptions || [5, 10, 25, 50, 100]
+  const [pageSize, setPageSize] = useState(block.defaultPageSize || 10)
+  const [currentPage, setCurrentPage] = useState(1)
+  const [leftFilter, setLeftFilter] = useState('')
+  const [rightFilter, setRightFilter] = useState('')
+
+  const getLeftEntry = (item) => {
+    const label = String(item.leftLabel ?? item.levelName ?? item.deptName ?? '').trim()
+    const value = String(item.storeId ?? item.warehouseId ?? label).trim()
+    return { value, label }
+  }
+  const getRightEntry = (item) => {
+    const label = String(item.rightLabel ?? item.degreeName ?? item.desigName ?? '').trim()
+    const value = String(item.employeeId ?? label).trim()
+    return { value, label }
+  }
+
+  const leftFilterOptions = useMemo(() => {
+    if (!hasColumnSearch) return []
+    const map = new Map()
+    block.items.forEach((item) => {
+      const { value, label } = getLeftEntry(item)
+      if (value && label && !map.has(value)) {
+        map.set(value, { value, label })
+      }
+    })
+    return [...map.values()].sort((a, b) => a.label.localeCompare(b.label))
+  }, [block.items, hasColumnSearch])
+
+  const rightFilterOptions = useMemo(() => {
+    if (!hasColumnSearch) return []
+    const map = new Map()
+    block.items.forEach((item) => {
+      const { value, label } = getRightEntry(item)
+      if (value && label && !map.has(value)) {
+        map.set(value, { value, label })
+      }
+    })
+    return [...map.values()].sort((a, b) => a.label.localeCompare(b.label))
+  }, [block.items, hasColumnSearch])
+
+  useEffect(() => {
+    if (leftFilter && !leftFilterOptions.some((opt) => opt.value === leftFilter)) {
+      setLeftFilter('')
+    }
+  }, [leftFilter, leftFilterOptions])
+
+  useEffect(() => {
+    if (rightFilter && !rightFilterOptions.some((opt) => opt.value === rightFilter)) {
+      setRightFilter('')
+    }
+  }, [rightFilter, rightFilterOptions])
+
+  const filteredItems = useMemo(() => {
+    if (!hasColumnSearch || (!leftFilter && !rightFilter)) {
+      return block.items
+    }
+    return block.items.filter((item) => {
+      const leftVal = getLeftEntry(item).value
+      const rightVal = getRightEntry(item).value
+      if (leftFilter && leftVal !== leftFilter) return false
+      if (rightFilter && rightVal !== rightFilter) return false
+      return true
+    })
+  }, [block.items, hasColumnSearch, leftFilter, rightFilter])
+
+  const totalItems = filteredItems.length
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize))
+  const safePage = Math.min(currentPage, totalPages)
+
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages)
+    }
+  }, [currentPage, totalPages])
+
+  const startIndex = (safePage - 1) * pageSize
+  const visibleItems = isPaginated
+    ? filteredItems.slice(startIndex, startIndex + pageSize)
+    : filteredItems
+  const pageNumbers = isPaginated ? getVisiblePageNumbers(safePage, totalPages) : []
+
   const selectedSet = new Set(selectedNames)
   const savedSet = new Set(savedNames)
   const hasChanges =
@@ -628,6 +985,43 @@ function SetupCategoryBlock({
         </button>
       </div>
 
+      {/* Optional Column Search Dropdowns (above two-column headers) */}
+      {hasColumnSearch && (
+        <div className={'grid grid-cols-12 gap-2 mb-2'}>
+          <div className={'col-span-8'}>
+            <SearchableSelect
+              aria-label={`Search by ${block.twoColumnHeaders[0]}`}
+              value={leftFilter}
+              options={leftFilterOptions}
+              placeholder={`--Search by ${block.twoColumnHeaders[0]}--`}
+              hidePlaceholderOption={true}
+              allowClear={true}
+              onChange={(val) => {
+                setLeftFilter(val || '')
+                setCurrentPage(1)
+              }}
+              inputClassName={'!h-8 !text-xs'}
+            />
+          </div>
+          <div className={'col-span-4'}>
+            <SearchableSelect
+              aria-label={`Search by ${block.twoColumnHeaders[1]}`}
+              value={rightFilter}
+              options={rightFilterOptions}
+              placeholder={`--Search by ${block.twoColumnHeaders[1]}--`}
+              hidePlaceholderOption={true}
+              hideOptionCode={true}
+              allowClear={true}
+              onChange={(val) => {
+                setRightFilter(val || '')
+                setCurrentPage(1)
+              }}
+              inputClassName={'!h-8 !text-xs'}
+            />
+          </div>
+        </div>
+      )}
+
       {/* Optional Two-Column Subheaders + Numbered Category Items */}
       {Array.isArray(block.twoColumnHeaders) && block.twoColumnHeaders.length === 2 && (
         <div
@@ -646,7 +1040,7 @@ function SetupCategoryBlock({
             : 'space-y-1.5 mb-4'
         }
       >
-        {block.items.map((item) => {
+        {visibleItems.map((item) => {
           const checked = selectedSet.has(item.typeName)
           const isSavedInDb = savedSet.has(item.typeName)
           const isSavedChecked = checked && isSavedInDb
@@ -702,7 +1096,96 @@ function SetupCategoryBlock({
             </div>
           )
         })}
+        {block.items.length === 0 ? (
+          <div className={'px-3 py-4 text-center text-xs text-gray-500 bg-gray-50'}>
+            No data added yet. Click &quot;Add New&quot; to add {block.category}.
+          </div>
+        ) : (
+          filteredItems.length === 0 && (
+            <div className={'px-3 py-4 text-center text-xs text-gray-500 bg-gray-50'}>
+              No matching records found.
+            </div>
+          )
+        )}
       </div>
+
+      {/* Pagination Controls (for paginated blocks) */}
+      {isPaginated && totalItems > 0 && (
+        <div
+          className={
+            'mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-gray-600'
+          }
+        >
+          <div className={'flex items-center gap-2'}>
+            <span>Show</span>
+            <select
+              aria-label={`${block.category} entries per page`}
+              value={pageSize}
+              onChange={(e) => {
+                setPageSize(Number(e.target.value))
+                setCurrentPage(1)
+              }}
+              className={
+                'h-7 px-2 rounded border border-gray-300 bg-white text-xs text-gray-800 focus:outline-none focus:ring-1 focus:ring-[#1565c0] focus:border-[#1565c0]'
+              }
+            >
+              {pageSizeOptions.map((opt) => (
+                <option key={opt} value={opt}>
+                  {opt}
+                </option>
+              ))}
+            </select>
+            <span>
+              entries | Showing {startIndex + 1} to {Math.min(startIndex + pageSize, totalItems)} of{' '}
+              {totalItems}
+            </span>
+          </div>
+
+          <div className={'flex items-center gap-1'}>
+            <button
+              type={'button'}
+              disabled={safePage <= 1}
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              className={
+                'px-2.5 py-1 rounded border border-gray-300 bg-white text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer'
+              }
+            >
+              Prev
+            </button>
+            {pageNumbers.map((item, idx) =>
+              item === '...' ? (
+                <span key={`dots-${idx}`} className={'px-1.5 text-gray-400 select-none'}>
+                  ...
+                </span>
+              ) : (
+                <button
+                  key={item}
+                  type={'button'}
+                  onClick={() => setCurrentPage(item)}
+                  className={[
+                    'min-w-[28px] px-2 py-1 rounded border text-xs font-semibold transition-colors cursor-pointer',
+                    safePage === item
+                      ? 'bg-[#1565c0] border-[#1565c0] text-white'
+                      : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50',
+                  ].join(' ')}
+                >
+                  {item}
+                </button>
+              ),
+            )}
+            <button
+              type={'button'}
+              disabled={safePage >= totalPages}
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              className={
+                'px-2.5 py-1 rounded border border-gray-300 bg-white text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer'
+              }
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Per-Block Reset & Add To DB Actions (shown only after checkbox changes) */}
       {hasChanges && (
@@ -798,17 +1281,35 @@ function HrGlobalSettingsSetupData() {
     emptySelectionFor(ACCOUNTS_SETTINGS_BLOCKS),
   )
 
+  const [allItemRecords, setAllItemRecords] = useState({
+    'Item Specification': [],
+    'Item Attributes': [],
+    'Item Category': [],
+    'Unit of measurement (UOM)': [],
+    'Item Brand': [],
+    'Item Store': [],
+    'Item Warehouse': [],
+    'Assign Employee to Store': [],
+    'Assign Employee To Warehouse': [],
+  })
+  const [allStoreEmployeeMaps, setAllStoreEmployeeMaps] = useState([])
+  const [allWarehouseEmployeeMaps, setAllWarehouseEmployeeMaps] = useState([])
+  const [allEmployees, setAllEmployees] = useState([])
+  const [selectedItemByCat, setSelectedItemByCat] = useState(() =>
+    emptySelectionFor(ITEM_SETTINGS_BLOCKS),
+  )
+  const [savedItemByCat, setSavedItemByCat] = useState(() =>
+    emptySelectionFor(ITEM_SETTINGS_BLOCKS),
+  )
+
   const [loading, setLoading] = useState(true)
   const [submittingKey, setSubmittingKey] = useState(null)
   const [modalState, setModalState] = useState(null)
   const [openSections, setOpenSections] = useState({
-    employeeSetup: true,
-    hrLookup: true,
-    hrisConfigure: true,
-    educationDegree: true,
-    leaveSettings: true,
+    hrisSettings: true,
     assetSettings: true,
     accountsSettings: true,
+    itemSettings: true,
   })
 
   const loadScopedRecords = useCallback(async () => {
@@ -829,6 +1330,16 @@ function HrGlobalSettingsSetupData() {
       pTypePThroughMapRecords,
       vTypePTypeMapRecords,
       userLocationRecords,
+      itemSpecificationRecords,
+      itemAttributeRecords,
+      itemCategoryRecords,
+      itemUomRecords,
+      itemBrandRecords,
+      itemStoreRecords,
+      itemWarehouseRecords,
+      storeEmployeeMapRecords,
+      warehouseEmployeeMapRecords,
+      employeeRecords,
     ] = await Promise.all([
       hrGlobalSettingsApi.list({ bgId: effectiveBgId, buId: effectiveBuId }),
       hrLookupTypesApi.list({ bgId: effectiveBgId, buId: effectiveBuId }),
@@ -843,6 +1354,16 @@ function HrGlobalSettingsSetupData() {
       paymentTypeMappingApi.list({ bgId: effectiveBgId, buId: effectiveBuId }),
       voucherTypeMappingApi.list({ bgId: effectiveBgId, buId: effectiveBuId }),
       userLocationApi.list({ bgId: effectiveBgId, buId: effectiveBuId }),
+      itemSpecificationApi.list({ bgId: effectiveBgId, buId: effectiveBuId }),
+      itemAttributeApi.list({ bgId: effectiveBgId, buId: effectiveBuId }),
+      itemCategoryApi.list({ bgId: effectiveBgId, buId: effectiveBuId }),
+      itemUomsApi.list({ bgId: effectiveBgId, buId: effectiveBuId }),
+      itemBrandApi.list({ bgId: effectiveBgId, buId: effectiveBuId }),
+      itemStoreApi.list({ bgId: effectiveBgId, buId: effectiveBuId }),
+      itemWarehouseApi.list({ bgId: effectiveBgId, buId: effectiveBuId }),
+      itemStoreEmployeeMapApi.list({ bgId: effectiveBgId, buId: effectiveBuId }),
+      itemWarehouseEmployeeMapApi.list({ bgId: effectiveBgId, buId: effectiveBuId }),
+      employeesApi.list({ bgId: effectiveBgId, buId: effectiveBuId }),
     ])
 
     const scopedGlobal = (Array.isArray(globalRecords) ? globalRecords : []).filter(
@@ -882,6 +1403,20 @@ function HrGlobalSettingsSetupData() {
     const leaveByCategory = {
       'Leave Type': scopeByBuAndBg(leaveTypeRecords),
     }
+    const scopedStoreEmployeeMaps = scopeByBuAndBg(storeEmployeeMapRecords)
+    const scopedWarehouseEmployeeMaps = scopeByBuAndBg(warehouseEmployeeMapRecords)
+    const scopedEmployees = scopeByBuAndBg(employeeRecords)
+    const itemByCategory = {
+      'Item Specification': scopeByBuAndBg(itemSpecificationRecords),
+      'Item Attributes': scopeByBuAndBg(itemAttributeRecords),
+      'Item Category': scopeByBuAndBg(itemCategoryRecords),
+      'Unit of measurement (UOM)': scopeByBuAndBg(itemUomRecords),
+      'Item Brand': scopeByBuAndBg(itemBrandRecords),
+      'Item Store': scopeByBuAndBg(itemStoreRecords),
+      'Item Warehouse': scopeByBuAndBg(itemWarehouseRecords),
+      'Assign Employee to Store': scopedStoreEmployeeMaps,
+      'Assign Employee To Warehouse': scopedWarehouseEmployeeMaps,
+    }
 
     const globalSelection = extractSelectedFromGlobalSettings(scopedGlobal)
     const lookupSelection = extractSelectedFromLookupTypes(scopedLookup)
@@ -897,6 +1432,18 @@ function HrGlobalSettingsSetupData() {
       leaveByCategory,
       LEAVE_SETTINGS_BLOCKS,
     )
+    const itemSelection = {
+      ...extractSelectedFromConfigureBlocks(
+        itemByCategory,
+        ITEM_SETTINGS_BLOCKS,
+      ),
+      'Assign Employee to Store': scopedStoreEmployeeMaps.map(
+        (m) => `${m.storeId}::${m.employeeId}`,
+      ),
+      'Assign Employee To Warehouse': scopedWarehouseEmployeeMaps.map(
+        (m) => `${m.warehouseId}::${m.employeeId}`,
+      ),
+    }
     const assetSelection = extractSelectedFromLookupTypes(
       scopedAssetLookups,
       ASSET_SETTINGS_BLOCKS,
@@ -914,37 +1461,39 @@ function HrGlobalSettingsSetupData() {
       ...extractSelectedFromLookupTypes(scopedAfmLookups, ACCOUNTS_SETTINGS_BLOCKS),
       ...(pTypeMapBlock
         ? {
-            [pTypeMapBlock.category]: extractSelectedFromPairMaps(
-              scopedPTypePThroughMaps,
-              pTypeMapBlock,
-              {
-                recordLeftKey: 'paymentTypeValue',
-                recordRightKey: 'paymentThroughValue',
-                itemLeftKey: 'paymentTypeName',
-                itemRightKey: 'paymentThroughName',
-              },
-            ),
-          }
+          [pTypeMapBlock.category]: extractSelectedFromPairMaps(
+            scopedPTypePThroughMaps,
+            pTypeMapBlock,
+            {
+              recordLeftKey: 'paymentTypeValue',
+              recordRightKey: 'paymentThroughValue',
+              itemLeftKey: 'paymentTypeName',
+              itemRightKey: 'paymentThroughName',
+              makeItem: pTypePThroughMapItem,
+            },
+          ),
+        }
         : {}),
       ...(vTypeMapBlock
         ? {
-            [vTypeMapBlock.category]: extractSelectedFromPairMaps(
-              scopedVTypePTypeMaps,
-              vTypeMapBlock,
-              {
-                recordLeftKey: 'voucherTypeValue',
-                recordRightKey: 'paymentTypeValue',
-                itemLeftKey: 'voucherTypeName',
-                itemRightKey: 'paymentTypeName',
-              },
-            ),
-          }
+          [vTypeMapBlock.category]: extractSelectedFromPairMaps(
+            scopedVTypePTypeMaps,
+            vTypeMapBlock,
+            {
+              recordLeftKey: 'voucherTypeValue',
+              recordRightKey: 'paymentTypeValue',
+              itemLeftKey: 'voucherTypeName',
+              itemRightKey: 'paymentTypeName',
+              makeItem: vTypePTypeMapItem,
+            },
+          ),
+        }
         : {}),
       ...(userLocationBlock
         ? extractSelectedFromConfigureBlocks(
-            { [userLocationBlock.category]: scopedUserLocations },
-            [userLocationBlock],
-          )
+          { [userLocationBlock.category]: scopedUserLocations },
+          [userLocationBlock],
+        )
         : {}),
     }
 
@@ -978,6 +1527,13 @@ function HrGlobalSettingsSetupData() {
     setAllUserLocations(scopedUserLocations)
     setSelectedAfmByCat(afmSelection)
     setSavedAfmByCat(afmSelection)
+
+    setAllItemRecords(itemByCategory)
+    setAllStoreEmployeeMaps(scopedStoreEmployeeMaps)
+    setAllWarehouseEmployeeMaps(scopedWarehouseEmployeeMaps)
+    setAllEmployees(scopedEmployees)
+    setSelectedItemByCat(itemSelection)
+    setSavedItemByCat(itemSelection)
   }, [sessionBgId, sessionBuId])
 
   useEffect(() => {
@@ -1063,6 +1619,13 @@ function HrGlobalSettingsSetupData() {
     }))
   }
 
+  const handleResetItem = (category) => {
+    setSelectedItemByCat((prev) => ({
+      ...prev,
+      [category]: savedItemByCat[category] || [],
+    }))
+  }
+
   const submitSync = async ({ keyPrefix, block, selectedMap, savedMap, syncFn }) => {
     if (submittingKey) return
     const selectedNames = selectedMap[block.category] || []
@@ -1110,20 +1673,248 @@ function HrGlobalSettingsSetupData() {
     }
   }
 
+  const executeGlobalBlockSync = (block, { bgId, buId, selectedNames, managedNames }) =>
+    hrGlobalSettingsApi.syncSetupData({
+      bgId,
+      buId,
+      category: block.category,
+      selectedCategoryValues: selectedNames,
+      managedCategoryValues: managedNames,
+    })
+
+  const executeLookupBlockSync = (block, { bgId, buId, selectedNames, managedNames }) =>
+    hrLookupTypesApi.syncSetupData({
+      bgId,
+      buId,
+      typeName: block.category,
+      typeCode: block.categoryCode,
+      selectedValues: selectedNames,
+      managedValues: managedNames,
+    })
+
+  const executeConfigureBlockSync = (block, { bgId, buId, selectedNames }) => {
+    if (block.category === 'Designation under Department') {
+      const selectedItems = block.items
+        .filter((item) => selectedNames.includes(item.typeName))
+        .map((item) => ({
+          departmentName: item.deptName,
+          designationName: item.desigName,
+        }))
+      return designationDepartmentMappingsApi.syncSetupData({
+        bgId,
+        buId,
+        selectedItems,
+        managedItems: block.items.map((item) => ({
+          departmentName: item.deptName,
+          designationName: item.desigName,
+        })),
+      })
+    }
+    const selectedItems = block.items
+      .filter((item) => selectedNames.includes(item.typeName))
+      .map((item) => ({
+        [block.entityField]: item.entityName,
+        shortName: item.shortName,
+      }))
+    if (block.category === 'Designation') {
+      return designationsApi.syncSetupData({
+        bgId,
+        buId,
+        selectedItems,
+        managedDesignationNames: block.items.map((item) => item.entityName),
+      })
+    }
+    return departmentsApi.syncSetupData({
+      bgId,
+      buId,
+      selectedItems,
+      managedDepartmentNames: block.items.map((item) => item.entityName),
+    })
+  }
+
+  const executeEduBlockSync = (block, { selectedNames }) => {
+    if (block.category === 'Degree & Education Level Map') {
+      const selectedItems = block.items
+        .filter((item) => selectedNames.includes(item.typeName))
+        .map((item) => ({
+          eduLevelName: item.levelName,
+          degreeName: item.degreeName,
+        }))
+      return hrEduLevelDegreeMapsApi.syncSetupData({
+        selectedItems,
+        managedItems: block.items.map((item) => ({
+          eduLevelName: item.levelName,
+          degreeName: item.degreeName,
+        })),
+      })
+    }
+    return hrEduLevelsApi.syncSetupData({
+      selectedValues: selectedNames,
+      managedValues: block.items.map((item) => item.entityName),
+    })
+  }
+
+  const executeLeaveBlockSync = (block, { bgId, buId, selectedNames }) => {
+    const selectedItems = block.items
+      .filter((item) => selectedNames.includes(item.typeName))
+      .map((item) => ({
+        leaveTypeName: item.entityName,
+        leaveTypeCode: item.leaveTypeCode,
+      }))
+    return leaveTypesApi.syncSetupData({
+      bgId,
+      buId,
+      selectedItems,
+      managedLeaveTypeNames: block.items.map((item) => item.entityName),
+    })
+  }
+
+  const executeAssetBlockSync = (block, { bgId, buId, selectedNames, managedNames }) =>
+    assetLookupTypesApi.syncSetupData({
+      bgId,
+      buId,
+      typeName: block.category,
+      typeCode: block.categoryCode,
+      selectedValues: selectedNames,
+      managedValues: managedNames,
+    })
+
+  const executeAfmBlockSync = (block, { bgId, buId, selectedNames, managedNames }) => {
+    if (block.modalMode === 'afm-ptype-pthrough-map') {
+      const selectedItems = block.items
+        .filter((item) => selectedNames.includes(item.typeName))
+        .map((item) => ({
+          paymentTypeName: item.paymentTypeName,
+          paymentThroughName: item.paymentThroughName,
+        }))
+      return paymentTypeMappingApi.syncSetupData({
+        bgId,
+        buId,
+        selectedItems,
+        managedItems: block.items.map((item) => ({
+          paymentTypeName: item.paymentTypeName,
+          paymentThroughName: item.paymentThroughName,
+        })),
+      })
+    }
+    if (block.modalMode === 'afm-vtype-ptype-map') {
+      const selectedItems = block.items
+        .filter((item) => selectedNames.includes(item.typeName))
+        .map((item) => ({
+          voucherTypeName: item.voucherTypeName,
+          paymentTypeName: item.paymentTypeName,
+        }))
+      return voucherTypeMappingApi.syncSetupData({
+        bgId,
+        buId,
+        selectedItems,
+        managedItems: block.items.map((item) => ({
+          voucherTypeName: item.voucherTypeName,
+          paymentTypeName: item.paymentTypeName,
+        })),
+      })
+    }
+    if (block.modalMode === 'afm-user-location') {
+      const selectedItems = block.items
+        .filter((item) => selectedNames.includes(item.typeName))
+        .map((item) => ({
+          location: item.entityName,
+          shortName: item.shortName,
+        }))
+      return userLocationApi.syncSetupData({
+        bgId,
+        buId,
+        selectedItems,
+        managedLocations: block.items.map((item) => item.entityName),
+      })
+    }
+    return afmLookupApi.syncSetupData({
+      bgId,
+      buId,
+      typeName: block.category,
+      typeCode: block.categoryCode,
+      selectedValues: selectedNames,
+      selectedItems: block.items
+        .filter((item) => selectedNames.includes(item.typeName))
+        .map((item) => ({
+          value: item.typeName,
+          valueCode: item.valueCode,
+        })),
+      managedValues: managedNames,
+    })
+  }
+
+  const buildEffectiveConfigureBlock = useCallback(
+    (block) =>
+      block.modalMode === 'hr-dept-desig-map'
+        ? {
+            ...block,
+            items: mergeExtraPairItems(
+              block.items,
+              resolveDeptDesigPairs(
+                allConfigureRecords['Designation under Department'],
+                allConfigureRecords.Department,
+                allConfigureRecords.Designation,
+              ),
+              deptDesigMapItem,
+            ),
+          }
+        : block,
+    [allConfigureRecords],
+  )
+
+  const buildEffectiveEduBlock = useCallback(
+    (block) =>
+      block.modalMode === 'hr-edu-level-degree-map'
+        ? {
+            ...block,
+            items: mergeExtraPairItems(
+              block.items,
+              resolveEduDegreePairs(
+                allEducationRecords['Degree & Education Level Map'],
+                allEducationRecords['Level of Education'],
+              ),
+              degreeMapItem,
+            ),
+          }
+        : block,
+    [allEducationRecords],
+  )
+
+  const buildEffectiveAfmBlock = useCallback(
+    (block) => {
+      if (block.modalMode === 'afm-vtype-ptype-map') {
+        return {
+          ...block,
+          items: mergeExtraPairItems(
+            block.items,
+            resolveAfmPairs(allVTypePTypeMaps, 'voucherTypeValue', 'paymentTypeValue'),
+            vTypePTypeMapItem,
+          ),
+        }
+      }
+      if (block.modalMode === 'afm-ptype-pthrough-map') {
+        return {
+          ...block,
+          items: mergeExtraPairItems(
+            block.items,
+            resolveAfmPairs(allPTypePThroughMaps, 'paymentTypeValue', 'paymentThroughValue'),
+            pTypePThroughMapItem,
+          ),
+        }
+      }
+      return block
+    },
+    [allVTypePTypeMaps, allPTypePThroughMaps],
+  )
+
   const handleAddGlobalToDb = (block) =>
     submitSync({
       keyPrefix: 'global',
       block,
       selectedMap: selectedGlobalByCat,
       savedMap: savedGlobalByCat,
-      syncFn: ({ bgId, buId, selectedNames, managedNames }) =>
-        hrGlobalSettingsApi.syncSetupData({
-          bgId,
-          buId,
-          category: block.category,
-          selectedCategoryValues: selectedNames,
-          managedCategoryValues: managedNames,
-        }),
+      syncFn: (params) => executeGlobalBlockSync(block, params),
     })
 
   const handleAddLookupToDb = (block) =>
@@ -1132,15 +1923,7 @@ function HrGlobalSettingsSetupData() {
       block,
       selectedMap: selectedLookupByCat,
       savedMap: savedLookupByCat,
-      syncFn: ({ bgId, buId, selectedNames, managedNames }) =>
-        hrLookupTypesApi.syncSetupData({
-          bgId,
-          buId,
-          typeName: block.category,
-          typeCode: block.categoryCode,
-          selectedValues: selectedNames,
-          managedValues: managedNames,
-        }),
+      syncFn: (params) => executeLookupBlockSync(block, params),
     })
 
   const handleAddConfigureToDb = (block) =>
@@ -1149,45 +1932,7 @@ function HrGlobalSettingsSetupData() {
       block,
       selectedMap: selectedConfigureByCat,
       savedMap: savedConfigureByCat,
-      syncFn: ({ bgId, buId, selectedNames }) => {
-        if (block.category === 'Designation under Department') {
-          const selectedItems = block.items
-            .filter((item) => selectedNames.includes(item.typeName))
-            .map((item) => ({
-              departmentName: item.deptName,
-              designationName: item.desigName,
-            }))
-          return designationDepartmentMappingsApi.syncSetupData({
-            bgId,
-            buId,
-            selectedItems,
-            managedItems: block.items.map((item) => ({
-              departmentName: item.deptName,
-              designationName: item.desigName,
-            })),
-          })
-        }
-        const selectedItems = block.items
-          .filter((item) => selectedNames.includes(item.typeName))
-          .map((item) => ({
-            [block.entityField]: item.entityName,
-            shortName: item.shortName,
-          }))
-        if (block.category === 'Designation') {
-          return designationsApi.syncSetupData({
-            bgId,
-            buId,
-            selectedItems,
-            managedDesignationNames: block.items.map((item) => item.entityName),
-          })
-        }
-        return departmentsApi.syncSetupData({
-          bgId,
-          buId,
-          selectedItems,
-          managedDepartmentNames: block.items.map((item) => item.entityName),
-        })
-      },
+      syncFn: (params) => executeConfigureBlockSync(block, params),
     })
 
   const handleAddEduToDb = (block) =>
@@ -1196,27 +1941,7 @@ function HrGlobalSettingsSetupData() {
       block,
       selectedMap: selectedEduByCat,
       savedMap: savedEduByCat,
-      syncFn: ({ selectedNames }) => {
-        if (block.category === 'Degree & Education Level Map') {
-          const selectedItems = block.items
-            .filter((item) => selectedNames.includes(item.typeName))
-            .map((item) => ({
-              eduLevelName: item.levelName,
-              degreeName: item.degreeName,
-            }))
-          return hrEduLevelDegreeMapsApi.syncSetupData({
-            selectedItems,
-            managedItems: block.items.map((item) => ({
-              eduLevelName: item.levelName,
-              degreeName: item.degreeName,
-            })),
-          })
-        }
-        return hrEduLevelsApi.syncSetupData({
-          selectedValues: selectedNames,
-          managedValues: block.items.map((item) => item.entityName),
-        })
-      },
+      syncFn: (params) => executeEduBlockSync(block, params),
     })
 
   const handleAddLeaveToDb = (block) =>
@@ -1225,20 +1950,7 @@ function HrGlobalSettingsSetupData() {
       block,
       selectedMap: selectedLeaveByCat,
       savedMap: savedLeaveByCat,
-      syncFn: ({ bgId, buId, selectedNames }) => {
-        const selectedItems = block.items
-          .filter((item) => selectedNames.includes(item.typeName))
-          .map((item) => ({
-            leaveTypeName: item.entityName,
-            leaveTypeCode: item.leaveTypeCode,
-          }))
-        return leaveTypesApi.syncSetupData({
-          bgId,
-          buId,
-          selectedItems,
-          managedLeaveTypeNames: block.items.map((item) => item.entityName),
-        })
-      },
+      syncFn: (params) => executeLeaveBlockSync(block, params),
     })
 
   const handleAddAssetToDb = (block) =>
@@ -1247,15 +1959,7 @@ function HrGlobalSettingsSetupData() {
       block,
       selectedMap: selectedAssetByCat,
       savedMap: savedAssetByCat,
-      syncFn: ({ bgId, buId, selectedNames, managedNames }) =>
-        assetLookupTypesApi.syncSetupData({
-          bgId,
-          buId,
-          typeName: block.category,
-          typeCode: block.categoryCode,
-          selectedValues: selectedNames,
-          managedValues: managedNames,
-        }),
+      syncFn: (params) => executeAssetBlockSync(block, params),
     })
 
   const handleAddAfmToDb = (block) =>
@@ -1264,75 +1968,289 @@ function HrGlobalSettingsSetupData() {
       block,
       selectedMap: selectedAfmByCat,
       savedMap: savedAfmByCat,
-      syncFn: ({ bgId, buId, selectedNames, managedNames }) => {
-        if (block.modalMode === 'afm-ptype-pthrough-map') {
-          const selectedItems = block.items
-            .filter((item) => selectedNames.includes(item.typeName))
-            .map((item) => ({
-              paymentTypeName: item.paymentTypeName,
-              paymentThroughName: item.paymentThroughName,
-            }))
-          return paymentTypeMappingApi.syncSetupData({
-            bgId,
-            buId,
-            selectedItems,
-            managedItems: block.items.map((item) => ({
-              paymentTypeName: item.paymentTypeName,
-              paymentThroughName: item.paymentThroughName,
-            })),
-          })
-        }
-        if (block.modalMode === 'afm-vtype-ptype-map') {
-          const selectedItems = block.items
-            .filter((item) => selectedNames.includes(item.typeName))
-            .map((item) => ({
-              voucherTypeName: item.voucherTypeName,
-              paymentTypeName: item.paymentTypeName,
-            }))
-          return voucherTypeMappingApi.syncSetupData({
-            bgId,
-            buId,
-            selectedItems,
-            managedItems: block.items.map((item) => ({
-              voucherTypeName: item.voucherTypeName,
-              paymentTypeName: item.paymentTypeName,
-            })),
-          })
-        }
-        if (block.modalMode === 'afm-user-location') {
-          const selectedItems = block.items
-            .filter((item) => selectedNames.includes(item.typeName))
-            .map((item) => ({
-              location: item.entityName,
-              shortName: item.shortName,
-            }))
-          return userLocationApi.syncSetupData({
-            bgId,
-            buId,
-            selectedItems,
-            managedLocations: block.items.map((item) => item.entityName),
-          })
-        }
-        return afmLookupApi.syncSetupData({
-          bgId,
-          buId,
-          typeName: block.category,
-          typeCode: block.categoryCode,
-          selectedValues: selectedNames,
-          selectedItems: block.items
-            .filter((item) => selectedNames.includes(item.typeName))
-            .map((item) => ({
-              value: item.typeName,
-              valueCode: item.valueCode,
-            })),
-          managedValues: managedNames,
-        })
-      },
+      syncFn: (params) => executeAfmBlockSync(block, params),
     })
+
+  const buildEffectiveItemBlock = useCallback(
+    (block) => {
+      if (block.modalMode === 'item-store-empl-map') {
+        return {
+          ...block,
+          items: allStoreEmployeeMaps.map((m, idx) => ({
+            number: idx + 1,
+            typeName: `${m.storeId}::${m.employeeId}`,
+            storeId: m.storeId,
+            employeeId: m.employeeId,
+            leftLabel: m.storeName || `Store #${m.storeId}`,
+            rightLabel:
+              m.employeeDisplay || m.employeeName || `Employee #${m.employeeId}`,
+          })),
+        }
+      }
+      if (block.modalMode === 'item-warehouse-empl-map') {
+        return {
+          ...block,
+          items: allWarehouseEmployeeMaps.map((m, idx) => ({
+            number: idx + 1,
+            typeName: `${m.warehouseId}::${m.employeeId}`,
+            warehouseId: m.warehouseId,
+            employeeId: m.employeeId,
+            leftLabel: m.warehouseName || `Warehouse #${m.warehouseId}`,
+            rightLabel:
+              m.employeeDisplay || m.employeeName || `Employee #${m.employeeId}`,
+          })),
+        }
+      }
+      return block
+    },
+    [allStoreEmployeeMaps, allWarehouseEmployeeMaps],
+  )
+
+  const executeItemBlockSync = (block, { bgId, buId, selectedNames }) => {
+    if (block.modalMode === 'item-store-empl-map') {
+      const selectedItems = block.items
+        .filter((item) => selectedNames.includes(item.typeName))
+        .map((item) => ({
+          storeId: Number(item.storeId),
+          employeeId: Number(item.employeeId),
+        }))
+      const managedItems = block.items.map((item) => ({
+        storeId: Number(item.storeId),
+        employeeId: Number(item.employeeId),
+      }))
+      return itemStoreEmployeeMapApi.syncSetupData({
+        bgId,
+        buId,
+        selectedItems,
+        managedItems,
+      })
+    }
+    if (block.modalMode === 'item-warehouse-empl-map') {
+      const selectedItems = block.items
+        .filter((item) => selectedNames.includes(item.typeName))
+        .map((item) => ({
+          warehouseId: Number(item.warehouseId),
+          employeeId: Number(item.employeeId),
+        }))
+      const managedItems = block.items.map((item) => ({
+        warehouseId: Number(item.warehouseId),
+        employeeId: Number(item.employeeId),
+      }))
+      return itemWarehouseEmployeeMapApi.syncSetupData({
+        bgId,
+        buId,
+        selectedItems,
+        managedItems,
+      })
+    }
+    const simpleSyncApiByMode = {
+      'item-attribute': itemAttributeApi,
+      'item-category': itemCategoryApi,
+      'item-uom': itemUomsApi,
+      'item-brand': itemBrandApi,
+      'item-store': itemStoreApi,
+      'item-warehouse': itemWarehouseApi,
+      'item-specification': itemSpecificationApi,
+    }
+    const api = simpleSyncApiByMode[block.modalMode] || itemSpecificationApi
+    const selectedValues = block.items
+      .filter((item) => selectedNames.includes(item.typeName))
+      .map((item) => item.entityName)
+    const managedValues = block.items.flatMap((item) => [
+      item.entityName,
+      ...(Array.isArray(item.aliases) ? item.aliases : []),
+    ])
+    return api.syncSetupData({
+      bgId,
+      buId,
+      selectedValues,
+      managedValues,
+    })
+  }
+
+  const handleAddItemToDb = (block) =>
+    submitSync({
+      keyPrefix: 'item',
+      block,
+      selectedMap: selectedItemByCat,
+      savedMap: savedItemByCat,
+      syncFn: ({ bgId, buId, selectedNames }) =>
+        executeItemBlockSync(block, { bgId, buId, selectedNames }),
+    })
+
+  const pendingChangesBySection = useMemo(
+    () => ({
+      hrisSettings:
+        hasBlockListPendingChanges(EMPLOYEE_SETUP_BLOCKS, selectedGlobalByCat, savedGlobalByCat) ||
+        hasBlockListPendingChanges(HR_LOOKUP_BLOCKS, selectedLookupByCat, savedLookupByCat) ||
+        hasBlockListPendingChanges(HRIS_CONFIGURE_BLOCKS, selectedConfigureByCat, savedConfigureByCat) ||
+        hasBlockListPendingChanges(EDUCATION_DEGREE_BLOCKS, selectedEduByCat, savedEduByCat) ||
+        hasBlockListPendingChanges(LEAVE_SETTINGS_BLOCKS, selectedLeaveByCat, savedLeaveByCat),
+      assetSettings: hasBlockListPendingChanges(
+        ASSET_SETTINGS_BLOCKS,
+        selectedAssetByCat,
+        savedAssetByCat,
+      ),
+      accountsSettings: hasBlockListPendingChanges(
+        ACCOUNTS_SETTINGS_BLOCKS,
+        selectedAfmByCat,
+        savedAfmByCat,
+      ),
+      itemSettings: hasBlockListPendingChanges(
+        ITEM_SETTINGS_BLOCKS,
+        selectedItemByCat,
+        savedItemByCat,
+      ),
+    }),
+    [
+      selectedGlobalByCat,
+      savedGlobalByCat,
+      selectedLookupByCat,
+      savedLookupByCat,
+      selectedConfigureByCat,
+      savedConfigureByCat,
+      selectedEduByCat,
+      savedEduByCat,
+      selectedLeaveByCat,
+      savedLeaveByCat,
+      selectedAssetByCat,
+      savedAssetByCat,
+      selectedAfmByCat,
+      savedAfmByCat,
+      selectedItemByCat,
+      savedItemByCat,
+    ],
+  )
+
+  const handleSaveAllSectionData = async ({
+    keyPrefix,
+    sectionTitle,
+    saveButtonLabel,
+    groups,
+    blocks,
+    resolveBlock,
+    selectedMap,
+    savedMap,
+    syncFn,
+  }) => {
+    if (submittingKey) return
+    const effectiveGroups =
+      Array.isArray(groups) && groups.length > 0
+        ? groups
+        : [{ blocks, resolveBlock, selectedMap, savedMap, syncFn }]
+    const changedEntries = []
+
+    effectiveGroups.forEach((group) => {
+      const effectiveBlocks = (group.blocks || []).map((b) =>
+        group.resolveBlock ? group.resolveBlock(b) : b,
+      )
+      effectiveBlocks.forEach((blk) => {
+        const selectedNames = group.selectedMap[blk.category] || []
+        const savedNames = group.savedMap[blk.category] || []
+        const selectedSet = new Set(selectedNames)
+        const savedSet = new Set(savedNames)
+        const hasChanges =
+          selectedSet.size !== savedSet.size ||
+          [...selectedSet].some((name) => !savedSet.has(name))
+        if (hasChanges) {
+          const hasAdditions = selectedNames.some((name) => !savedSet.has(name))
+          const isPureMapRemoval = PAIR_MAP_MODES.has(blk.modalMode) && !hasAdditions
+          changedEntries.push({
+            blk,
+            selectedNames,
+            isPureMapRemoval,
+            isMapAddition: PAIR_MAP_MODES.has(blk.modalMode) && hasAdditions,
+            groupSyncFn: group.syncFn,
+          })
+        }
+      })
+    })
+
+    if (changedEntries.length === 0) return
+
+    // Run pure mapping removals before master deletes, and master creations before mapping additions.
+    const orderedEntries = [
+      ...changedEntries.filter((entry) => entry.isPureMapRemoval),
+      ...changedEntries.filter((entry) => !entry.isPureMapRemoval && !entry.isMapAddition),
+      ...changedEntries.filter((entry) => entry.isMapAddition),
+    ]
+
+    const confirmed = await confirmAction({
+      title: `${saveButtonLabel}?`,
+      text: `This will collectively save newly checked items and remove unchecked setup items across ${orderedEntries.length} ${sectionTitle} block(s): ${orderedEntries.map((e) => e.blk.category).join(', ')}.`,
+    })
+    if (!confirmed) return
+
+    const effectiveBgId = Number(sessionBgId || '1')
+    const effectiveBuId = Number(sessionBuId || '1')
+
+    setSubmittingKey(`${keyPrefix}:__ALL__`)
+    try {
+      let insertedCount = 0
+      let deletedCount = 0
+      let updatedCount = 0
+      const failedMessages = []
+
+      for (const { blk, selectedNames, groupSyncFn } of orderedEntries) {
+        try {
+          const res = await groupSyncFn(blk, {
+            bgId: effectiveBgId,
+            buId: effectiveBuId,
+            selectedNames,
+            managedNames: blk.items.map((item) => item.typeName),
+          })
+          insertedCount += res?.createdCount ?? 0
+          deletedCount += res?.deletedCount ?? 0
+          updatedCount += res?.updatedCount ?? 0
+        } catch (err) {
+          failedMessages.push(
+            `${blk.category}: ${getApiErrorMessage(err, 'Failed to save data.')}`,
+          )
+        }
+      }
+
+      await loadScopedRecords()
+
+      if (failedMessages.length > 0) {
+        showError(failedMessages.join(' | '))
+        return
+      }
+
+      const summaryParts = [
+        `${insertedCount} data inserted`,
+        `${deletedCount} data deleted`,
+      ]
+      if (updatedCount > 0) {
+        summaryParts.push(`${updatedCount} data updated`)
+      }
+      await showSuccess(`${summaryParts.join(', ')}.`)
+    } catch (err) {
+      showError(getApiErrorMessage(err, `Failed to save ${sectionTitle} data.`))
+    } finally {
+      setSubmittingKey(null)
+    }
+  }
 
   const modalDbRecords = useMemo(() => {
     if (!modalState?.block) return []
     const catKey = modalState.block.category.toLowerCase()
+    if (
+      modalState.mode === 'item-specification' ||
+      modalState.mode === 'item-attribute' ||
+      modalState.mode === 'item-category' ||
+      modalState.mode === 'item-uom' ||
+      modalState.mode === 'item-brand' ||
+      modalState.mode === 'item-store' ||
+      modalState.mode === 'item-warehouse'
+    ) {
+      return allItemRecords[modalState.block.category] || []
+    }
+    if (modalState.mode === 'item-store-empl-map') {
+      return allStoreEmployeeMaps
+    }
+    if (modalState.mode === 'item-warehouse-empl-map') {
+      return allWarehouseEmployeeMaps
+    }
     if (modalState.mode === 'afm-user-location') {
       return allUserLocations
     }
@@ -1376,10 +2294,23 @@ function HrGlobalSettingsSetupData() {
     return allGlobalRecords.filter(
       (item) => String(item?.category ?? '').trim().toLowerCase() === catKey,
     )
-  }, [modalState, allGlobalRecords, allLookupTypes, allConfigureRecords, allEducationRecords, allLeaveRecords, allAssetLookupTypes, allAfmLookupTypes, allPTypePThroughMaps, allVTypePTypeMaps, allUserLocations])
+  }, [modalState, allGlobalRecords, allLookupTypes, allConfigureRecords, allEducationRecords, allLeaveRecords, allAssetLookupTypes, allAfmLookupTypes, allPTypePThroughMaps, allVTypePTypeMaps, allUserLocations, allItemRecords, allStoreEmployeeMaps, allWarehouseEmployeeMaps])
 
   const modalCheckedNames = useMemo(() => {
     if (!modalState?.block) return []
+    if (
+      modalState.mode === 'item-specification' ||
+      modalState.mode === 'item-attribute' ||
+      modalState.mode === 'item-category' ||
+      modalState.mode === 'item-uom' ||
+      modalState.mode === 'item-brand' ||
+      modalState.mode === 'item-store' ||
+      modalState.mode === 'item-warehouse' ||
+      modalState.mode === 'item-store-empl-map' ||
+      modalState.mode === 'item-warehouse-empl-map'
+    ) {
+      return selectedItemByCat[modalState.block.category] || []
+    }
     if (
       modalState.mode === 'afm-lookup' ||
       modalState.mode === 'afm-ptype-pthrough-map' ||
@@ -1407,7 +2338,7 @@ function HrGlobalSettingsSetupData() {
     return modalState.mode === 'hr-lookup'
       ? selectedLookupByCat[modalState.block.category] || []
       : selectedGlobalByCat[modalState.block.category] || []
-  }, [modalState, selectedGlobalByCat, selectedLookupByCat, selectedConfigureByCat, selectedEduByCat, selectedLeaveByCat, selectedAssetByCat, selectedAfmByCat])
+  }, [modalState, selectedGlobalByCat, selectedLookupByCat, selectedConfigureByCat, selectedEduByCat, selectedLeaveByCat, selectedAssetByCat, selectedAfmByCat, selectedItemByCat])
 
   const modalParentOptions = useMemo(() => {
     if (modalState?.mode === 'hr-edu-level-degree-map') {
@@ -1432,8 +2363,24 @@ function HrGlobalSettingsSetupData() {
     if (modalState?.mode === 'afm-vtype-ptype-map') {
       return activeAfmLookupOptions(allAfmLookupTypes, 'Voucher Type', 'VT001')
     }
+    if (modalState?.mode === 'item-store-empl-map') {
+      return (allItemRecords['Item Store'] || [])
+        .filter((item) => String(item?.status ?? 1) === '1')
+        .map((item) => ({
+          value: String(item.id),
+          label: item.storeName ?? String(item.id),
+        }))
+    }
+    if (modalState?.mode === 'item-warehouse-empl-map') {
+      return (allItemRecords['Item Warehouse'] || [])
+        .filter((item) => String(item?.status ?? 1) === '1')
+        .map((item) => ({
+          value: String(item.id),
+          label: item.warehouseName ?? String(item.id),
+        }))
+    }
     return []
-  }, [modalState, allEducationRecords, allConfigureRecords, allAfmLookupTypes])
+  }, [modalState, allEducationRecords, allConfigureRecords, allAfmLookupTypes, allItemRecords])
 
   const modalChildOptions = useMemo(() => {
     if (modalState?.mode === 'afm-ptype-pthrough-map') {
@@ -1442,6 +2389,40 @@ function HrGlobalSettingsSetupData() {
     if (modalState?.mode === 'afm-vtype-ptype-map') {
       return activeAfmLookupOptions(allAfmLookupTypes, 'Payment Type', 'PT001')
     }
+    if (
+      modalState?.mode === 'item-store-empl-map' ||
+      modalState?.mode === 'item-warehouse-empl-map'
+    ) {
+      return (allEmployees || [])
+        .filter((item) => String(item?.status ?? 1) === '1')
+        .map((item) => {
+          const code = String(item?.employeeCode ?? '').trim()
+          const name = String(item?.employeeName ?? '').trim()
+          return {
+            value: String(item.id),
+            label: code && name ? `${name} (${code})` : name || code || String(item.id),
+          }
+        })
+    }
+    if (modalState?.mode === 'hr-edu-level-degree-map') {
+      const presetDegrees = (
+        EDUCATION_DEGREE_BLOCKS.find((b) => b.modalMode === 'hr-edu-level-degree-map')?.items || []
+      ).map((item) => item.degreeName)
+      const dbDegrees = (allEducationRecords['Degree & Education Level Map'] || []).map(
+        (item) => item.degreeName,
+      )
+      const seen = new Set()
+      return [...presetDegrees, ...dbDegrees]
+        .map((name) => String(name ?? '').trim())
+        .filter((name) => {
+          if (!name) return false
+          const key = name.toLowerCase()
+          if (seen.has(key)) return false
+          seen.add(key)
+          return true
+        })
+        .map((name) => ({ value: name, label: name }))
+    }
     if (modalState?.mode !== 'hr-dept-desig-map') return []
     return (allConfigureRecords.Designation || [])
       .filter((item) => String(item?.status ?? 1) === '1')
@@ -1449,25 +2430,14 @@ function HrGlobalSettingsSetupData() {
         value: String(item.id),
         label: item.designationName ?? String(item.id),
       }))
-  }, [modalState, allConfigureRecords, allAfmLookupTypes])
+  }, [modalState, allEducationRecords, allConfigureRecords, allAfmLookupTypes, allEmployees])
 
   const isBusy = Boolean(submittingKey)
-  const allSectionsOpen =
-    openSections.employeeSetup &&
-    openSections.hrLookup &&
-    openSections.hrisConfigure &&
-    openSections.educationDegree &&
-    openSections.leaveSettings &&
-    openSections.assetSettings &&
-    openSections.accountsSettings
   const allSectionsClosed =
-    !openSections.employeeSetup &&
-    !openSections.hrLookup &&
-    !openSections.hrisConfigure &&
-    !openSections.educationDegree &&
-    !openSections.leaveSettings &&
+    !openSections.hrisSettings &&
     !openSections.assetSettings &&
-    !openSections.accountsSettings
+    !openSections.accountsSettings &&
+    !openSections.itemSettings
 
   const toggleSection = (key) => {
     setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }))
@@ -1475,34 +2445,66 @@ function HrGlobalSettingsSetupData() {
 
   const handleOpenAll = () => {
     setOpenSections({
-      employeeSetup: true,
-      hrLookup: true,
-      hrisConfigure: true,
-      educationDegree: true,
-      leaveSettings: true,
+      hrisSettings: true,
       assetSettings: true,
       accountsSettings: true,
+      itemSettings: true,
     })
   }
 
   const handleCloseAll = () => {
     setOpenSections({
-      employeeSetup: false,
-      hrLookup: false,
-      hrisConfigure: false,
-      educationDegree: false,
-      leaveSettings: false,
+      hrisSettings: false,
       assetSettings: false,
       accountsSettings: false,
+      itemSettings: false,
     })
   }
 
-  const sections = [
+  const renderSectionSaveBar = (
+    { keyPrefix, sectionKey, sectionTitle, saveButtonLabel, groups, blocks, resolveBlock, selectedMap, savedMap, syncFn },
+    containerClass,
+  ) =>
+    pendingChangesBySection[sectionKey] ? (
+      <div className={`${containerClass} flex items-center justify-end gap-2`}>
+        <button
+          type={'button'}
+          disabled={isBusy}
+          onClick={() =>
+            handleSaveAllSectionData({
+              keyPrefix,
+              sectionTitle,
+              saveButtonLabel,
+              groups,
+              blocks,
+              resolveBlock,
+              selectedMap,
+              savedMap,
+              syncFn,
+            })
+          }
+          className={
+            'inline-flex items-center px-4 py-2 text-xs font-semibold rounded bg-[#1565c0] hover:bg-[#0e4d9c] text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed'
+          }
+        >
+          {submittingKey === `${keyPrefix}:__ALL__`
+            ? `Saving ${sectionTitle}...`
+            : saveButtonLabel}
+        </button>
+      </div>
+    ) : null
+
+  const createSectionSaveActions = (saveConfig) => ({
+    topAction: renderSectionSaveBar(saveConfig, 'mb-4 pb-3 border-b border-gray-200'),
+    footerAction: renderSectionSaveBar(saveConfig, 'mt-5 pt-4 border-t border-gray-200'),
+  })
+
+  const hrisSettingsGroups = [
     {
-      key: 'employeeSetup',
-      title: 'Global Settings Data',
-      loadingText: 'Loading setup data...',
       blocks: EMPLOYEE_SETUP_BLOCKS,
+      selectedMap: selectedGlobalByCat,
+      savedMap: savedGlobalByCat,
+      syncFn: executeGlobalBlockSync,
       renderBlock: (block) => {
         const savedNames = savedGlobalByCat[block.category] || []
         const hasDbData =
@@ -1519,7 +2521,9 @@ function HrGlobalSettingsSetupData() {
             savedNames={savedNames}
             hasDbData={hasDbData}
             isBusy={isBusy}
-            isSubmittingThis={submittingKey === `global:${block.category}`}
+            isSubmittingThis={
+              submittingKey === `global:${block.category}` || submittingKey === 'hris:__ALL__'
+            }
             onToggleBlock={toggleBlock(setSelectedGlobalByCat)}
             onToggleItem={toggleItem(setSelectedGlobalByCat)}
             onOpenModal={(target) => setModalState({ mode: 'global-settings', block: target })}
@@ -1530,10 +2534,10 @@ function HrGlobalSettingsSetupData() {
       },
     },
     {
-      key: 'hrLookup',
-      title: 'HR Lookup Data',
-      loadingText: 'Loading lookup data...',
       blocks: HR_LOOKUP_BLOCKS,
+      selectedMap: selectedLookupByCat,
+      savedMap: savedLookupByCat,
+      syncFn: executeLookupBlockSync,
       renderBlock: (block) => {
         const savedNames = savedLookupByCat[block.category] || []
         const targetLookupType = allLookupTypes.find(
@@ -1551,7 +2555,9 @@ function HrGlobalSettingsSetupData() {
             savedNames={savedNames}
             hasDbData={hasDbData}
             isBusy={isBusy}
-            isSubmittingThis={submittingKey === `lookup:${block.category}`}
+            isSubmittingThis={
+              submittingKey === `lookup:${block.category}` || submittingKey === 'hris:__ALL__'
+            }
             onToggleBlock={toggleBlock(setSelectedLookupByCat)}
             onToggleItem={toggleItem(setSelectedLookupByCat)}
             onOpenModal={(target) => setModalState({ mode: 'hr-lookup', block: target })}
@@ -1562,24 +2568,29 @@ function HrGlobalSettingsSetupData() {
       },
     },
     {
-      key: 'hrisConfigure',
-      title: 'HRIS Configure Data',
-      loadingText: 'Loading configure data...',
       blocks: HRIS_CONFIGURE_BLOCKS,
+      resolveBlock: buildEffectiveConfigureBlock,
+      selectedMap: selectedConfigureByCat,
+      savedMap: savedConfigureByCat,
+      syncFn: executeConfigureBlockSync,
       renderBlock: (block) => {
-        const savedNames = savedConfigureByCat[block.category] || []
-        const categoryRecords = allConfigureRecords[block.category] || []
+        const effectiveBlock = buildEffectiveConfigureBlock(block)
+        const savedNames = savedConfigureByCat[effectiveBlock.category] || []
+        const categoryRecords = allConfigureRecords[effectiveBlock.category] || []
         const hasDbData = savedNames.length > 0 || categoryRecords.length > 0
 
         return (
           <SetupCategoryBlock
-            key={block.category}
-            block={block}
-            selectedNames={selectedConfigureByCat[block.category] || []}
+            key={effectiveBlock.category}
+            block={effectiveBlock}
+            selectedNames={selectedConfigureByCat[effectiveBlock.category] || []}
             savedNames={savedNames}
             hasDbData={hasDbData}
             isBusy={isBusy}
-            isSubmittingThis={submittingKey === `configure:${block.category}`}
+            isSubmittingThis={
+              submittingKey === `configure:${effectiveBlock.category}` ||
+              submittingKey === 'hris:__ALL__'
+            }
             onToggleBlock={toggleBlock(setSelectedConfigureByCat)}
             onToggleItem={toggleItem(setSelectedConfigureByCat)}
             onOpenModal={(target) => setModalState({ mode: target.modalMode, block: target })}
@@ -1590,24 +2601,28 @@ function HrGlobalSettingsSetupData() {
       },
     },
     {
-      key: 'educationDegree',
-      title: 'Education and Degree',
-      loadingText: 'Loading education data...',
       blocks: EDUCATION_DEGREE_BLOCKS,
+      resolveBlock: buildEffectiveEduBlock,
+      selectedMap: selectedEduByCat,
+      savedMap: savedEduByCat,
+      syncFn: executeEduBlockSync,
       renderBlock: (block) => {
-        const savedNames = savedEduByCat[block.category] || []
-        const categoryRecords = allEducationRecords[block.category] || []
+        const effectiveBlock = buildEffectiveEduBlock(block)
+        const savedNames = savedEduByCat[effectiveBlock.category] || []
+        const categoryRecords = allEducationRecords[effectiveBlock.category] || []
         const hasDbData = savedNames.length > 0 || categoryRecords.length > 0
 
         return (
           <SetupCategoryBlock
-            key={block.category}
-            block={block}
-            selectedNames={selectedEduByCat[block.category] || []}
+            key={effectiveBlock.category}
+            block={effectiveBlock}
+            selectedNames={selectedEduByCat[effectiveBlock.category] || []}
             savedNames={savedNames}
             hasDbData={hasDbData}
             isBusy={isBusy}
-            isSubmittingThis={submittingKey === `edu:${block.category}`}
+            isSubmittingThis={
+              submittingKey === `edu:${effectiveBlock.category}` || submittingKey === 'hris:__ALL__'
+            }
             onToggleBlock={toggleBlock(setSelectedEduByCat)}
             onToggleItem={toggleItem(setSelectedEduByCat)}
             onOpenModal={(target) => setModalState({ mode: target.modalMode, block: target })}
@@ -1618,10 +2633,10 @@ function HrGlobalSettingsSetupData() {
       },
     },
     {
-      key: 'leaveSettings',
-      title: 'Leave Settings',
-      loadingText: 'Loading leave settings...',
       blocks: LEAVE_SETTINGS_BLOCKS,
+      selectedMap: selectedLeaveByCat,
+      savedMap: savedLeaveByCat,
+      syncFn: executeLeaveBlockSync,
       renderBlock: (block) => {
         const savedNames = savedLeaveByCat[block.category] || []
         const categoryRecords = allLeaveRecords[block.category] || []
@@ -1635,7 +2650,9 @@ function HrGlobalSettingsSetupData() {
             savedNames={savedNames}
             hasDbData={hasDbData}
             isBusy={isBusy}
-            isSubmittingThis={submittingKey === `leave:${block.category}`}
+            isSubmittingThis={
+              submittingKey === `leave:${block.category}` || submittingKey === 'hris:__ALL__'
+            }
             onToggleBlock={toggleBlock(setSelectedLeaveByCat)}
             onToggleItem={toggleItem(setSelectedLeaveByCat)}
             onOpenModal={(target) => setModalState({ mode: target.modalMode, block: target })}
@@ -1645,11 +2662,46 @@ function HrGlobalSettingsSetupData() {
         )
       },
     },
+  ]
+
+  const hrisRenderersByCategory = Object.fromEntries(
+    hrisSettingsGroups.flatMap((group) =>
+      group.blocks.map((block) => [block.category, group.renderBlock]),
+    ),
+  )
+
+  const hrisAllBlocks = hrisSettingsGroups.flatMap((group) => group.blocks)
+
+  const sections = [
+    {
+      key: 'hrisSettings',
+      title: 'HRIS Settings',
+      loadingText: 'Loading HRIS settings...',
+      blocks: hrisAllBlocks,
+      ...createSectionSaveActions({
+        keyPrefix: 'hris',
+        sectionKey: 'hrisSettings',
+        sectionTitle: 'HRIS Settings',
+        saveButtonLabel: 'Save HRIS Settings All Data',
+        groups: hrisSettingsGroups,
+      }),
+      renderBlock: (block) => hrisRenderersByCategory[block.category]?.(block) ?? null,
+    },
     {
       key: 'assetSettings',
       title: 'Asset Settings',
       loadingText: 'Loading asset settings...',
       blocks: ASSET_SETTINGS_BLOCKS,
+      ...createSectionSaveActions({
+        keyPrefix: 'asset',
+        sectionKey: 'assetSettings',
+        sectionTitle: 'Asset Settings',
+        saveButtonLabel: 'Save Asset Settings All Data',
+        blocks: ASSET_SETTINGS_BLOCKS,
+        selectedMap: selectedAssetByCat,
+        savedMap: savedAssetByCat,
+        syncFn: executeAssetBlockSync,
+      }),
       renderBlock: (block) => {
         const savedNames = savedAssetByCat[block.category] || []
         const targetAssetType = allAssetLookupTypes.find(
@@ -1667,7 +2719,9 @@ function HrGlobalSettingsSetupData() {
             savedNames={savedNames}
             hasDbData={hasDbData}
             isBusy={isBusy}
-            isSubmittingThis={submittingKey === `asset:${block.category}`}
+            isSubmittingThis={
+              submittingKey === `asset:${block.category}` || submittingKey === 'asset:__ALL__'
+            }
             onToggleBlock={toggleBlock(setSelectedAssetByCat)}
             onToggleItem={toggleItem(setSelectedAssetByCat)}
             onOpenModal={(target) => setModalState({ mode: 'asset-lookup', block: target })}
@@ -1682,19 +2736,33 @@ function HrGlobalSettingsSetupData() {
       title: 'Accounts Settings',
       loadingText: 'Loading accounts settings...',
       blocks: ACCOUNTS_SETTINGS_BLOCKS,
+      ...createSectionSaveActions({
+        keyPrefix: 'afm',
+        sectionKey: 'accountsSettings',
+        sectionTitle: 'Accounts Settings',
+        saveButtonLabel: 'Save Accounts Settings All Data',
+        blocks: ACCOUNTS_SETTINGS_BLOCKS,
+        resolveBlock: buildEffectiveAfmBlock,
+        selectedMap: selectedAfmByCat,
+        savedMap: savedAfmByCat,
+        syncFn: executeAfmBlockSync,
+      }),
       renderBlock: (block) => {
-        const savedNames = savedAfmByCat[block.category] || []
+        const effectiveBlock = buildEffectiveAfmBlock(block)
+        const savedNames = savedAfmByCat[effectiveBlock.category] || []
         let hasDbData = savedNames.length > 0
         if (!hasDbData) {
-          if (block.modalMode === 'afm-ptype-pthrough-map') {
+          if (effectiveBlock.modalMode === 'afm-ptype-pthrough-map') {
             hasDbData = allPTypePThroughMaps.length > 0
-          } else if (block.modalMode === 'afm-vtype-ptype-map') {
+          } else if (effectiveBlock.modalMode === 'afm-vtype-ptype-map') {
             hasDbData = allVTypePTypeMaps.length > 0
-          } else if (block.modalMode === 'afm-user-location') {
+          } else if (effectiveBlock.modalMode === 'afm-user-location') {
             hasDbData = allUserLocations.length > 0
           } else {
             const targetAfmType = allAfmLookupTypes.find(
-              (item) => String(item?.typeName ?? '').trim().toLowerCase() === block.category.toLowerCase(),
+              (item) =>
+                String(item?.typeName ?? '').trim().toLowerCase() ===
+                effectiveBlock.category.toLowerCase(),
             )
             hasDbData = Array.isArray(targetAfmType?.lookupValues) && targetAfmType.lookupValues.length > 0
           }
@@ -1702,13 +2770,15 @@ function HrGlobalSettingsSetupData() {
 
         return (
           <SetupCategoryBlock
-            key={block.category}
-            block={block}
-            selectedNames={selectedAfmByCat[block.category] || []}
+            key={effectiveBlock.category}
+            block={effectiveBlock}
+            selectedNames={selectedAfmByCat[effectiveBlock.category] || []}
             savedNames={savedNames}
             hasDbData={hasDbData}
             isBusy={isBusy}
-            isSubmittingThis={submittingKey === `afm:${block.category}`}
+            isSubmittingThis={
+              submittingKey === `afm:${effectiveBlock.category}` || submittingKey === 'afm:__ALL__'
+            }
             onToggleBlock={toggleBlock(setSelectedAfmByCat)}
             onToggleItem={toggleItem(setSelectedAfmByCat)}
             onOpenModal={(target) =>
@@ -1720,39 +2790,81 @@ function HrGlobalSettingsSetupData() {
         )
       },
     },
+    {
+      key: 'itemSettings',
+      title: 'Procurement & Inventory Settings',
+      loadingText: 'Loading procurement & inventory settings...',
+      blocks: ITEM_SETTINGS_BLOCKS,
+      ...createSectionSaveActions({
+        keyPrefix: 'item',
+        sectionKey: 'itemSettings',
+        sectionTitle: 'Procurement & Inventory Settings',
+        saveButtonLabel: 'Save Procurement & Inventory Settings All Data',
+        blocks: ITEM_SETTINGS_BLOCKS,
+        resolveBlock: buildEffectiveItemBlock,
+        selectedMap: selectedItemByCat,
+        savedMap: savedItemByCat,
+        syncFn: executeItemBlockSync,
+      }),
+      renderBlock: (block) => {
+        const effectiveBlock = buildEffectiveItemBlock(block)
+        const savedNames = savedItemByCat[effectiveBlock.category] || []
+        const categoryRecords = allItemRecords[effectiveBlock.category] || []
+        const hasDbData = savedNames.length > 0 || categoryRecords.length > 0
+
+        return (
+          <SetupCategoryBlock
+            key={effectiveBlock.category}
+            block={effectiveBlock}
+            selectedNames={selectedItemByCat[effectiveBlock.category] || []}
+            savedNames={savedNames}
+            hasDbData={hasDbData}
+            isBusy={isBusy}
+            isSubmittingThis={
+              submittingKey === `item:${effectiveBlock.category}` ||
+              submittingKey === 'item:__ALL__'
+            }
+            onToggleBlock={toggleBlock(setSelectedItemByCat)}
+            onToggleItem={toggleItem(setSelectedItemByCat)}
+            onOpenModal={(target) => setModalState({ mode: target.modalMode, block: target })}
+            onReset={handleResetItem}
+            onAddToDb={handleAddItemToDb}
+          />
+        )
+      },
+    },
   ]
 
   return (
     <>
       <FormPage
-        title={'Global Settings Data'}
-        backTo={listPath}
-        backLabel={'Back to List'}
+        title={'Global Settings'}
         hideCreate={true}
         hideActions={true}
       >
         <div className={'space-y-4'}>
           <div className={'flex items-center justify-end gap-2'}>
-            <button
-              type={'button'}
-              onClick={handleOpenAll}
-              disabled={allSectionsOpen}
-              className={
-                'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded border border-[#1a73e8] bg-white text-[#1a73e8] hover:bg-blue-50 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed'
-              }
-            >
-              Open All
-            </button>
-            <button
-              type={'button'}
-              onClick={handleCloseAll}
-              disabled={allSectionsClosed}
-              className={
-                'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed'
-              }
-            >
-              Close All
-            </button>
+            {allSectionsClosed ? (
+              <button
+                type={'button'}
+                onClick={handleOpenAll}
+                className={
+                  'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded border border-[#1a73e8] bg-white text-[#1a73e8] hover:bg-blue-50 transition-colors cursor-pointer'
+                }
+              >
+                Open All
+              </button>
+            ) : (
+              <button
+                type={'button'}
+                onClick={handleCloseAll}
+                className={
+                  'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 transition-colors cursor-pointer'
+                }
+              >
+                Close All
+              </button>
+            )}
           </div>
 
           {sections.map((section) => {
@@ -1768,11 +2880,13 @@ function HrGlobalSettingsSetupData() {
                   tabIndex={0}
                   aria-expanded={isOpen}
                   aria-label={`${section.title} - ${tooltipText}`}
-                  onClick={() => {
+                  onClick={(e) => {
+                    if (e.target.closest('button')) return
                     if (window.getSelection()?.toString()) return
                     toggleSection(section.key)
                   }}
                   onKeyDown={(e) => {
+                    if (e.target !== e.currentTarget) return
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault()
                       toggleSection(section.key)
@@ -1829,9 +2943,13 @@ function HrGlobalSettingsSetupData() {
                         {section.loadingText}
                       </div>
                     ) : (
-                      <div className={'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 items-stretch'}>
-                        {section.blocks.map(section.renderBlock)}
-                      </div>
+                      <>
+                        {section.topAction}
+                        <div className={'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 items-stretch'}>
+                          {section.blocks.map(section.renderBlock)}
+                        </div>
+                        {section.footerAction}
+                      </>
                     )}
                   </div>
                 )}

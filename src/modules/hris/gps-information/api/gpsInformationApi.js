@@ -1,10 +1,22 @@
-/** @file GPS Information CRUD endpoint contract with optional Business Unit filtering. */
+/** @file GPS Information CRUD endpoint contract with optional BG/BU filtering and bulk creation. */
 import apiClient from '../../../../api/client'
 import { createCrudApi, unwrapApiResponse } from '../../../../api/createCrudApi'
 
+const RESOURCE_PATH = '/gps-informations'
+
 export const gpsInformationsApi = {
-  ...createCrudApi('/gps-informations'),
-  list: (businessUnitId) => unwrapApiResponse(apiClient.get('/gps-informations', {
-    params: businessUnitId ? { buId: businessUnitId } : undefined,
-  })),
+  ...createCrudApi(RESOURCE_PATH),
+  list: (paramsOrBuId = {}) => {
+    const params =
+      typeof paramsOrBuId === 'object' && paramsOrBuId !== null
+        ? paramsOrBuId
+        : paramsOrBuId
+        ? { buId: paramsOrBuId }
+        : undefined
+    return unwrapApiResponse(apiClient.get(RESOURCE_PATH, { params }))
+  },
+  createBulk: (payload) =>
+    unwrapApiResponse(apiClient.post(`${RESOURCE_PATH}/bulk`, payload)),
 }
+
+export default gpsInformationsApi

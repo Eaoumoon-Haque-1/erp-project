@@ -576,7 +576,6 @@ function SignUpPage() {
                   label={'Password'}
                   value={values.password}
                   error={errors.password}
-                  autoComplete={'new-password'}
                   onChange={handleChange}
                 />
               </div>
@@ -588,7 +587,6 @@ function SignUpPage() {
                   label={'Confirm Password'}
                   value={values.confirmPassword}
                   error={errors.confirmPassword}
-                  autoComplete={'new-password'}
                   onChange={handleChange}
                 />
               </div>

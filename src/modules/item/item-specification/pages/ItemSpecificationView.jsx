@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { getApiErrorMessage } from '../../../../api/errors'
+import useMenuPermissions from '../../../../auth/useMenuPermissions'
 import FormPage from '../../../../components/shared/FormPage'
 import { showError } from '../../../../components/shared/actionAlerts'
 import { employeesApi } from '../../../hris/employee-information/api/employeeApi'
@@ -18,6 +19,7 @@ const listPath = '/item/item-specification'
 function ItemSpecificationView() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const { canBulkEntry, canEdit, canList } = useMenuPermissions(listPath)
 
   const [values, setValues] = useState(initialItemSpecificationValues)
   const [auditLog, setAuditLog] = useState(null)
@@ -78,7 +80,7 @@ function ItemSpecificationView() {
     return (
       <FormPage
         title={'Item Specification Details'}
-        backTo={listPath}
+        backTo={canList ? listPath : undefined}
         backLabel={'Back to List'}
         hideCreate={true}
         hideActions={true}
@@ -92,9 +94,9 @@ function ItemSpecificationView() {
     <FormPage
       title={'Item Specification Details'}
       subtitle={`Viewing specification: ${values.SPEC_NAME || id}`}
-      backTo={listPath}
+      backTo={canList ? listPath : undefined}
       backLabel={'Back to List'}
-      actions={[{ label: 'Bulk Entry', to: `${listPath}/bulk-create`, variant: 'primary' }]}
+      actions={canBulkEntry ? [{ label: 'Bulk Entry', to: `${listPath}/bulk-create`, variant: 'primary' }] : []}
       hideCreate={true}
       hideActions={true}
     >
@@ -103,8 +105,8 @@ function ItemSpecificationView() {
         auditLog={auditLog}
         readOnly={true}
         isEdit={false}
-        onEdit={() => navigate(`${listPath}/${id}/edit`)}
-        onCancel={() => navigate(listPath)}
+        onEdit={canEdit ? () => navigate(`${listPath}/${id}/edit`) : undefined}
+        onCancel={canList ? () => navigate(listPath) : undefined}
       />
     </FormPage>
   )

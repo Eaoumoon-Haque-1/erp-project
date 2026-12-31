@@ -1,4 +1,4 @@
-﻿/**
+/**
  * @file Backend-facing data contract and client validation for User Creation From Employee.
  * Sections: exact table constant, temporary options/records, initial values, normalization, and rules.
  * Keep spreadsheet table/column identifiers exact and return { values, errors, isValid }.
@@ -10,12 +10,6 @@ export const mockRoleOptions = [
   { value: 'HR_MANAGER', label: 'HR Manager' },
   { value: 'SUPERVISOR', label: 'Supervisor' },
   { value: 'EMPLOYEE', label: 'Employee' },
-]
-
-export const mockUserTypeOptions = [
-  { value: 'INTERNAL', label: 'Internal User' },
-  { value: 'EXTERNAL', label: 'External User' },
-  { value: 'SYSTEM_ADMIN', label: 'System Admin' },
 ]
 
 export const sampleEmployeesMap = {
@@ -48,7 +42,6 @@ export const initialUserCreationFromEmployeeValues = {
   BUSINESS_UNIT_NAME: '',
   USER_NAME: '',
   USER_ROLE: '',
-  USER_TYPE: '',
   PASSWORD: '',
   CONFIRM_PASSWORD: '',
   VALID_FROM_DATE: '',
@@ -71,10 +64,6 @@ export function validateUserCreationFromEmployee(values, { requirePassword = tru
 
   if (!values.USER_ROLE) {
     errors.USER_ROLE = 'User Role is required.'
-  }
-
-  if (!values.USER_TYPE) {
-    errors.USER_TYPE = 'User Type is required.'
   }
 
   if (requirePassword && !values.PASSWORD) {

@@ -1,14 +1,16 @@
-/** @file API-backed GPS Information create page. */
-import { useEffect, useRef, useState } from 'react'
+/**
+ * @file GPS Information Create page (mirrors ItemSpecificationCreate).
+ */
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { applyApiFormErrors, getApiErrorMessage } from '../../../../api/errors'
+import { getApiErrorMessage } from '../../../../api/errors'
+import useAuth from '../../../../auth/useAuth'
 import FormPage from '../../../../components/shared/FormPage'
-import { businessUnitsApi } from '../../../super-admin/business-unit/api/businessUnitApi'
+import { showError, showSuccess } from '../../../../components/shared/actionAlerts'
 import { gpsInformationsApi } from '../api/gpsInformationApi'
 import GpsInformationForm from '../components/GpsInformationForm'
 import { mapGpsInformationToApi } from '../data/gpsInformationApiMapper'
 import {
-  GPS_INFO_TABLE,
   initialGpsInformationValues,
   validateGpsInformation,
 } from '../validation/gpsInformationValidation'
@@ -17,75 +19,110 @@ const listPath = '/hris/attendance-settings/gps-information'
 
 function GpsInformationCreate() {
   const navigate = useNavigate()
-  const businessUnitRef = useRef(null)
-  const [values, setValues] = useState(initialGpsInformationValues)
+  const { session } = useAuth()
+  const sessionGroupId = String(session?.bgId ?? session?.businessGroupId ?? '').trim()
+  const sessionBuId = String(session?.buId ?? session?.businessUnitId ?? '').trim()
+  const sessionGroupName = session?.groupName || session?.businessGroupName || ''
+  const sessionBuName = session?.businessUnitName || session?.buName || ''
+
+  const [values, setValues] = useState(() => ({
+    ...initialGpsInformationValues,
+    BG_ID: sessionGroupId || '1',
+    BU_ID: sessionBuId || '1',
+    GROUP_NAME: sessionGroupName,
+    BUSINESS_UNIT: sessionBuName,
+  }))
   const [errors, setErrors] = useState({})
-  const [businessUnitOptions, setBusinessUnitOptions] = useState([])
-  const [businessUnitsLoading, setBusinessUnitsLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
-    let active = true
-    businessUnitsApi.list()
-      .then((records) => {
-        if (!active) return
-        setBusinessUnitOptions(records
-          .filter((unit) => String(unit.status ?? 1) === '1')
-          .map((unit) => ({ value: String(unit.id), label: unit.businessUnit })))
-      })
-      .catch((error) => {
-        if (active) getApiErrorMessage(error, 'Unable to load Business Units.')
-      })
-      .finally(() => {
-        if (active) setBusinessUnitsLoading(false)
-      })
-    return () => { active = false }
-  }, [])
+    if (sessionGroupId || sessionBuId) {
+      setValues((prev) => ({
+        ...prev,
+        BG_ID: sessionGroupId || prev.BG_ID || '1',
+        BU_ID: sessionBuId || prev.BU_ID || '1',
+        GROUP_NAME: prev.GROUP_NAME || sessionGroupName,
+        BUSINESS_UNIT: prev.BUSINESS_UNIT || sessionBuName,
+      }))
+    }
+  }, [sessionGroupId, sessionBuId, sessionGroupName, sessionBuName])
 
-  const handleChange = (event) => {
-    const { name, type, value, checked } = event.target
-    setValues((current) => ({
-      ...current,
-      [name]: type === 'checkbox' ? (checked ? '1' : '0') : value,
-    }))
-    setErrors((current) => ({ ...current, [name]: undefined }))
+  const handleChange = (field, value) => {
+    setValues((prev) => ({ ...prev, [field]: value }))
+    if (errors[field]) {
+      setErrors((prev) => {
+        const copy = { ...prev }
+        delete copy[field]
+        return copy
+      })
+    }
   }
 
-  const handleSubmit = async (event) => {
-    event.preventDefault()
-    const result = validateGpsInformation(values)
-    setValues(result.values)
-    setErrors(result.errors)
-    if (!result.isValid) return
+  const handleValidate = () => {
+    const validation = validateGpsInformation(values)
+    if (!validation.isValid) {
+      setErrors(validation.errors)
+      return false
+    }
+    setErrors({})
+    return true
+  }
+
+  const handleSubmit = async (e) => {
+    e?.preventDefault?.()
+    if (!handleValidate()) return
+
+    const effectiveBgId = sessionGroupId || values.BG_ID || '1'
+    const effectiveBuId = sessionBuId || values.BU_ID || '1'
 
     setSubmitting(true)
     try {
-      await gpsInformationsApi.create(mapGpsInformationToApi(result.values))
-      navigate(listPath)
-    } catch (error) {
-      applyApiFormErrors(error, setErrors, 'Unable to create GPS Information.', {
-        buId: 'BU_ID', locationName: 'LOCATION_NAME', latitude: 'LATITUDE', longitude: 'LONGITUDE', status: 'STATUS',
+      const payload = mapGpsInformationToApi({
+        ...values,
+        BG_ID: effectiveBgId,
+        BU_ID: effectiveBuId,
       })
+      await gpsInformationsApi.create(payload)
+      showSuccess('GPS Information created successfully.')
+      navigate(listPath)
+    } catch (err) {
+      showError(getApiErrorMessage(err, 'Unable to create GPS information.'))
     } finally {
       setSubmitting(false)
     }
   }
 
   const handleReset = () => {
-    setValues(initialGpsInformationValues)
+    setValues({
+      ...initialGpsInformationValues,
+      BG_ID: sessionGroupId || '1',
+      BU_ID: sessionBuId || '1',
+      GROUP_NAME: sessionGroupName,
+      BUSINESS_UNIT: sessionBuName,
+    })
     setErrors({})
-    requestAnimationFrame(() => businessUnitRef.current?.focus())
   }
 
   return (
-    <FormPage title={'GPS Information Create'} listTo={listPath} tableName={GPS_INFO_TABLE} onSubmit={handleSubmit} onReset={handleReset} submitting={submitting}>
+    <FormPage
+      title={'Create GPS Information'}
+      subtitle={'Define a new GPS attendance location'}
+      backTo={listPath}
+      backLabel={'Back to List'}
+      actions={[{ label: 'Bulk Entry', to: `${listPath}/bulk-create`, variant: 'primary' }]}
+      hideCreate={true}
+      hideActions={true}
+    >
       <GpsInformationForm
         values={values}
         errors={errors}
-        businessUnitOptions={businessUnitOptions}
-        businessUnitsLoading={businessUnitsLoading}
+        submitting={submitting}
+        readOnly={false}
+        isEdit={false}
         onChange={handleChange}
-        businessUnitRef={businessUnitRef}
+        onSubmit={handleSubmit}
+        onReset={handleReset}
+        onCancel={() => navigate(listPath)}
       />
     </FormPage>
   )

@@ -1,148 +1,164 @@
-﻿/**
- * @file Controlled form presentation for GPS Information.
- * Sections: field helpers, feature field groups, validation display, and exported form component.
- * Receive values/errors/callbacks through props; saving, navigation, and API calls stay in the page.
+/**
+ * @file Controlled GPS Information Form (mirrors ItemSpecificationForm layout).
  */
+import { useId } from 'react'
+import {
+  AttendanceAuditLogCard,
+  AttendanceFormActions,
+  attendanceInputClass,
+} from '../../components/AttendanceCrudShared'
+
 function FieldError({ id, message }) {
-  if (!message) return null;
+  if (!message) return null
   return (
-    <p id={id} className={"erp-field-error"}>
+    <p id={id} className={'text-xs text-rose-600 mt-1 font-medium'}>
       {message}
     </p>
-  );
-}
-
-function fieldClass(error, extra = "") {
-  return ["erp-form-control", extra, error ? "erp-form-control-invalid" : ""]
-    .filter(Boolean)
-    .join(" ");
-}
-
-function RequiredLabel({ htmlFor, children }) {
-  return (
-    <label className={"erp-field-label"} htmlFor={htmlFor}>
-      {children}
-      <span className={"erp-required"} aria-hidden={"true"}>
-        *
-      </span>
-    </label>
-  );
+  )
 }
 
 function GpsInformationForm({
   values,
-  errors,
-  businessUnitOptions = [],
-  businessUnitsLoading = false,
-  onChange,
-  businessUnitRef,
+  errors = {},
+  auditLog = null,
+  submitting = false,
+  readOnly = false,
+  isEdit = false,
+  onChange = () => {},
+  onSubmit = () => {},
+  onReset,
+  onEdit,
+  onCancel,
 }) {
+  const formId = useId()
+
   return (
-    <div className={"erp-form-grid"}>
-      <div>
-        <RequiredLabel htmlFor={"BU_ID"}>Business Unit</RequiredLabel>
-        <select
-          ref={businessUnitRef}
-          id={"BU_ID"}
-          name={"BU_ID"}
-          className={fieldClass(errors.BU_ID)}
-          value={values.BU_ID}
-          required
-          disabled={businessUnitsLoading}
-          aria-invalid={Boolean(errors.BU_ID)}
-          aria-describedby={errors.BU_ID ? "BU_ID-error" : undefined}
-          onChange={onChange}
-        >
-          <option value={""}>--Select Business Unit--</option>
-          {businessUnitOptions.map((unit) => (
-            <option key={unit.value} value={unit.value}>
-              {unit.label}
-            </option>
-          ))}
-        </select>
-        <FieldError id={"BU_ID-error"} message={errors.BU_ID} />
-      </div>
+    <div className={'space-y-5 max-w-4xl'}>
+      <div className={'bg-white rounded-lg border border-gray-200 shadow-sm p-5 space-y-4'}>
+        <div>
+          <label className={'block text-xs font-semibold text-gray-700 mb-1'}>
+            Location Name<span className={'text-rose-500 ml-0.5'}>*</span>
+          </label>
+          {readOnly ? (
+            <input
+              type={'text'}
+              value={values.LOCATION_NAME || '-'}
+              readOnly
+              className={attendanceInputClass(null, true)}
+            />
+          ) : (
+            <input
+              type={'text'}
+              value={values.LOCATION_NAME || ''}
+              maxLength={200}
+              onChange={(e) => onChange('LOCATION_NAME', e.target.value)}
+              placeholder={'Enter location name'}
+              className={attendanceInputClass(errors.LOCATION_NAME, false)}
+            />
+          )}
+          <FieldError id={`${formId}-loc-err`} message={errors.LOCATION_NAME} />
+        </div>
 
-      <div>
-        <RequiredLabel htmlFor={"LOCATION_NAME"}>Location Name</RequiredLabel>
-        <input
-          id={"LOCATION_NAME"}
-          name={"LOCATION_NAME"}
-          type={"number"}
-          className={fieldClass(errors.LOCATION_NAME)}
-          placeholder={"Enter location name"}
-          value={values.LOCATION_NAME}
-          maxLength={200}
-          required
-          aria-invalid={Boolean(errors.LOCATION_NAME)}
-          aria-describedby={
-            errors.LOCATION_NAME ? "LOCATION_NAME-error" : undefined
-          }
-          onChange={onChange}
+        <div className={'grid grid-cols-1 sm:grid-cols-2 gap-4'}>
+          <div>
+            <label className={'block text-xs font-semibold text-gray-700 mb-1'}>
+              Latitude<span className={'text-rose-500 ml-0.5'}>*</span>
+            </label>
+            {readOnly ? (
+              <input
+                type={'text'}
+                value={values.LATITUDE || '-'}
+                readOnly
+                className={attendanceInputClass(null, true)}
+              />
+            ) : (
+              <input
+                type={'number'}
+                step={'any'}
+                min={'-90'}
+                max={'90'}
+                value={values.LATITUDE || ''}
+                onChange={(e) => onChange('LATITUDE', e.target.value)}
+                placeholder={'Enter latitude (-90 to 90)'}
+                className={attendanceInputClass(errors.LATITUDE, false)}
+              />
+            )}
+            <FieldError id={`${formId}-lat-err`} message={errors.LATITUDE} />
+          </div>
+
+          <div>
+            <label className={'block text-xs font-semibold text-gray-700 mb-1'}>
+              Longitude<span className={'text-rose-500 ml-0.5'}>*</span>
+            </label>
+            {readOnly ? (
+              <input
+                type={'text'}
+                value={values.LONGITUDE || '-'}
+                readOnly
+                className={attendanceInputClass(null, true)}
+              />
+            ) : (
+              <input
+                type={'number'}
+                step={'any'}
+                min={'-180'}
+                max={'180'}
+                value={values.LONGITUDE || ''}
+                onChange={(e) => onChange('LONGITUDE', e.target.value)}
+                placeholder={'Enter longitude (-180 to 180)'}
+                className={attendanceInputClass(errors.LONGITUDE, false)}
+              />
+            )}
+            <FieldError id={`${formId}-lng-err`} message={errors.LONGITUDE} />
+          </div>
+        </div>
+
+        <div>
+          <label className={'block text-xs font-semibold text-gray-700 mb-1'}>
+            Is Active?
+          </label>
+          {readOnly ? (
+            <input
+              type={'text'}
+              value={String(values.STATUS) === '1' ? 'Active' : 'Inactive'}
+              readOnly
+              className={attendanceInputClass(null, true)}
+            />
+          ) : (
+            <div className={'flex items-center h-8'}>
+              <label className={'erp-switch-field cursor-pointer !h-8 !w-auto !text-xs gap-2 flex items-center'}>
+                <input
+                  id={`${formId}-status`}
+                  className={'erp-switch-control'}
+                  type={'checkbox'}
+                  role={'switch'}
+                  name={'STATUS'}
+                  checked={String(values.STATUS ?? '1') === '1'}
+                  onChange={(e) => onChange('STATUS', e.target.checked ? '1' : '0')}
+                />
+                <span className={'text-xs font-medium text-gray-700 select-none'}>
+                  {String(values.STATUS ?? '1') === '1' ? 'Active' : 'Inactive'}
+                </span>
+              </label>
+            </div>
+          )}
+        </div>
+
+        <AttendanceFormActions
+          readOnly={readOnly}
+          isEdit={isEdit}
+          submitting={submitting}
+          editLabel={'Edit GPS Information'}
+          onReset={onReset}
+          onSubmit={onSubmit}
+          onEdit={onEdit}
+          onCancel={onCancel}
         />
-        <FieldError id={"LOCATION_NAME-error"} message={errors.LOCATION_NAME} />
       </div>
 
-      <div>
-        <RequiredLabel htmlFor={"LATITUDE"}>Latitude</RequiredLabel>
-        <input
-          id={"LATITUDE"}
-          name={"LATITUDE"}
-          type={"text"}
-          className={fieldClass(errors.LATITUDE)}
-          placeholder={"Enter latitude"}
-          value={values.LATITUDE}
-          min={"-90"}
-          max={"90"}
-          step={"any"}
-          inputMode={"decimal"}
-          required
-          aria-invalid={Boolean(errors.LATITUDE)}
-          aria-describedby={errors.LATITUDE ? "LATITUDE-error" : undefined}
-          onChange={onChange}
-        />
-        <FieldError id={"LATITUDE-error"} message={errors.LATITUDE} />
-      </div>
-
-      <div>
-        <RequiredLabel htmlFor={"LONGITUDE"}>Longitude</RequiredLabel>
-        <input
-          id={"LONGITUDE"}
-          name={"LONGITUDE"}
-          type={"number"}
-          className={fieldClass(errors.LONGITUDE)}
-          placeholder={"Enter longitude"}
-          value={values.LONGITUDE}
-          min={"-180"}
-          max={"180"}
-          step={"any"}
-          inputMode={"decimal"}
-          required
-          aria-invalid={Boolean(errors.LONGITUDE)}
-          aria-describedby={errors.LONGITUDE ? "LONGITUDE-error" : undefined}
-          onChange={onChange}
-        />
-        <FieldError id={"LONGITUDE-error"} message={errors.LONGITUDE} />
-      </div>
-
-      <div>
-        <span className={"erp-field-label"} aria-hidden={"true"}>
-          &nbsp;
-        </span>
-        <label className={"erp-switch-field"}>
-          <input
-            className={"erp-switch-control"}
-            type={"checkbox"}
-            role={"switch"}
-            name={"STATUS"}
-            checked={values.STATUS === "1"}
-            onChange={onChange}
-          />
-          <span>Is Active</span>
-        </label>
-      </div>
+      <AttendanceAuditLogCard auditLog={auditLog} status={values.STATUS} />
     </div>
-  );
+  )
 }
 
-export default GpsInformationForm;
+export default GpsInformationForm

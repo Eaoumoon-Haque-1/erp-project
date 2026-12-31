@@ -1,11 +1,21 @@
 /** @file Converts Shift API records to and from form field names. */
+import { extractAuditLog } from '../../components/AttendanceCrudShared'
+
 const text = (value) => value == null ? '' : String(value)
 const numberOrNull = (value) => value === '' || value == null ? null : Number(value)
 const time = (value) => text(value).slice(0, 5)
 
-export function mapShiftFromApi(record = {}, businessUnitNames = new Map()) {
+export function mapShiftFromApi(
+  record = {},
+  businessUnitNames = new Map(),
+  userNames = new Map(),
+  employeeNames = new Map(),
+) {
+  const auditLog = extractAuditLog(record, userNames, employeeNames)
+
   return {
     ID: text(record.id),
+    BG_ID: text(record.bgId),
     BU_ID: text(record.buId),
     BUSINESS_UNIT_NAME: businessUnitNames.get(text(record.buId)) || '',
     SHIFT_TITLE: record.shiftTitle ?? '',
@@ -20,7 +30,9 @@ export function mapShiftFromApi(record = {}, businessUnitNames = new Map()) {
     WEEKEND: record.weekendDays ?? '',
     GRACE_TIME_MINUTES: text(record.graceTimeMinutes),
     ALLOW_LATE_IN_MSG: text(record.allowLateInMsg ?? 0),
+    LATE_IN_MESSAGE: record.lateInMessage ?? '',
     ALLOW_EARLY_OUT_MSG: text(record.allowEarlyOutMsg ?? 0),
+    EARLY_OUT_MESSAGE: record.earlyOutMessage ?? '',
     ATTN_IN_OUT_POLICY: text(record.attnInOutPolicy ?? 0),
     START_BEFORE: text(record.startBefore),
     CLOSE_AFTER: text(record.closeAfter),
@@ -34,6 +46,7 @@ export function mapShiftFromApi(record = {}, businessUnitNames = new Map()) {
     MAX_OT_HOUR: text(record.maxOtHour),
     EXTRA_OT_HOUR: text(record.extraOtHour),
     STATUS: text(record.status ?? 1),
+    AUDIT_LOG: auditLog,
   }
 }
 
@@ -46,7 +59,8 @@ export function mapShiftToApi(values) {
   const allowsEarlyMessage = appliesEarlyOut && values.ALLOW_EARLY_OUT_MSG === '1'
 
   return {
-    buId: Number(values.BU_ID),
+    bgId: numberOrNull(values.BG_ID),
+    buId: numberOrNull(values.BU_ID),
     shiftTitle: values.SHIFT_TITLE,
     shiftStartTime: values.SHIFT_START_TIME,
     shiftEndTime: values.SHIFT_END_TIME,
@@ -58,8 +72,8 @@ export function mapShiftToApi(values) {
     earlyOutDeduction: appliesEarlyOut ? numberOrNull(values.EARLY_OUT_DEDUCTION) : null,
     weekendDays: values.WEEKEND,
     graceTimeMinutes: numberOrNull(values.GRACE_TIME_MINUTES),
-    lateInMessage: null,
-    earlyOutMessage: null,
+    lateInMessage: allowsLateMessage ? String(values.LATE_IN_MESSAGE ?? '').trim() || null : null,
+    earlyOutMessage: allowsEarlyMessage ? String(values.EARLY_OUT_MESSAGE ?? '').trim() || null : null,
     allowLateInMsg: allowsLateMessage ? 1 : 0,
     allowEarlyOutMsg: allowsEarlyMessage ? 1 : 0,
     attnInOutPolicy: Number(values.ATTN_IN_OUT_POLICY),

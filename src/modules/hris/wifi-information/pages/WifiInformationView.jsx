@@ -1,41 +1,91 @@
-/** @file Read-only Wi-Fi Information details loaded from the API. */
-import ApiRecordViewPage from '../../../../components/shared/ApiRecordViewPage'
-import { businessUnitsApi } from '../../../super-admin/business-unit/api/businessUnitApi'
+/**
+ * @file WiFi Information View page (mirrors ItemSpecificationView).
+ */
+import { useEffect, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
+import { getApiErrorMessage } from '../../../../api/errors'
+import FormPage from '../../../../components/shared/FormPage'
+import { showError } from '../../../../components/shared/actionAlerts'
+import { employeesApi } from '../../employee-information/api/employeeApi'
+import { usersApi } from '../../../super-admin/user/api/userApi'
+import { buildAuditActorMaps } from '../../components/AttendanceCrudShared'
 import { wifiInformationsApi } from '../api/wifiInformationApi'
+import WifiInformationForm from '../components/WifiInformationForm'
 import { mapWifiInformationFromApi } from '../data/wifiInformationApiMapper'
+import { initialWifiInformationValues } from '../validation/wifiInformationValidation'
 
-const basePath = '/hris/attendance-settings/wifi-information'
-
-async function loadWifiInformation(id) {
-  const [record, businessUnits] = await Promise.all([
-    wifiInformationsApi.get(id),
-    businessUnitsApi.list(),
-  ])
-  return {
-    ...record,
-    ...mapWifiInformationFromApi(
-      record,
-      new Map(businessUnits.map((unit) => [String(unit.id), unit.businessUnit])),
-    ),
-  }
-}
-
-const viewConfig = {
-  title: 'WiFi Information View',
-  param: 'wifiInformationId',
-  listTo: basePath,
-  editTo: (id) => `${basePath}/${id}/edit`,
-  loader: loadWifiInformation,
-  fields: [
-    { label: 'Business Unit', key: 'BUSINESS_UNIT' },
-    { label: 'WiFi Name', key: 'WIFI_NAME' },
-    { label: 'MAC Address', key: 'MAC_ADDRESS' },
-    { label: 'Status', key: 'STATUS', type: 'status' },
-  ],
-}
+const listPath = '/hris/attendance-settings/wifi-information'
 
 function WifiInformationView() {
-  return <ApiRecordViewPage {...viewConfig} />
+  const { wifiInformationId } = useParams()
+  const navigate = useNavigate()
+
+  const [values, setValues] = useState(initialWifiInformationValues)
+  const [auditLog, setAuditLog] = useState(null)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    let active = true
+
+    Promise.all([
+      wifiInformationsApi.get(wifiInformationId),
+      usersApi.list().catch(() => []),
+      employeesApi.list().catch(() => []),
+    ])
+      .then(([record, users, employees]) => {
+        if (!active) return
+        const { userMap, empMap } = buildAuditActorMaps(users, employees)
+        const mapped = mapWifiInformationFromApi(record, userMap, empMap)
+        setValues(mapped)
+        setAuditLog(mapped.AUDIT_LOG)
+        setLoading(false)
+      })
+      .catch((err) => {
+        if (active) {
+          showError(getApiErrorMessage(err, 'Unable to load WiFi information.'))
+          setLoading(false)
+        }
+      })
+
+    return () => {
+      active = false
+    }
+  }, [wifiInformationId])
+
+  if (loading) {
+    return (
+      <FormPage
+        title={'WiFi Information Details'}
+        backTo={listPath}
+        backLabel={'Back to List'}
+        hideCreate={true}
+        hideActions={true}
+      >
+        <div className={'p-8 text-center text-gray-500'}>Loading WiFi information...</div>
+      </FormPage>
+    )
+  }
+
+  return (
+    <FormPage
+      title={'WiFi Information Details'}
+      subtitle={`Viewing WiFi: ${values.WIFI_NAME || wifiInformationId}`}
+      backTo={listPath}
+      backLabel={'Back to List'}
+      actions={[{ label: 'Bulk Entry', to: `${listPath}/bulk-create`, variant: 'primary' }]}
+      hideCreate={true}
+      hideActions={true}
+    >
+      <WifiInformationForm
+        values={values}
+        auditLog={auditLog}
+        readOnly={true}
+        isEdit={false}
+        onEdit={() => navigate(`${listPath}/${wifiInformationId}/edit`)}
+        onCancel={() => navigate(listPath)}
+      />
+    </FormPage>
+  )
 }
 
 export default WifiInformationView

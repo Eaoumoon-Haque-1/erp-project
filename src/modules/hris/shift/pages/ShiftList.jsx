@@ -1,6 +1,7 @@
-/** @file API-backed Shift list page. */
+/** @file API-backed Shift list page scoped to login user's bg_id and bu_id. */
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import useAuth from '../../../../auth/useAuth'
 import { getApiErrorMessage } from '../../../../api/errors'
 import ListPage from '../../../../components/shared/ListPage'
 import ListRowActions from '../../../../components/shared/ListRowActions'
@@ -30,19 +31,43 @@ const columns = [
 
 function ShiftList() {
   const navigate = useNavigate()
+  const { session } = useAuth()
+  const isAdmin = session?.isAdmin !== false
+  const sessionBgId = String(session?.bgId ?? session?.businessGroupId ?? '').trim()
+  const sessionBuId = String(session?.buId ?? session?.businessUnitId ?? '').trim()
+
   const [rows, setRows] = useState([])
   const [businessUnitNames, setBusinessUnitNames] = useState(new Map())
   const [loading, setLoading] = useState(true)
   const [message, setMessage] = useState('')
 
   useEffect(() => {
+    if (!isAdmin && (!sessionBgId || !sessionBuId)) {
+      setRows([])
+      setLoading(false)
+      return undefined
+    }
+
     let active = true
-    Promise.all([shiftsApi.list(), businessUnitsApi.list()])
+    setLoading(true)
+
+    Promise.all([
+      shiftsApi.list(isAdmin ? { scoped: true } : { scoped: true, bgId: sessionBgId, buId: sessionBuId }),
+      businessUnitsApi.list(),
+    ])
       .then(([records, units]) => {
         if (!active) return
         const names = new Map(units.map((unit) => [String(unit.id), unit.businessUnit]))
         setBusinessUnitNames(names)
-        setRows(records.map((record) => mapShiftFromApi(record, names)))
+        const rawRecords = Array.isArray(records) ? records : []
+        const scopedRecords = isAdmin
+          ? rawRecords
+          : rawRecords.filter((record) => {
+              if (sessionBgId && String(record.bgId ?? '') !== sessionBgId) return false
+              if (sessionBuId && String(record.buId ?? '') !== sessionBuId) return false
+              return true
+            })
+        setRows(scopedRecords.map((record) => mapShiftFromApi(record, names)))
       })
       .catch((error) => {
         if (active) setMessage(getApiErrorMessage(error, 'Unable to load Shifts.'))
@@ -51,7 +76,7 @@ function ShiftList() {
         if (active) setLoading(false)
       })
     return () => { active = false }
-  }, [])
+  }, [isAdmin, sessionBgId, sessionBuId])
 
   const filters = useMemo(() => [
     {
@@ -61,18 +86,12 @@ function ShiftList() {
       matches: (row, value) => row.SHIFT_TITLE.toLowerCase().includes(value.toLowerCase()),
     },
     {
-      key: 'BU_ID',
-      label: 'Search by Business Unit',
-      placeholder: '--Search by Business Unit--',
-      options: [...businessUnitNames].map(([value, label]) => ({ value, label })),
-    },
-    {
       key: 'STATUS',
       label: 'Search by Status',
       placeholder: '--Search by Status--',
       options: [{ label: 'Active', value: '1' }, { label: 'Inactive', value: '0' }],
     },
-  ], [businessUnitNames])
+  ], [])
 
   const handleDelete = async (row) => {
     try {
@@ -89,7 +108,12 @@ function ShiftList() {
     try {
       const updated = await shiftsApi.update(
         row.ID,
-        mapShiftToApi({ ...row, STATUS: row.STATUS === '1' ? '0' : '1' }),
+        mapShiftToApi({
+          ...row,
+          BG_ID: sessionBgId || row.BG_ID,
+          BU_ID: sessionBuId || row.BU_ID,
+          STATUS: row.STATUS === '1' ? '0' : '1',
+        }),
       )
       setRows((current) => current.map((item) =>
         item.ID === row.ID ? mapShiftFromApi(updated, businessUnitNames) : item,

@@ -105,10 +105,10 @@ function EmployeeInformationList() {
     }
   }
 
-  // A user sees only the employees of their own Business Unit (the unit id comes
-  // from the login session). A session without a unit id (e.g. a group-level
-  // admin) still sees every unit.
+  // Admins see all Business Groups & Business Units; non-admins see only their own BU
+  // (and when Data Permission = Own Data, only records they entered).
   const { session } = useAuth()
+  const isAdmin = session?.isAdmin !== false
   const sessionBgId = String(session?.bgId ?? session?.businessGroupId ?? '').trim()
   const sessionBuId = String(session?.buId ?? session?.businessUnitId ?? '').trim()
 
@@ -116,35 +116,38 @@ function EmployeeInformationList() {
     let active = true
     setLoading(true)
 
-    if (!sessionBgId || !sessionBuId) {
+    if (!isAdmin && (!sessionBgId || !sessionBuId)) {
       setRows([])
       setLoading(false)
       return () => { active = false }
     }
 
     Promise.all([
-      employeesApi.list({ bgId: sessionBgId, buId: sessionBuId }),
-      loadEmployeeReferences({ bgId: sessionBgId, buId: sessionBuId }),
+      employeesApi.list(isAdmin ? { scoped: true } : { scoped: true, bgId: sessionBgId, buId: sessionBuId }),
+      loadEmployeeReferences(isAdmin ? {} : { bgId: sessionBgId, buId: sessionBuId }),
     ])
       .then(([records, referenceResult]) => {
         if (!active) return
         const names = createEmployeeReferenceNames(referenceResult.references)
-        const scopedRecords = (Array.isArray(records) ? records : []).filter(
-          (record) =>
-            String(record.bgId ?? '') === sessionBgId &&
-            String(record.buId ?? '') === sessionBuId,
-        )
+        const rawRecords = Array.isArray(records) ? records : []
+        const scopedRecords = isAdmin
+          ? rawRecords
+          : rawRecords.filter(
+              (record) =>
+                String(record.bgId ?? '') === sessionBgId &&
+                String(record.buId ?? '') === sessionBuId,
+            )
         setRows(scopedRecords.map((record) => mapEmployeeListFromApi(record, names)))
         setOptions(referenceResult.options)
       })
       .catch((error) => getApiErrorMessage(error, 'Unable to load Employees.'))
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [sessionBgId, sessionBuId])
+  }, [isAdmin, sessionBgId, sessionBuId])
 
   const filters = useMemo(() => [
     // The Business Unit filter only makes sense when the user can see several units.
-    ...(sessionBuId ? [] : [
+    ...(!isAdmin && sessionBuId ? [] : [
       { key: 'BUSINESS_UNIT_ID', label: 'Business Unit', placeholder: '--Search by Business Unit--', options: options.businessUnitOptions || [] },
     ]),
     { key: 'DEPARTMENT_ID', label: 'Department', placeholder: '--Search by Department--', searchable: true,

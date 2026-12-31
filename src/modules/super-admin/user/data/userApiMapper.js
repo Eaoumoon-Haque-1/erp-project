@@ -10,6 +10,11 @@ function toDateTime(value) {
 export function mapUserFromApi(record = {}, lookups = {}) {
   const validFrom = record.validFromDate ?? record.fromDate
   const validTo = record.validToDate ?? record.toDate
+  const isAdminFlag = !(
+    record.isAdmin === false
+    || record.isAdmin === 0
+    || String(record.isAdmin).toLowerCase() === 'false'
+  )
 
   return {
     ID: String(record.id ?? ''),
@@ -27,17 +32,16 @@ export function mapUserFromApi(record = {}, lookups = {}) {
     FROM_DATE: dateOnly(validFrom),
     TO_DATE: dateOnly(validTo),
     ROLE_ID: String(record.roleId ?? ''),
-    USER_TYPE_ID: String(record.userTypeId ?? ''),
     IS_ANDROID_FIXED: String(record.isAndroidFixed ?? 0),
     ANDROID_ID: record.androidId ?? '',
-    STATUS: String(record.status ?? 1),
+    DATA_PERMISSION: isAdminFlag ? 'All Data' : (record.dataPermission === 'Own Data' ? 'Own Data' : 'All Data'),
+    IS_ADMIN: isAdminFlag ? 'true' : 'false',
+    IS_ADMIN_LABEL: isAdminFlag ? 'True' : 'False',
+    STATUS: isAdminFlag ? '1' : String(record.status ?? 1),
     BUSINESS_UNIT_NAME:
       lookups.businessUnits?.get(String(record.buId)) || String(record.buId || ''),
     ROLE_NAME:
       lookups.roles?.get(String(record.roleId)) || String(record.roleId || ''),
-    USER_TYPE_NAME:
-      lookups.userTypes?.get(String(record.userTypeId)) ||
-      String(record.userTypeId || ''),
     DEPARTMENT_NAME:
       lookups.departments?.get(String(record.deptId)) || String(record.deptId || '-'),
     API_RECORD: record,
@@ -105,6 +109,7 @@ export function buildUserAuditLog(record = {}, users = [], employees = []) {
 }
 
 export function mapUserToApi(values, employeeSelection) {
+  const isAdmin = !['false', '0'].includes(String(values.IS_ADMIN ?? 'true').toLowerCase())
   const payload = {
     bgId: Number(values.BG_ID),
     buId: Number(values.BU_ID),
@@ -115,10 +120,11 @@ export function mapUserToApi(values, employeeSelection) {
     validFromDate: toDateTime(values.FROM_DATE),
     validToDate: toDateTime(values.TO_DATE),
     roleId: Number(values.ROLE_ID),
-    userTypeId: optionalNumber(values.USER_TYPE_ID),
     isAndroidFixed: Number(values.IS_ANDROID_FIXED),
     androidId: values.ANDROID_ID || null,
-    status: Number(values.STATUS),
+    dataPermission: isAdmin ? 'All Data' : (values.DATA_PERMISSION === 'Own Data' ? 'Own Data' : 'All Data'),
+    isAdmin,
+    status: isAdmin ? 1 : Number(values.STATUS),
   }
 
   if (employeeSelection !== undefined) {

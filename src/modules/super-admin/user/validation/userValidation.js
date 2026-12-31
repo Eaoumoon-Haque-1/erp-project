@@ -63,9 +63,10 @@ export const createInitialUserValues = (businessGroupId) => ({
   PASSWORD: '',
   CONFIRM_PASSWORD: '',
   ROLE_ID: '',
-  USER_TYPE_ID: '',
   IS_ANDROID_FIXED: '0',
   ANDROID_ID: '',
+  DATA_PERMISSION: 'All Data',
+  IS_ADMIN: 'true',
   STATUS: '1',
 })
 
@@ -150,10 +151,19 @@ export function validateUser(
     FROM_DATE: String(values.FROM_DATE ?? ''),
     TO_DATE: String(values.TO_DATE ?? ''),
     ROLE_ID: String(values.ROLE_ID ?? ''),
-    USER_TYPE_ID: String(values.USER_TYPE_ID ?? ''),
     IS_ANDROID_FIXED: String(values.IS_ANDROID_FIXED) === '1' ? '1' : '0',
     ANDROID_ID: String(values.ANDROID_ID ?? '').trim(),
-    STATUS: String(values.STATUS) === '0' ? '0' : '1',
+    DATA_PERMISSION: (() => {
+      const isAdminFlag = !['false', '0'].includes(String(values.IS_ADMIN ?? 'true').trim().toLowerCase())
+      if (isAdminFlag) return 'All Data'
+      const clean = String(values.DATA_PERMISSION ?? '').trim()
+      if (!clean) return 'All Data'
+      return clean
+    })(),
+    IS_ADMIN: ['false', '0'].includes(String(values.IS_ADMIN ?? 'true').trim().toLowerCase()) ? 'false' : 'true',
+    STATUS: ['false', '0'].includes(String(values.IS_ADMIN ?? 'true').trim().toLowerCase())
+      ? (String(values.STATUS) === '0' ? '0' : '1')
+      : '1',
   }
   const errors = {}
 
@@ -222,6 +232,10 @@ export function validateUser(
 
   if (normalizedValues.ANDROID_ID.length > 100) {
     errors.ANDROID_ID = 'Android ID cannot exceed 100 characters.'
+  }
+
+  if (!['All Data', 'Own Data'].includes(normalizedValues.DATA_PERMISSION)) {
+    errors.DATA_PERMISSION = 'Data Permission must be Own Data or All Data.'
   }
 
   return {

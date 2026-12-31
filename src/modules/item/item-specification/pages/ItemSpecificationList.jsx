@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getApiErrorMessage } from '../../../../api/errors'
 import useAuth from '../../../../auth/useAuth'
+import useMenuPermissions from '../../../../auth/useMenuPermissions'
 import ListPage from '../../../../components/shared/ListPage'
 import ListRowActions from '../../../../components/shared/ListRowActions'
 import { showError } from '../../../../components/shared/actionAlerts'
@@ -45,6 +46,14 @@ const columns = [
 function ItemSpecificationList() {
   const navigate = useNavigate()
   const { session } = useAuth()
+  const {
+    canCreate,
+    canBulkEntry,
+    canView,
+    canEdit,
+    canDelete,
+    canStatusChange,
+  } = useMenuPermissions(listPath)
   const sessionBuId = String(session?.buId ?? session?.businessUnitId ?? '').trim()
   const sessionBgId = String(session?.bgId ?? session?.businessGroupId ?? '').trim()
 
@@ -153,7 +162,9 @@ function ItemSpecificationList() {
   return (
     <ListPage
       title={'Item Specification'}
-      actions={[{ label: 'Bulk Entry', to: bulkCreatePath, variant: 'primary' }]}
+      createLabel={canCreate ? 'Create New' : undefined}
+      createTo={canCreate ? `${listPath}/create` : undefined}
+      actions={canBulkEntry ? [{ label: 'Bulk Entry', to: bulkCreatePath, variant: 'primary' }] : []}
       loading={loading}
       filters={filters}
       hideFilterPlaceholderOptions
@@ -161,18 +172,24 @@ function ItemSpecificationList() {
       showPageSizeSelector
       showSearch={false}
       showTotalCount
+      totalCountPosition={'top-left'}
       columns={columns}
       rows={rows}
-      renderActions={(row) => (
-        <ListRowActions
-          row={row}
-          entityName={'Item Specification'}
-          onView={() => navigate(`${listPath}/${row.ID}/view`)}
-          onEdit={() => navigate(`${listPath}/${row.ID}/edit`)}
-          onDelete={handleDelete}
-          onStatusChange={handleStatusChange}
-        />
-      )}
+      renderActions={
+        (canView || canEdit || canDelete || canStatusChange)
+          ? (row) => (
+              <ListRowActions
+                row={row}
+                entityName={'Item Specification'}
+                showUnavailable={false}
+                onView={canView ? () => navigate(`${listPath}/${row.ID}/view`) : undefined}
+                onEdit={canEdit ? () => navigate(`${listPath}/${row.ID}/edit`) : undefined}
+                onDelete={canDelete ? handleDelete : undefined}
+                onStatusChange={canStatusChange ? handleStatusChange : undefined}
+              />
+            )
+          : undefined
+      }
     />
   )
 }

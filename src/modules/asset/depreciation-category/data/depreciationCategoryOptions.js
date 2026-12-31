@@ -1,7 +1,6 @@
 /** @file Builds Depreciation Category dropdowns from active master data. */
 import { afmLookupData } from '../../../../config/afmLookupData'
 import { departmentsApi } from '../../../hris/department/api/departmentApi'
-import { departmentGroupsApi } from '../../../hris/department-group/api/departmentGroupApi'
 import { assetLookupTypesApi } from '../../asset-lookup-type/api/assetLookupTypeApi'
 import { assetLookupValuesApi } from '../../asset-lookup-value/api/assetLookupValueApi'
 
@@ -64,24 +63,25 @@ export async function getDepreciationMethodOptions(businessUnitId) {
 }
 
 export async function loadDepreciationCategoryReferences(businessUnitId, businessGroupId) {
-  const [methodOptions, departments, departmentGroups] = await Promise.all([
+  const [methodOptions, departments] = await Promise.all([
     getDepreciationMethodOptions(businessUnitId),
-    departmentsApi.listByGroup(businessGroupId).catch(() => []),
-    departmentGroupsApi.list().catch(() => []),
+    departmentsApi
+      .list({
+        ...(businessGroupId ? { bgId: businessGroupId } : {}),
+        ...(businessUnitId ? { buId: businessUnitId } : {}),
+      })
+      .catch(() => []),
   ])
 
   return {
     methodOptions,
     assetTypeOptions: ASSET_TYPE_OPTIONS,
-    // Asset owners are departments actively mapped to the logged-in BU.
+    // Asset owners are active departments belonging to the logged-in BG & BU.
     departmentOptions: (departments || [])
       .filter((department) => (
         String(department.status ?? 1) === '1'
-        && (departmentGroups || []).some((mapping) => (
-          String(mapping.buId) === String(businessUnitId)
-          && String(mapping.deptId) === String(department.id)
-          && String(mapping.status ?? 1) === '1'
-        ))
+        && (!businessUnitId || String(department.buId ?? '') === String(businessUnitId))
+        && (!businessGroupId || String(department.bgId ?? '') === String(businessGroupId))
       ))
       .map((department) => ({ value: String(department.id), label: department.departmentName })),
   }

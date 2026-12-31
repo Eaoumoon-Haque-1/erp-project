@@ -16,7 +16,7 @@ import { superAdminMenu } from '../modules/super-admin/menu'
 // This is only frontend visibility; the backend must still authorize requests.
 function filterMenuByRole(items, role) {
   return items
-    .filter((item) => !item.allowedRoles || item.allowedRoles.includes(role))
+    .filter((item) => !item.hidden && (!item.allowedRoles || item.allowedRoles.includes(role)))
     .map((item) => ({
       ...item,
       ...(item.children ? { children: filterMenuByRole(item.children, role) } : {}),

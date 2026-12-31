@@ -1,6 +1,7 @@
 /** @file API-backed Office Calendar edit page. */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+import useAuth from '../../../../auth/useAuth'
 import { applyApiFormErrors, getApiErrorMessage } from '../../../../api/errors'
 import FormPage from '../../../../components/shared/FormPage'
 import { officeCalendarsApi } from '../api/officeCalendarApi'
@@ -27,6 +28,9 @@ const listPath = '/hris/attendance-settings/office-calendar'
 function OfficeCalendarEdit() {
   const { officeCalendarId } = useParams()
   const navigate = useNavigate()
+  const { session } = useAuth()
+  const sessionBgId = String(session?.bgId ?? session?.businessGroupId ?? '').trim()
+  const sessionBuId = String(session?.buId ?? session?.businessUnitId ?? '').trim()
   const businessUnitRef = useRef(null)
   const [values, setValues] = useState(createInitialOfficeCalendarValues)
   const [rows, setRows] = useState([])
@@ -40,7 +44,10 @@ function OfficeCalendarEdit() {
 
   useEffect(() => {
     let active = true
-    Promise.all([officeCalendarsApi.get(officeCalendarId), loadOfficeCalendarReferences()])
+    Promise.all([
+      officeCalendarsApi.get(officeCalendarId),
+      loadOfficeCalendarReferences({ bgId: sessionBgId, buId: sessionBuId }),
+    ])
       .then(([record, references]) => {
         if (!active) return
         setReferences(references)
@@ -51,6 +58,7 @@ function OfficeCalendarEdit() {
         )
         const mappedValues = {
           ID: mapped.ID,
+          BG_ID: mapped.BG_ID || sessionBgId,
           BU_ID: mapped.BU_ID,
           YEAR: mapped.YEAR,
           MONTH_ID: mapped.MONTH_ID,
@@ -76,7 +84,7 @@ function OfficeCalendarEdit() {
         if (active) setReferencesLoading(false)
       })
     return () => { active = false }
-  }, [officeCalendarId])
+  }, [officeCalendarId, sessionBgId, sessionBuId])
 
   const selectedEventTypeIds = useMemo(
     () => rows.map((row) => row.EVENT_TYPE_ID).filter(Boolean),

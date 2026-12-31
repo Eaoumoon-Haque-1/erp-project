@@ -1,4 +1,4 @@
-﻿/**
+/**
  * @file Backend-facing data contract and client validation for Office Calendar.
  * Sections: exact table constants, month options, initial values, row generation, and rules.
  * Keep spreadsheet table/column identifiers exact and return { values, errors, isValid }.
@@ -23,15 +23,17 @@ export const officeCalendarMonthOptions = [
 
 export const initialOfficeCalendarValues = {
   ID: "",
+  BG_ID: "",
   BU_ID: [],
   YEAR: "",
   MONTH_ID: "",
   STATUS: "1",
 };
 
-export const createInitialOfficeCalendarValues = () => ({
+export const createInitialOfficeCalendarValues = (overrides = {}) => ({
   ...initialOfficeCalendarValues,
-  BU_ID: [],
+  ...overrides,
+  BU_ID: normalizeIds(overrides.BU_ID ?? initialOfficeCalendarValues.BU_ID),
 });
 
 const dayNames = [
@@ -75,9 +77,14 @@ function normalizeIds(value) {
   return [...new Set(value.map((item) => String(item).trim()).filter(Boolean))];
 }
 
-export function validateOfficeCalendar(values, rows) {
+export function validateOfficeCalendar(
+  values,
+  rows,
+  { requireBusinessUnit = true } = {},
+) {
   const normalizedValues = {
     ID: String(values.ID ?? "").trim(),
+    BG_ID: String(values.BG_ID ?? "").trim(),
     BU_ID: normalizeIds(values.BU_ID),
     YEAR: String(values.YEAR ?? "").trim(),
     MONTH_ID: String(values.MONTH_ID ?? "").trim(),
@@ -94,7 +101,7 @@ export function validateOfficeCalendar(values, rows) {
   const errors = {};
   const rowErrors = {};
 
-  if (normalizedValues.BU_ID.length === 0) {
+  if (requireBusinessUnit && normalizedValues.BU_ID.length === 0) {
     errors.BU_ID = "Business Unit is required.";
   }
   if (!normalizedValues.YEAR) {

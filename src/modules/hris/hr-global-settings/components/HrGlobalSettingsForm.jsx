@@ -350,7 +350,7 @@ function HrGlobalSettingsForm({
                   'inline-flex items-center px-4 py-1.5 text-xs font-semibold rounded bg-[#1565c0] hover:bg-[#0e4d9c] text-white shadow-xs focus:outline-none transition-colors'
                 }
               >
-                Edit HRIS Global Settings
+                Edit Global Settings
               </button>
             )}
           </div>

@@ -59,6 +59,7 @@ export function saveAuthSession(response, previousSession = {}) {
     userEmpId: response.userEmpId ?? previousSession.userEmpId ?? null,
     bgId: response.bgId ?? previousSession.bgId ?? null,
     buId: response.buId ?? previousSession.buId ?? null,
+    isAdmin: response.isAdmin ?? previousSession.isAdmin ?? true,
     employeeName:
       response.employeeName
       || response.empName

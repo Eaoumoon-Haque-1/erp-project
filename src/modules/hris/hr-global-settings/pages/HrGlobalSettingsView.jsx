@@ -64,7 +64,7 @@ function HrGlobalSettingsView() {
       })
       .catch((err) => {
         if (active) {
-          showError(getApiErrorMessage(err, 'Unable to load HRIS Global Settings.'))
+          showError(getApiErrorMessage(err, 'Unable to load Global Settings.'))
           setLoading(false)
         }
       })
@@ -77,21 +77,21 @@ function HrGlobalSettingsView() {
   if (loading) {
     return (
       <FormPage
-        title={'HRIS Global Settings Details'}
+        title={'Global Settings Details'}
         backTo={listPath}
         backLabel={'Back to List'}
         hideCreate={true}
         hideActions={true}
       >
-        <div className={'p-8 text-center text-gray-500'}>Loading HRIS Global Settings details...</div>
+        <div className={'p-8 text-center text-gray-500'}>Loading Global Settings details...</div>
       </FormPage>
     )
   }
 
   return (
     <FormPage
-      title={'HRIS Global Settings Details'}
-      subtitle={`Viewing HRIS Global Settings: ${values.CATEGORY_VALUE || hrGlobalSettingsId}`}
+      title={'Global Settings Details'}
+      subtitle={`Viewing Global Settings: ${values.CATEGORY_VALUE || hrGlobalSettingsId}`}
       backTo={listPath}
       backLabel={'Back to List'}
       createTo={`${listPath}/create`}

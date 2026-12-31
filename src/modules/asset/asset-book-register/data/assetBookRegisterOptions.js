@@ -9,7 +9,6 @@ import { assetLookupValuesApi } from '../../asset-lookup-value/api/assetLookupVa
 import { assetSpecificationMapsApi } from '../../asset-specification-map/api/assetSpecificationMapApi'
 import { depreciationCategoriesApi } from '../../depreciation-category/api/depreciationCategoryApi'
 import { departmentsApi } from '../../../hris/department/api/departmentApi'
-import { departmentGroupsApi } from '../../../hris/department-group/api/departmentGroupApi'
 import { employeesApi } from '../../../hris/employee-information/api/employeeApi'
 import { itemStoreApi } from '../../../item/item-store/api/itemStoreApi'
 import { materialRcvApi } from '../../../procure-to-pay/material-received/api/materialRcvApi'
@@ -89,7 +88,6 @@ export async function loadAssetBookRegisterReferences(buId, bgId) {
     rawSpecs,
     rawLookupValues,
     departments,
-    departmentGroups,
     employees,
     rawLocations,
     rawStores,
@@ -106,8 +104,12 @@ export async function loadAssetBookRegisterReferences(buId, bgId) {
     assetGroupsApi.list(buIdParam).catch(() => []),
     assetSpecificationMapsApi.list({ businessUnitId: buIdParam }).catch(() => []),
     assetLookupValuesApi.list().catch(() => []),
-    departmentsApi.listByGroup(bgIdParam || bgId).catch(() => departmentsApi.list(bgIdParam || bgId).catch(() => [])),
-    departmentGroupsApi.list().catch(() => []),
+    departmentsApi
+      .list({
+        ...(bgIdParam || bgId ? { bgId: bgIdParam || bgId } : {}),
+        ...(buIdParam ? { buId: buIdParam } : {}),
+      })
+      .catch(() => []),
     employeesApi.list(buIdParam).catch(() => []),
     assetLocationsApi.list(buIdParam).catch(() => []),
     itemStoreApi
@@ -680,28 +682,14 @@ export async function loadAssetBookRegisterReferences(buId, bgId) {
       }
     })
 
-  const validDeptIdsInBu = new Set()
-  const deptGroupList = Array.isArray(departmentGroups) ? departmentGroups : departmentGroups?.data || []
-  deptGroupList.forEach((dg) => {
-    const isActive = String(dg.status ?? dg.STATUS ?? 1) === '1'
-    const dgBuId = String(dg.buId ?? dg.bu_id ?? dg.BU_ID ?? '')
-    const dgBgId = String(dg.bgId ?? dg.bg_id ?? dg.BG_ID ?? '')
-    const matchBu = effectiveBuId ? dgBuId === String(effectiveBuId) : true
-    const matchBg = effectiveBgId ? dgBgId === String(effectiveBgId) : true
-    if (isActive && matchBu && matchBg) {
-      const dId = String(dg.deptId ?? dg.dept_id ?? dg.DEPT_ID ?? '').trim()
-      if (dId) validDeptIdsInBu.add(dId)
-    }
-  })
-
   const rawDeptList = Array.isArray(departments) ? departments : departments?.data || []
   const departmentOptions = rawDeptList
     .filter((department) => {
       const isActive = String(department.status ?? department.STATUS ?? 1) === '1'
       const deptBgId = String(department.bgId ?? department.bg_id ?? department.BG_ID ?? '')
+      const deptBuId = String(department.buId ?? department.bu_id ?? department.BU_ID ?? '')
       const matchBg = effectiveBgId ? deptBgId === String(effectiveBgId) : true
-      const id = String(department.id ?? department.ID ?? '')
-      const matchBu = effectiveBuId && validDeptIdsInBu.size > 0 ? validDeptIdsInBu.has(id) : true
+      const matchBu = effectiveBuId ? deptBuId === String(effectiveBuId) : true
       return isActive && matchBg && matchBu
     })
     .map((department) => {

@@ -1,4 +1,4 @@
-﻿/**
+/**
  * @file Modal workflow for User Create Self Service.
  * Sections: modal state/validation handlers, field content, and modal action composition.
  * Keep open/close behavior accessible and place future API mutations in the owning workflow.
@@ -22,7 +22,6 @@ function createValues(employee) {
     BUSINESS_UNIT_NAME: employee?.BUSINESS_UNIT_NAME || '',
     USER_NAME: employee?.USER_NAME || employee?.SUGGESTED_USERNAME || '',
     USER_ROLE: employee?.USER_ROLE || '',
-    USER_TYPE: employee?.USER_TYPE || '',
     VALID_FROM_DATE: employee?.VALID_FROM_DATE || '',
     VALID_TO_DATE: employee?.VALID_TO_DATE || '',
     IS_ANDROID_ID_FIXED: employee?.IS_ANDROID_ID_FIXED || '0',
@@ -31,7 +30,7 @@ function createValues(employee) {
   }
 }
 
-function UserCreateSelfServiceModal({ open, employee, roleOptions, userTypeOptions, readOnly = false, onClose, onSave }) {
+function UserCreateSelfServiceModal({ open, employee, roleOptions, readOnly = false, onClose, onSave }) {
   const [values, setValues] = useState(() => createValues(employee))
   const [errors, setErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
@@ -73,7 +72,7 @@ function UserCreateSelfServiceModal({ open, employee, roleOptions, userTypeOptio
       applyApiFormErrors(error, setErrors, 'Unable to create User from Employee.', {
         userName: 'USER_NAME', password: 'PASSWORD', confirmPassword: 'CONFIRM_PASSWORD',
         fromDate: 'VALID_FROM_DATE', toDate: 'VALID_TO_DATE', roleId: 'USER_ROLE',
-        userTypeId: 'USER_TYPE', isAndroidFixed: 'IS_ANDROID_ID_FIXED', androidId: 'ANDROID_ID', status: 'IS_ACTIVE',
+        isAndroidFixed: 'IS_ANDROID_ID_FIXED', androidId: 'ANDROID_ID', status: 'IS_ACTIVE',
       })
     } finally {
       setSubmitting(false)
@@ -98,7 +97,6 @@ function UserCreateSelfServiceModal({ open, employee, roleOptions, userTypeOptio
           values={values}
           errors={errors}
           roleOptions={roleOptions}
-          userTypeOptions={userTypeOptions}
           passwordRequired={!readOnly}
           showPasswordFields={!readOnly}
           readOnly={readOnly}

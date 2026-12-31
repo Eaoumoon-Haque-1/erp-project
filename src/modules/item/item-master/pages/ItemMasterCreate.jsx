@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getApiErrorMessage } from '../../../../api/errors'
 import useAuth from '../../../../auth/useAuth'
+import useMenuPermissions from '../../../../auth/useMenuPermissions'
 import FormPage from '../../../../components/shared/FormPage'
 import { showError, showSuccess } from '../../../../components/shared/actionAlerts'
 import { itemUomsApi } from '../../item-uom/api/itemUomApi'
@@ -22,6 +23,7 @@ import {
   loadItemWarehouseOptions,
 } from '../data/itemMasterOptions'
 import {
+  checkDuplicateItemName,
   initialItemMasterValues,
   validateItemMaster,
   createDefaultSpecificationRow,
@@ -34,6 +36,7 @@ const listPath = '/item/item-master'
 function ItemMasterCreate() {
   const navigate = useNavigate()
   const { session } = useAuth()
+  const { canList } = useMenuPermissions(listPath)
   const sessionGroupId = String(session?.bgId ?? session?.businessGroupId ?? '').trim()
   const sessionBuId = String(session?.buId ?? session?.businessUnitId ?? '').trim()
   const sessionGroupName = session?.groupName || session?.businessGroupName || ''
@@ -52,6 +55,7 @@ function ItemMasterCreate() {
   const [uomOptions, setUomOptions] = useState([])
   const [specOptions, setSpecOptions] = useState([])
   const [itemOptions, setItemOptions] = useState([])
+  const [existingItems, setExistingItems] = useState([])
   const [deprMethodOptions, setDeprMethodOptions] = useState([])
   const [assetOwnerOptions, setAssetOwnerOptions] = useState([])
   const [categoryOptions, setCategoryOptions] = useState([])
@@ -158,17 +162,13 @@ function ItemMasterCreate() {
     }
   }, [sessionBuId, sessionGroupId, values.BU_ID, values.BG_ID])
 
-  // Load item master options for Item Set dropdown
-  // Must show all active, Item Set = No, login user's bg_id and bu_id data
+  // Load item master records for Item Set dropdown & instant duplicate Item Name validation (bg_id, bu_id wise)
   useEffect(() => {
     let active = true
     const effectiveBgId = sessionGroupId || values.BG_ID || undefined
     const effectiveBuId = sessionBuId || values.BU_ID || undefined
 
-    const params = {
-      isSetItem: 0,
-      status: 1,
-    }
+    const params = {}
     if (effectiveBgId) params.bgId = effectiveBgId
     if (effectiveBuId) params.buId = effectiveBuId
 
@@ -177,13 +177,18 @@ function ItemMasterCreate() {
       .then((data) => {
         if (!active) return
         const list = Array.isArray(data) ? data : data?.content || data?.data || []
-        const options = list
+        const scopedList = list.filter((item) => {
+          const matchesBg = !effectiveBgId || String(item.bgId) === String(effectiveBgId)
+          const matchesBu = !effectiveBuId || String(item.buId) === String(effectiveBuId)
+          return matchesBg && matchesBu
+        })
+        setExistingItems(scopedList)
+
+        const options = scopedList
           .filter((item) => {
             const isActive = String(item.status ?? '1') === '1'
             const isNotSet = String(item.isSetItem ?? '0') === '0'
-            const matchesBg = !effectiveBgId || String(item.bgId) === String(effectiveBgId)
-            const matchesBu = !effectiveBuId || String(item.buId) === String(effectiveBuId)
-            return isActive && isNotSet && matchesBg && matchesBu
+            return isActive && isNotSet
           })
           .map((item) => ({
             value: String(item.id),
@@ -197,6 +202,29 @@ function ItemMasterCreate() {
       active = false
     }
   }, [sessionGroupId, sessionBuId, values.BG_ID, values.BU_ID])
+
+  // Re-check Item Name immediately if scoped items or bg_id/bu_id finish updating while user already typed a value
+  useEffect(() => {
+    if (!String(values.ITEM_NAME || '').trim()) return
+    const effectiveBgId = values.BG_ID || sessionGroupId || '1'
+    const effectiveBuId = values.BU_ID || sessionBuId || '1'
+    const dupMsg = checkDuplicateItemName({
+      itemName: values.ITEM_NAME,
+      existingItems,
+      bgId: effectiveBgId,
+      buId: effectiveBuId,
+    })
+    setErrors((prev) => {
+      if (dupMsg) {
+        if (prev.ITEM_NAME === dupMsg) return prev
+        return { ...prev, ITEM_NAME: dupMsg }
+      }
+      if (!prev.ITEM_NAME || !prev.ITEM_NAME.includes('already exists')) return prev
+      const copy = { ...prev }
+      delete copy.ITEM_NAME
+      return copy
+    })
+  }, [existingItems, values.ITEM_NAME, values.BG_ID, values.BU_ID, sessionGroupId, sessionBuId])
 
   const handleChange = (field, value) => {
     setValues((prev) => {
@@ -242,7 +270,23 @@ function ItemMasterCreate() {
       }
       return next
     })
-    if (errors[field]) {
+    if (field === 'ITEM_NAME') {
+      const dupError = checkDuplicateItemName({
+        itemName: value,
+        existingItems,
+        bgId: values.BG_ID || sessionGroupId || '1',
+        buId: values.BU_ID || sessionBuId || '1',
+      })
+      setErrors((prev) => {
+        const copy = { ...prev }
+        if (dupError) {
+          copy.ITEM_NAME = dupError
+        } else {
+          delete copy.ITEM_NAME
+        }
+        return copy
+      })
+    } else if (errors[field]) {
       setErrors((prev) => {
         const copy = { ...prev }
         delete copy[field]
@@ -520,7 +564,11 @@ function ItemMasterCreate() {
   }
 
   const handleValidate = () => {
-    const validation = validateItemMaster(values)
+    const validation = validateItemMaster(values, {
+      existingItems,
+      bgId: values.BG_ID || sessionGroupId || '1',
+      buId: values.BU_ID || sessionBuId || '1',
+    })
     if (!validation.isValid) {
       setErrors(validation.errors)
       return false
@@ -545,10 +593,16 @@ function ItemMasterCreate() {
       })
       await itemMasterApi.create(payload)
       showSuccess('Item master created successfully.')
-      navigate(listPath)
+      if (canList) {
+        navigate(listPath)
+      } else {
+        handleReset()
+      }
     } catch (err) {
       const msg = getApiErrorMessage(err, 'Unable to create item master.')
-      if (msg && (msg.toLowerCase().includes('asset no (prefix)') || msg.toLowerCase().includes('asset no (pre fix)'))) {
+      if (msg && msg.toLowerCase().includes('item name')) {
+        setErrors((prev) => ({ ...prev, ITEM_NAME: msg }))
+      } else if (msg && (msg.toLowerCase().includes('asset no (prefix)') || msg.toLowerCase().includes('asset no (pre fix)'))) {
         setErrors((prev) => ({ ...prev, ASSET_NO_PRE_FIX: msg }))
       }
       showError(msg)
@@ -577,7 +631,7 @@ function ItemMasterCreate() {
     <FormPage
       title={'Create Item Master'}
       subtitle={'Define a new item master with units and attributes'}
-      backTo={listPath}
+      backTo={canList ? listPath : undefined}
       backLabel={'Back to List'}
       hideActions={true}
     >
@@ -617,7 +671,7 @@ function ItemMasterCreate() {
         onReorderSalesRates={handleReorderSalesRates}
         onSubmit={handleSubmit}
         onReset={handleReset}
-        onCancel={() => navigate(listPath)}
+        onCancel={canList ? () => navigate(listPath) : undefined}
       />
     </FormPage>
   )

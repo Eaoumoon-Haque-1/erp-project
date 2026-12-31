@@ -1,9 +1,9 @@
-/** @file API-backed Shift create page. */
+/** @file API-backed Shift create page scoped to login user's bg_id and bu_id. */
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { applyApiFormErrors, getApiErrorMessage } from '../../../../api/errors'
+import useAuth from '../../../../auth/useAuth'
+import { applyApiFormErrors } from '../../../../api/errors'
 import FormPage from '../../../../components/shared/FormPage'
-import { businessUnitsApi } from '../../../super-admin/business-unit/api/businessUnitApi'
 import { shiftsApi } from '../api/shiftApi'
 import ShiftForm from '../components/ShiftForm'
 import { mapShiftToApi } from '../data/shiftApiMapper'
@@ -14,30 +14,28 @@ const listPath = '/hris/attendance-settings/shift'
 
 function ShiftCreate() {
   const navigate = useNavigate()
+  const { session } = useAuth()
+  const sessionBgId = String(session?.bgId ?? session?.businessGroupId ?? '').trim()
+  const sessionBuId = String(session?.buId ?? session?.businessUnitId ?? '').trim()
+
   const shiftTitleRef = useRef(null)
-  const [values, setValues] = useState(createInitialShiftValues)
+  const [values, setValues] = useState(() => ({
+    ...createInitialShiftValues(),
+    BG_ID: sessionBgId,
+    BU_ID: sessionBuId,
+  }))
   const [errors, setErrors] = useState({})
-  const [businessUnitOptions, setBusinessUnitOptions] = useState([])
-  const [businessUnitsLoading, setBusinessUnitsLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
-    let active = true
-    businessUnitsApi.list()
-      .then((units) => {
-        if (!active) return
-        setBusinessUnitOptions(units
-          .filter((unit) => String(unit.status ?? 1) === '1')
-          .map((unit) => ({ value: String(unit.id), label: unit.businessUnit })))
-      })
-      .catch((error) => {
-        if (active) getApiErrorMessage(error, 'Unable to load Business Units.')
-      })
-      .finally(() => {
-        if (active) setBusinessUnitsLoading(false)
-      })
-    return () => { active = false }
-  }, [])
+    if (sessionBgId || sessionBuId) {
+      setValues((current) => ({
+        ...current,
+        BG_ID: sessionBgId || current.BG_ID,
+        BU_ID: sessionBuId || current.BU_ID,
+      }))
+    }
+  }, [sessionBgId, sessionBuId])
 
   const handleChange = (event) => {
     if (!event?.target) return
@@ -50,7 +48,11 @@ function ShiftCreate() {
 
   const handleSubmit = async (event) => {
     event.preventDefault()
-    const result = validateShift(values)
+    const result = validateShift({
+      ...values,
+      BG_ID: sessionBgId || values.BG_ID,
+      BU_ID: sessionBuId || values.BU_ID,
+    })
     setValues(result.values)
     setErrors(result.errors)
     if (!result.isValid) {
@@ -60,7 +62,11 @@ function ShiftCreate() {
 
     setSubmitting(true)
     try {
-      await shiftsApi.create(mapShiftToApi(result.values))
+      await shiftsApi.create(mapShiftToApi({
+        ...result.values,
+        BG_ID: sessionBgId || result.values.BG_ID,
+        BU_ID: sessionBuId || result.values.BU_ID,
+      }))
       navigate(listPath)
     } catch (error) {
       applyApiFormErrors(error, setErrors, 'Unable to create Shift.', shiftFieldMap)
@@ -70,7 +76,11 @@ function ShiftCreate() {
   }
 
   const handleReset = () => {
-    setValues(createInitialShiftValues())
+    setValues({
+      ...createInitialShiftValues(),
+      BG_ID: sessionBgId,
+      BU_ID: sessionBuId,
+    })
     setErrors({})
     requestAnimationFrame(() => shiftTitleRef.current?.focus())
   }
@@ -87,8 +97,6 @@ function ShiftCreate() {
       <ShiftForm
         values={values}
         errors={errors}
-        businessUnitOptions={businessUnitOptions}
-        businessUnitsLoading={businessUnitsLoading}
         onChange={handleChange}
         shiftTitleRef={shiftTitleRef}
       />

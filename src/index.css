@@ -256,7 +256,10 @@
     position: relative;
     display: grid;
     grid-template-columns: minmax(0, 1.32fr) minmax(0, 0.9fr);
+    width: 100%;
+    max-width: 100%;
     min-height: 100vh;
+    overflow-x: hidden;
     background: linear-gradient(
       128deg,
       #ffffff 0%,
@@ -274,6 +277,7 @@
     display: flex;
     flex-direction: column;
     justify-content: center;
+    min-width: 0;
     padding: clamp(32px, 5vw, 72px) clamp(24px, 3vw, 48px) clamp(32px, 5vw, 72px) clamp(36px, 5.8vw, 96px);
     background: transparent;
     color: #0e2a5c;
@@ -366,10 +370,22 @@
     text-transform: uppercase;
   }
 
+  .login-hero-footer-link {
+    color: inherit;
+    text-decoration: none;
+    transition: color 0.15s ease;
+  }
+
+  .login-hero-footer-link:hover {
+    color: #0c74e7;
+    text-decoration: underline;
+  }
+
   .login-form-panel {
     display: flex;
     align-items: center;
     justify-content: center;
+    min-width: 0;
     padding: 36px clamp(20px, 4vw, 60px);
     background: transparent;
   }
@@ -673,32 +689,96 @@
   }
 
   @media (max-width: 1024px) {
+    .login-split-page {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      width: 100%;
+      max-width: 100%;
+      min-height: 100dvh;
+      overflow-x: hidden;
+      background: linear-gradient(
+        180deg,
+        #dff0fe 0%,
+        #b8defc 38%,
+        #e9f4fe 72%,
+        #f8fbff 100%
+      );
+    }
+
     .login-top-signup-btn {
-      top: 14px;
-      right: 16px;
+      order: 0;
+      position: static;
+      align-self: flex-end;
+      margin: 14px 16px 6px;
       padding: 7px 14px;
       font-size: 12.5px;
     }
 
-    .login-split-page {
-      grid-template-columns: 1fr;
-      grid-template-rows: auto 1fr;
+    .login-form-panel {
+      order: 1;
+      width: 100%;
+      padding: 10px 16px 24px;
     }
 
     .login-hero-panel {
-      padding: 36px 24px 20px;
+      order: 2;
+      width: 100%;
+      padding: 16px 20px 36px;
+    }
+
+    .login-hero-content {
+      max-width: 100%;
     }
 
     .login-hero-icons {
-      grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      max-width: 100%;
     }
 
     .login-hero-footer {
       margin-top: 28px;
     }
+  }
+
+  @media (max-width: 480px) {
+    .login-top-signup-btn {
+      margin: 12px 14px 4px;
+      padding: 6px 12px;
+      font-size: 12px;
+    }
 
     .login-form-panel {
-      padding: 24px 20px 40px;
+      padding: 8px 14px 20px;
+    }
+
+    .login-form-shell {
+      padding: 22px 18px 24px;
+      border-radius: 6px;
+    }
+
+    .login-heading {
+      font-size: 24px;
+    }
+
+    .login-hero-panel {
+      padding: 14px 16px 32px;
+    }
+
+    .login-hero-title {
+      margin-bottom: 14px;
+      font-size: clamp(26px, 7.5vw, 34px);
+    }
+
+    .login-hero-icons {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    .login-hero-icon-tile {
+      min-height: 98px;
+      padding: 12px 8px;
     }
   }
 }
@@ -1745,6 +1825,12 @@
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 
+  @media (min-width: 992px) {
+    .erp-user-admin-row-start {
+      grid-column: 1;
+    }
+  }
+
   .erp-menu-name-field {
     grid-column: 1;
     grid-row: 1;
@@ -1863,6 +1949,12 @@
     align-items: start;
   }
 
+  .erp-role-assignment-grid.erp-role-assignment-grid-save {
+    grid-template-columns:
+      minmax(200px, 1fr) minmax(200px, 1fr) minmax(280px, 1.35fr)
+      auto;
+  }
+
   .erp-degree-entry-grid {
     display: grid;
     grid-template-columns:
@@ -1923,18 +2015,6 @@
     border: 1px dashed #cbd5e1;
     color: #64748b;
     text-align: center;
-  }
-
-  .erp-user-type-group-assignment-grid {
-    display: grid;
-    grid-template-columns: minmax(240px, 1fr) minmax(280px, 1fr) 180px 48px;
-    gap: 30px;
-    align-items: start;
-    max-width: 1200px;
-  }
-
-  .erp-user-type-group-assignment-grid .erp-role-add-button {
-    margin-top: 28px;
   }
 
   .erp-role-add-button {
@@ -3159,7 +3239,8 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
-    .erp-role-assignment-grid {
+    .erp-role-assignment-grid,
+    .erp-role-assignment-grid.erp-role-assignment-grid-save {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
@@ -3309,11 +3390,6 @@
       max-width: none;
     }
 
-    .erp-user-type-group-assignment-grid {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 160px 48px;
-      gap: 18px;
-    }
-
     .erp-menu-permission-entry-grid {
       grid-template-columns: minmax(0, 1fr) 180px 48px;
       gap: 18px;
@@ -3336,7 +3412,8 @@
       gap: 12px;
     }
 
-    .erp-role-assignment-grid {
+    .erp-role-assignment-grid,
+    .erp-role-assignment-grid.erp-role-assignment-grid-save {
       grid-template-columns: 1fr;
       gap: 12px;
     }
@@ -3353,11 +3430,6 @@
 
     .erp-custodian-entry-grid .erp-role-add-button {
       margin-top: 0;
-    }
-
-    .erp-user-type-group-assignment-grid {
-      grid-template-columns: 1fr;
-      gap: 12px;
     }
 
     .erp-menu-permission-entry-grid,
@@ -3378,10 +3450,6 @@
     }
 
     .erp-gate-pass-entry-grid .erp-role-add-button {
-      margin-top: 0;
-    }
-
-    .erp-user-type-group-assignment-grid .erp-role-add-button {
       margin-top: 0;
     }
 

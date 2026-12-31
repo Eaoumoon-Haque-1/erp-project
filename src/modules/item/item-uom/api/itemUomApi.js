@@ -6,10 +6,19 @@ const resourcePath = '/item-uoms'
 
 export const itemUomsApi = {
   ...createCrudApi(resourcePath),
-  list: (buId) =>
+  list: (params) =>
     unwrapApiResponse(
       apiClient.get(resourcePath, {
-        params: buId ? { buId } : undefined,
+        params:
+          params && typeof params === 'object'
+            ? params
+            : params
+              ? { buId: params }
+              : undefined,
       }),
     ),
+  syncSetupData: (payload) =>
+    unwrapApiResponse(apiClient.post(`${resourcePath}/setup-data`, payload)),
+  syncBatch: (payload) =>
+    unwrapApiResponse(apiClient.post(`${resourcePath}/batch-sync`, payload)),
 }

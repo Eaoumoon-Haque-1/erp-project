@@ -1,4 +1,4 @@
-﻿/**
+/**
  * @file Sidebar menu configuration for Super Admin.
  * Sections: parent groups and leaf items containing visible labels, stable keys, and absolute paths.
  * Every leaf path must match the corresponding routes.jsx entry and page navigation links.
@@ -31,12 +31,7 @@ export const superAdminMenu = [
             path: "/super-admin/menu-creation/module",
           },
           {
-            label: "Menu Permission",
-            key: "menu-permission",
-            path: "/super-admin/menu-creation/menu-permission",
-          },
-          {
-            label: "Create Menu",
+            label: "Menu",
             key: "create-menu",
             path: "/super-admin/menu-creation/create-menu",
           },
@@ -67,16 +62,6 @@ export const superAdminMenu = [
         label: "User Creation",
         key: "user-creation",
         children: [
-          {
-            label: "User Type",
-            key: "user-type",
-            path: "/super-admin/user-creation/user-type",
-          },
-          {
-            label: "User Type Group",
-            key: "user-type-group",
-            path: "/super-admin/user-creation/user-type-group",
-          },
           {
             label: "Create User",
             key: "user",

@@ -21,7 +21,8 @@ async function enrichSessionIdentity(session) {
   if (!session?.accessToken) return session
   const needsEmployee = Boolean(!session.employeeName && (session.userEmpId || session.userId))
   const needsBusinessUnit = Boolean(!session.businessUnitName && (session.buId || session.userId))
-  if (!needsEmployee && !needsBusinessUnit) return session
+  const needsScopeIds = Boolean((!session.bgId || !session.buId) && session.userId)
+  if (!needsEmployee && !needsBusinessUnit && !needsScopeIds) return session
 
   const identity = await loadAuthIdentity(session)
   if (
@@ -68,7 +69,8 @@ function AuthProvider({ children }) {
     const needsIdentity = Boolean(
       session?.accessToken
       && (((session.userEmpId || session.userId) && !session.employeeName)
-        || ((session.buId || session.userId) && !session.businessUnitName)),
+        || ((session.buId || session.userId) && !session.businessUnitName)
+        || ((!session.bgId || !session.buId) && session.userId)),
     )
 
     if (needsIdentity) {

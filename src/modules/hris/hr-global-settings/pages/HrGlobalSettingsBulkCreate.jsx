@@ -335,11 +335,11 @@ function HrGlobalSettingsBulkCreate() {
         }
       }
       showSuccess(
-        `${payloads.length} HRIS Global Settings record${payloads.length > 1 ? 's' : ''} created successfully.`,
+        `${payloads.length} Global Settings record${payloads.length > 1 ? 's' : ''} created successfully.`,
       )
       navigate(listPath)
     } catch (err) {
-      showError(getApiErrorMessage(err, 'Unable to save bulk HRIS Global Settings.'))
+      showError(getApiErrorMessage(err, 'Unable to save bulk Global Settings.'))
     } finally {
       setSubmitting(false)
     }
@@ -347,7 +347,7 @@ function HrGlobalSettingsBulkCreate() {
 
   return (
     <FormPage
-      title={'Bulk Entry - HRIS Global Settings'}
+      title={'Bulk Entry - Global Settings'}
       subtitle={'Add multiple settings in order with drag-to-reorder and instant duplicate check'}
       backTo={listPath}
       backLabel={'Back to List'}
@@ -361,7 +361,7 @@ function HrGlobalSettingsBulkCreate() {
             <div className={'flex items-center gap-2'}>
               <div className={'w-1.5 h-4 bg-[#1565c0] rounded-full'} />
               <h3 className={'text-sm font-semibold text-gray-800 tracking-tight'}>
-                HRIS Global Settings ({rows.length})
+                Global Settings ({rows.length})
               </h3>
               <span className={'text-[11px] text-gray-400'}>
                 Drag rows using ≡ to reorder before saving

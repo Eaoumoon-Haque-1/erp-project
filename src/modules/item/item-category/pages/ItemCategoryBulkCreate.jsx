@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getApiErrorMessage } from '../../../../api/errors'
 import useAuth from '../../../../auth/useAuth'
+import useMenuPermissions from '../../../../auth/useMenuPermissions'
 import FormPage from '../../../../components/shared/FormPage'
 import { showError, showSuccess } from '../../../../components/shared/actionAlerts'
 import { itemCategoryApi } from '../api/itemCategoryApi'
@@ -37,6 +38,7 @@ function inputClass(hasError) {
 function ItemCategoryBulkCreate() {
   const navigate = useNavigate()
   const { session } = useAuth()
+  const { canList } = useMenuPermissions(listPath)
   const sessionGroupId = String(session?.bgId ?? session?.businessGroupId ?? '').trim()
   const sessionBuId = String(session?.buId ?? session?.businessUnitId ?? '').trim()
 
@@ -213,7 +215,26 @@ function ItemCategoryBulkCreate() {
         }
       }
       showSuccess(`${payloads.length} item categor${payloads.length > 1 ? 'ies' : 'y'} created successfully.`)
-      navigate(listPath)
+      if (canList) {
+        navigate(listPath)
+      } else {
+        setExistingNames((prev) => {
+          const next = new Set(prev)
+          payloads.forEach((p) => {
+            if (p.categoryName) next.add(String(p.categoryName).trim().toLowerCase())
+          })
+          return next
+        })
+        setExistingCodes((prev) => {
+          const next = new Set(prev)
+          payloads.forEach((p) => {
+            if (p.categoryCode) next.add(String(p.categoryCode).trim().toLowerCase())
+          })
+          return next
+        })
+        setRows([createRow()])
+        setShowRequiredErrors(false)
+      }
     } catch (err) {
       showError(getApiErrorMessage(err, 'Unable to save bulk item categories.'))
     } finally {
@@ -225,7 +246,7 @@ function ItemCategoryBulkCreate() {
     <FormPage
       title={'Bulk Entry - Item Category'}
       subtitle={'Add multiple item categories in order with drag-to-reorder and instant duplicate check'}
-      backTo={listPath}
+      backTo={canList ? listPath : undefined}
       backLabel={'Back to List'}
       hideCreate={true}
       hideActions={true}

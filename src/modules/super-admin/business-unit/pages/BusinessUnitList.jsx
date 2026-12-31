@@ -1,147 +1,289 @@
-﻿/**
- * @file List-page controller for Business Unit.
- * Sections: filter/column/temporary-row configuration, row handlers, and ListPage composition.
- * Edit here when list columns, filters, navigation, API rows, or enabled actions change.
+/**
+ * @file Business Unit List page.
+ * Mirrors Business Group list design & behavior:
+ * - Individual searchable write-enabled dropdown filters (Group Name, Unit Name, Status)
+ * - Top-left total record count
+ * - Permission-aware Create New, View, Edit, Delete (isAdmin only), Status Change actions
  */
-import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { businessGroupsApi } from "../../business-group/api/businessGroupApi";
-import { businessUnitsApi } from "../api/businessUnitApi";
-import { getApiErrorMessage } from "../../../../api/errors";
-import ListPage from "../../../../components/shared/ListPage";
-import ListRowActions from "../../../../components/shared/ListRowActions";
+import { useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { getApiErrorMessage } from '../../../../api/errors'
+import useMenuPermissions from '../../../../auth/useMenuPermissions'
+import ListPage from '../../../../components/shared/ListPage'
+import ListRowActions from '../../../../components/shared/ListRowActions'
+import { showError } from '../../../../components/shared/actionAlerts'
+import { businessUnitsApi } from '../api/businessUnitApi'
 import {
   mapBusinessUnitFromApi,
   mapBusinessUnitToApi,
-} from "../data/businessUnitApiMapper";
+} from '../data/businessUnitApiMapper'
+import {
+  BUSINESS_UNIT_STATUS_OPTIONS,
+  BUSINESS_UNIT_TYPE_MULTIPLE,
+  BUSINESS_UNIT_TYPE_OPTIONS,
+} from '../validation/businessUnitValidation'
 
-const businessUnitColumns = [
+const defaultListPath = '/super-admin/business-unit'
+
+function getDisplayedGroupName(row) {
+  if (row?.BUSINESS_UNIT_TYPE === BUSINESS_UNIT_TYPE_MULTIPLE) {
+    return String(row.GROUP_NAME ?? '').trim() || 'N/A'
+  }
+  return 'N/A'
+}
+
+const columns = [
   {
-    key: "BG_ID",
-    label: "Group Name",
-    render: (_, row) => row.GROUP_NAME,
+    key: 'GROUP_NAME',
+    label: 'Group Name',
+    render: (_value, row) => {
+      const displayGroup = getDisplayedGroupName(row)
+      return (
+        <span
+          className={
+            displayGroup === 'N/A'
+              ? 'font-medium text-gray-500'
+              : 'font-semibold text-gray-900'
+          }
+        >
+          {displayGroup}
+        </span>
+      )
+    },
   },
   {
-    key: "BUSINESS_UNIT",
-    label: "Unit Name",
+    key: 'BUSINESS_UNIT',
+    label: 'Unit Name',
+    render: (value) => (
+      <span className={'font-bold text-gray-900'}>{value || '-'}</span>
+    ),
   },
   {
-    key: "E_MAIL",
-    label: "Email",
+    key: 'EMAIL',
+    label: 'Email',
+    render: (value) => value || '-',
   },
   {
-    key: "MOBILE_NO",
-    label: "Mobile No",
+    key: 'MOBILE_NO',
+    label: 'Mobile No',
+    render: (value) => value || '-',
   },
   {
-    key: "STATUS",
-    label: "Status",
+    key: 'STATUS',
+    label: 'Status',
     render: (value) => (
       <span
         className={[
-          "inline-flex rounded-[5px] px-[5px] py-[3px] text-xs font-bold leading-none text-white shadow-sm",
-          String(value) === "1" ? "bg-action-success" : "bg-action-danger",
-        ].join(" ")}
+          'inline-flex rounded-[4px] px-2 py-0.5 text-[11px] font-bold leading-none',
+          String(value) === '1'
+            ? 'bg-emerald-600 text-white'
+            : 'bg-gray-400 text-white',
+        ].join(' ')}
       >
-        {String(value) === "1" ? "Active" : "Inactive"}
+        {String(value) === '1' ? 'Active' : 'Inactive'}
       </span>
     ),
   },
-];
+]
 
 function BusinessUnitList() {
-  const navigate = useNavigate();
-  const [rows, setRows] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [message, setMessage] = useState("");
+  const navigate = useNavigate()
+  const listPath = defaultListPath
+  const createPath = `${listPath}/create`
+
+  const {
+    isAdmin,
+    canCreate,
+    canView,
+    canEdit,
+    canDelete,
+    canStatusChange,
+  } = useMenuPermissions(defaultListPath)
+  const allowDelete = isAdmin === true && canDelete
+  const allowStatusChange = isAdmin === true && canStatusChange
+
+  const [rows, setRows] = useState([])
+  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    let active = true;
+    let active = true
 
-    Promise.all([businessUnitsApi.list(), businessGroupsApi.list()])
-      .then(([units, groups]) => {
-        if (!active) return;
-        const groupNames = new Map(
-          groups.map((group) => [String(group.id), group.groupName]),
-        );
+    businessUnitsApi
+      .list()
+      .then((data) => {
+        if (!active) return
         setRows(
-          units.map((unit) => ({
-            ...mapBusinessUnitFromApi(unit),
-            GROUP_NAME: groupNames.get(String(unit.bgId)) || String(unit.bgId),
-          })),
-        );
+          Array.isArray(data) ? data.map((item) => mapBusinessUnitFromApi(item)) : [],
+        )
       })
-      .catch((error) => {
-        if (active) {
-          setMessage(getApiErrorMessage(error, "Unable to load Business Units."));
-        }
+      .catch((err) => {
+        if (!active) return
+        showError(getApiErrorMessage(err, 'Unable to load business units.'))
+        setRows([])
       })
       .finally(() => {
-        if (active) setLoading(false);
-      });
+        if (active) setLoading(false)
+      })
 
     return () => {
-      active = false;
-    };
-  }, []);
-
-  const handleEdit = (row) => {
-    if (!row?.ID) return;
-    navigate(`/super-admin/business-unit/${row.ID}/edit`);
-  };
+      active = false
+    }
+  }, [])
 
   const handleDelete = async (row) => {
     try {
-      await businessUnitsApi.remove(row.ID);
-      setRows((current) => current.filter((item) => item.ID !== row.ID));
-    } catch (error) {
-      setMessage(getApiErrorMessage(error, "Unable to delete Business Unit."));
+      await businessUnitsApi.remove(row.ID)
+      setRows((items) => items.filter((item) => item.ID !== row.ID))
+    } catch (err) {
+      const msg = getApiErrorMessage(err, 'Unable to delete business unit.')
+      showError(msg)
+      throw new Error(msg, { cause: err })
     }
-  };
+  }
 
   const handleStatusChange = async (row) => {
     try {
-      const next = { ...row, STATUS: row.STATUS === "1" ? "0" : "1" };
-      const updated = await businessUnitsApi.update(
-        row.ID,
-        await mapBusinessUnitToApi(next),
-      );
-      setRows((current) =>
-        current.map((item) =>
+      const current = mapBusinessUnitFromApi(await businessUnitsApi.get(row.ID))
+      const nextStatus = String(current.STATUS) === '1' ? '0' : '1'
+      const payload = await mapBusinessUnitToApi({ ...current, STATUS: nextStatus })
+      const updated = await businessUnitsApi.update(row.ID, payload)
+      setRows((items) =>
+        items.map((item) =>
           item.ID === row.ID
-            ? { ...mapBusinessUnitFromApi(updated), GROUP_NAME: row.GROUP_NAME }
+            ? {
+                ...item,
+                STATUS: String(updated?.status ?? nextStatus),
+                IS_ACTIVE: String(updated?.status ?? nextStatus) === '1',
+              }
             : item,
         ),
-      );
-    } catch (error) {
-      setMessage(
-        getApiErrorMessage(error, "Unable to update Business Unit status."),
-      );
+      )
+    } catch (err) {
+      const msg = getApiErrorMessage(err, 'Unable to update business unit status.')
+      showError(msg)
+      throw new Error(msg, { cause: err })
     }
-  };
+  }
+
+  const groupNameOptions = useMemo(() => {
+    const distinct = Array.from(
+      new Set(rows.map((r) => getDisplayedGroupName(r)).filter(Boolean)),
+    ).sort((a, b) => a.localeCompare(b))
+    return distinct.map((name) => ({ value: name, label: name }))
+  }, [rows])
+
+  const unitNameOptions = useMemo(() => {
+    const distinct = Array.from(
+      new Set(rows.map((r) => String(r.BUSINESS_UNIT ?? '').trim()).filter(Boolean)),
+    ).sort((a, b) => a.localeCompare(b))
+    return distinct.map((name) => ({ value: name, label: name }))
+  }, [rows])
+
+  const emailOptions = useMemo(() => {
+    const distinct = Array.from(
+      new Set(rows.map((r) => String(r.EMAIL ?? '').trim()).filter(Boolean)),
+    ).sort((a, b) => a.localeCompare(b))
+    return distinct.map((email) => ({ value: email, label: email }))
+  }, [rows])
+
+  const filters = useMemo(
+    () => [
+      {
+        key: 'BUSINESS_UNIT_TYPE',
+        label: 'Business Unit Type',
+        placeholder: '--Select/Write Business Unit Type--',
+        searchable: true,
+        options: BUSINESS_UNIT_TYPE_OPTIONS,
+        matches: (row, value) => {
+          const q = String(value ?? '').trim().toLowerCase()
+          if (!q) return true
+          return String(row.BUSINESS_UNIT_TYPE ?? '').toLowerCase().includes(q)
+        },
+      },
+      {
+        key: 'GROUP_NAME',
+        label: 'Group Name',
+        placeholder: '--Select/Write Group Name--',
+        searchable: true,
+        options: groupNameOptions,
+        matches: (row, value) => {
+          const q = String(value ?? '').trim().toLowerCase()
+          if (!q) return true
+          return getDisplayedGroupName(row).toLowerCase().includes(q)
+        },
+      },
+      {
+        key: 'BUSINESS_UNIT',
+        label: 'Unit Name',
+        placeholder: '--Select/Write Unit Name--',
+        searchable: true,
+        options: unitNameOptions,
+        matches: (row, value) => {
+          const q = String(value ?? '').trim().toLowerCase()
+          if (!q) return true
+          return String(row.BUSINESS_UNIT ?? '').toLowerCase().includes(q)
+        },
+      },
+      {
+        key: 'EMAIL',
+        label: 'Email',
+        placeholder: '--Select/Write Email--',
+        searchable: true,
+        options: emailOptions,
+        matches: (row, value) => {
+          const q = String(value ?? '').trim().toLowerCase()
+          if (!q) return true
+          return String(row.EMAIL ?? '').toLowerCase().includes(q)
+        },
+      },
+      {
+        key: 'STATUS',
+        label: 'Status',
+        placeholder: '--Select Status--',
+        options: BUSINESS_UNIT_STATUS_OPTIONS,
+        matches: (row, value) => {
+          if (value === '' || value == null) return true
+          return String(row.STATUS) === String(value)
+        },
+      },
+    ],
+    [groupNameOptions, unitNameOptions, emailOptions],
+  )
+
+  const hasAnyRowAction = canView || canEdit || allowDelete || allowStatusChange
 
   return (
     <ListPage
-      title={"Business Unit List"}
-      createLabel={"New"}
-      createTo={"/super-admin/business-unit/create"}
-      columns={businessUnitColumns}
-      rows={rows}
+      title={'Business Unit'}
+      createLabel={canCreate ? 'Create New' : undefined}
+      createTo={canCreate ? createPath : undefined}
       loading={loading}
-      message={message}
-      renderActions={(row) => (
-        <ListRowActions
-          row={row}
-          onView={() =>
-            navigate(`/super-admin/business-unit/${row.ID}/view`)
-          }
-          onEdit={handleEdit}
-          onDelete={handleDelete}
-          onStatusChange={handleStatusChange}
-        />
-      )}
+      filters={filters}
+      hideFilterPlaceholderOptions
+      defaultPageSize={50}
+      showPageSizeSelector
+      showSearch={false}
+      showTotalCount
+      totalCountPosition={'top-left'}
+      columns={columns}
+      rows={rows}
+      renderActions={
+        hasAnyRowAction
+          ? (row) => (
+              <ListRowActions
+                row={row}
+                entityName={'Business Unit'}
+                showUnavailable={false}
+                onView={canView ? () => navigate(`${listPath}/${row.ID}/view`) : undefined}
+                onEdit={canEdit ? () => navigate(`${listPath}/${row.ID}/edit`) : undefined}
+                onDelete={allowDelete ? handleDelete : undefined}
+                onStatusChange={allowStatusChange ? handleStatusChange : undefined}
+              />
+            )
+          : undefined
+      }
     />
-  );
+  )
 }
 
-export default BusinessUnitList;
+export default BusinessUnitList

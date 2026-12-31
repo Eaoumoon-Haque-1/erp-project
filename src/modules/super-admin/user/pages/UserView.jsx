@@ -12,7 +12,6 @@ import { employeesApi } from '../../../hris/employee-information/api/employeeApi
 import { businessGroupsApi } from '../../business-group/api/businessGroupApi'
 import { businessUnitsApi } from '../../business-unit/api/businessUnitApi'
 import { rolesApi } from '../../role/api/roleApi'
-import { userTypesApi } from '../../user-type/api/userTypeApi'
 import { usersApi } from '../api/userApi'
 import { userAssignmentsApi } from '../api/userAssignmentApi'
 import UserAuditLogCard from '../components/UserAuditLogCard'
@@ -40,7 +39,6 @@ function UserView() {
   const [groupOptions, setGroupOptions] = useState([])
   const [businessUnitOptions, setBusinessUnitOptions] = useState([])
   const [roleOptions, setRoleOptions] = useState([])
-  const [userTypeOptions, setUserTypeOptions] = useState([])
   const [employeeOptions, setEmployeeOptions] = useState([])
   const [employeeDisplayValue, setEmployeeDisplayValue] = useState('')
   const [auditLog, setAuditLog] = useState(null)
@@ -56,14 +54,13 @@ function UserView() {
       businessGroupsApi.list().catch(() => []),
       businessUnitsApi.list().catch(() => []),
       rolesApi.list().catch(() => []),
-      userTypesApi.list().catch(() => []),
       employeesApi.list(empParams).catch(() => []),
       employeesApi.list().catch(() => []),
       usersApi.list().catch(() => []),
       userAssignmentsApi.getEmployeeHistory(userId).catch(() => []),
       userAssignmentsApi.getBusinessUnits(userId).catch(() => null),
     ])
-      .then(([user, groups, units, roles, userTypes, employees, allEmployees, allUsers, employeeHistory, unitAssignments]) => {
+      .then(([user, groups, units, roles, employees, allEmployees, allUsers, employeeHistory, unitAssignments]) => {
         if (!active) return
         const unit = units.find((record) => String(record.id) === String(user.buId))
         const mapped = mapUserFromApi(user, { businessGroupId: unit?.bgId })
@@ -95,7 +92,6 @@ function UserView() {
         setGroupOptions(groups.map((g) => ({ value: String(g.id), label: g.groupName })))
         setBusinessUnitOptions(units.map((u) => ({ value: String(u.id), label: u.businessUnit })))
         setRoleOptions(roles.map((r) => ({ value: String(r.id), label: r.roleName })))
-        setUserTypeOptions(userTypes.map((t) => ({ value: String(t.id), label: t.typeName })))
         setEmployeeOptions(
           matchedEmployee && !empOptions.some((opt) => opt.value === matchedEmployee.value)
             ? [matchedEmployee, ...empOptions]
@@ -149,7 +145,6 @@ function UserView() {
         groupOptions={groupOptions}
         businessUnitOptions={businessUnitOptions}
         roleOptions={roleOptions}
-        userTypeOptions={userTypeOptions}
         employeeOptions={employeeOptions}
         employeeDisplayValue={employeeDisplayValue}
         showEmployeeField

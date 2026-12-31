@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { getApiErrorMessage } from '../../../../api/errors'
+import useMenuPermissions from '../../../../auth/useMenuPermissions'
 import FormPage from '../../../../components/shared/FormPage'
 import { showError } from '../../../../components/shared/actionAlerts'
 import { itemUomsApi } from '../../item-uom/api/itemUomApi'
@@ -29,6 +30,7 @@ const listPath = '/item/item-master'
 function ItemMasterView() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const { canCreate, canEdit, canList } = useMenuPermissions(listPath)
 
   const [values, setValues] = useState(initialItemMasterValues)
   const [auditLog, setAuditLog] = useState(null)
@@ -135,8 +137,9 @@ function ItemMasterView() {
     return (
       <FormPage
         title={'Item Master Details'}
-        backTo={listPath}
+        backTo={canList ? listPath : undefined}
         backLabel={'Back to List'}
+        hideCreate={!canCreate}
         hideActions={true}
       >
         <div className={'p-8 text-center text-gray-500'}>Loading item master details...</div>
@@ -148,8 +151,10 @@ function ItemMasterView() {
     <FormPage
       title={'Item Master Details'}
       subtitle={`Viewing item: ${values.ITEM_NAME || id}`}
-      backTo={listPath}
+      backTo={canList ? listPath : undefined}
       backLabel={'Back to List'}
+      createTo={canCreate ? `${listPath}/create` : undefined}
+      hideCreate={!canCreate}
       hideActions={true}
     >
       <ItemMasterForm
@@ -167,8 +172,8 @@ function ItemMasterView() {
         attributeOptions={attributeOptions}
         readOnly={true}
         isEdit={false}
-        onEdit={() => navigate(`${listPath}/${id}/edit`)}
-        onCancel={() => navigate(listPath)}
+        onEdit={canEdit ? () => navigate(`${listPath}/${id}/edit`) : undefined}
+        onCancel={canList ? () => navigate(listPath) : undefined}
       />
     </FormPage>
   )

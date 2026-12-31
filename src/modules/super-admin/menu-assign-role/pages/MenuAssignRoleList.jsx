@@ -1,8 +1,7 @@
 /** @file API-backed RoleDetail list for Menu Assign to Role operations. */
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { menusApi } from '../../create-menu/api/menuApi'
-import { permissionsApi } from '../../menu-permission/api/menuPermissionApi'
+import { menusApi, permissionsApi } from '../../create-menu/api/menuApi'
 import { modulesApi } from '../../module/api/moduleApi'
 import { rolePermissionsApi, rolesApi } from '../../role/api/roleApi'
 import { getApiErrorMessage } from '../../../../api/errors'
@@ -23,7 +22,7 @@ const columns = [
   { key: 'ROLE_NAME', label: 'Role Name' },
   { key: 'MODULE_NAME', label: 'Module Name' },
   { key: 'MENU_NAME', label: 'Menu Name' },
-  { key: 'PERMISSION_NAME', label: 'Permissions' },
+  { key: 'PERMISSION_NAME', label: 'Permission' },
   { key: 'STATUS', label: 'Status', render: (value) => <span className={`inline-flex rounded-[5px] px-[5px] py-[3px] text-xs font-bold leading-none text-white ${value === '1' ? 'bg-action-success' : 'bg-action-danger'}`}>{value === '1' ? 'Active' : 'Inactive'}</span> },
 ]
 

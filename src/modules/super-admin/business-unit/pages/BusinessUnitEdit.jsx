@@ -1,55 +1,92 @@
 /**
- * @file API-backed Business Unit edit page.
- * Role assignment is intentionally handled by the dedicated Assign Role to
- * Business Unit workflow rather than being mixed into this CRUD editor.
+ * @file Business Unit Edit page.
+ * Mirrors Business Group Edit page design, audit log enrichment, and validation flow.
  */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { businessUnitsApi } from '../api/businessUnitApi'
-import { applyApiFormErrors, getApiErrorMessage } from '../../../../api/errors'
+import { getApiErrorMessage } from '../../../../api/errors'
+import useMenuPermissions from '../../../../auth/useMenuPermissions'
 import FormPage from '../../../../components/shared/FormPage'
-import useBusinessOptions from '../../../../hooks/useBusinessOptions'
+import { showError, showSuccess } from '../../../../components/shared/actionAlerts'
+import { employeesApi } from '../../../hris/employee-information/api/employeeApi'
+import { usersApi } from '../../user/api/userApi'
+import { businessUnitsApi } from '../api/businessUnitApi'
 import BusinessUnitForm from '../components/BusinessUnitForm'
 import {
   mapBusinessUnitFromApi,
   mapBusinessUnitToApi,
 } from '../data/businessUnitApiMapper'
 import {
-  BUSINESS_UNIT_TABLE,
   initialBusinessUnitValues,
   validateBusinessUnit,
 } from '../validation/businessUnitValidation'
 
-const listPath = '/super-admin/business-unit'
+const defaultListPath = '/super-admin/business-unit'
 
 function BusinessUnitEdit() {
   const { businessUnitId } = useParams()
   const navigate = useNavigate()
-  const unitNameRef = useRef(null)
-  const logoInputRef = useRef(null)
+  const listPath = defaultListPath
+  const { canCreate, canView, canList } = useMenuPermissions(defaultListPath)
+
   const [values, setValues] = useState(initialBusinessUnitValues)
-  const [originalValues, setOriginalValues] = useState(initialBusinessUnitValues)
+  const [auditLog, setAuditLog] = useState(null)
+  const [originalRecord, setOriginalRecord] = useState(null)
+  const [existingUnits, setExistingUnits] = useState([])
+  const [loading, setLoading] = useState(true)
   const [errors, setErrors] = useState({})
-  const [message, setMessage] = useState('')
   const [submitting, setSubmitting] = useState(false)
-  const { groupOptions, groupsLoading } = useBusinessOptions('', {
-    loadUnits: false,
-    preserveGroupId: originalValues.BG_ID,
-  })
+  const [userMap, setUserMap] = useState(() => new Map())
+  const [empMap, setEmpMap] = useState(() => new Map())
 
   useEffect(() => {
     let active = true
 
-    businessUnitsApi.get(businessUnitId)
-      .then((record) => {
-        const mapped = mapBusinessUnitFromApi(record)
+    Promise.all([
+      businessUnitsApi.get(businessUnitId),
+      businessUnitsApi.list().catch(() => []),
+      usersApi.list().catch(() => []),
+      employeesApi.list().catch(() => []),
+    ])
+      .then(([record, allUnits, users, employees]) => {
         if (!active) return
+
+        const nextUserMap = new Map(
+          (users || []).map((u) => {
+            const id = String(u.id ?? u.ID ?? '')
+            const userName = u.userName ?? u.user_name ?? u.USER_NAME ?? id
+            return [id, userName]
+          }),
+        )
+        const nextEmpMap = new Map(
+          (employees || []).map((emp) => {
+            const id = String(emp.id ?? emp.ID ?? '')
+            const code = String(
+              emp.employeeCode ?? emp.employee_code ?? emp.EMPLOYEE_CODE ?? '',
+            ).trim()
+            const name = String(
+              emp.employeeName ?? emp.employee_name ?? emp.EMPLOYEE_NAME ?? '',
+            ).trim()
+            const display =
+              code && name ? `${code}: ${name}` : code || name || id
+            return [id, display]
+          }),
+        )
+
+        setUserMap(nextUserMap)
+        setEmpMap(nextEmpMap)
+        setOriginalRecord(record)
+        setExistingUnits(Array.isArray(allUnits) ? allUnits : [])
+
+        const mapped = mapBusinessUnitFromApi(record, nextUserMap, nextEmpMap)
         setValues(mapped)
-        setOriginalValues(mapped)
+        setAuditLog(mapped.AUDIT_LOG)
+        setLoading(false)
       })
-      .catch((error) => {
+      .catch((err) => {
         if (active) {
-          setMessage(getApiErrorMessage(error, 'Unable to load Business Unit.'))
+          showError(getApiErrorMessage(err, 'Unable to load business unit.'))
+          setLoading(false)
         }
       })
 
@@ -58,70 +95,108 @@ function BusinessUnitEdit() {
     }
   }, [businessUnitId])
 
-  const handleChange = (event) => {
-    const { name, type, value, checked, files } = event.target
-    let nextValue = value
-    if (type === 'checkbox') nextValue = checked ? '1' : '0'
-    if (type === 'file') nextValue = files?.[0] ?? originalValues.BU_LOGO
-    setValues((current) => ({ ...current, [name]: nextValue }))
-    setErrors((current) => ({ ...current, [name]: undefined }))
+  const existingNames = existingUnits
+    .filter((item) => String(item?.id) !== String(businessUnitId))
+    .map((item) => item?.businessUnit)
+    .filter(Boolean)
+
+  const existingEmails = existingUnits
+    .filter((item) => String(item?.id) !== String(businessUnitId))
+    .map((item) => item?.email)
+    .filter(Boolean)
+
+  const handleChange = (field, value) => {
+    setValues((prev) => ({
+      ...prev,
+      [field]: value,
+      ...(field === 'STATUS' ? { IS_ACTIVE: String(value) === '1' } : {}),
+    }))
+    if (errors[field]) {
+      setErrors((prev) => {
+        const copy = { ...prev }
+        delete copy[field]
+        return copy
+      })
+    }
   }
 
-  const handleSubmit = async (event) => {
-    event.preventDefault()
-    const result = validateBusinessUnit(values, [], [])
-    setValues(result.values)
-    setErrors(result.errors)
-
-    if (!result.isValid) {
-      requestAnimationFrame(() =>
-        document.querySelector('[aria-invalid=true]')?.focus(),
-      )
-      return
+  const handleValidate = () => {
+    const validation = validateBusinessUnit(values, existingNames, existingEmails)
+    if (!validation.isValid) {
+      setErrors(validation.errors)
+      showError('Please correct the highlighted form errors.')
+      return false
     }
+    return true
+  }
+
+  const handleReset = () => {
+    if (originalRecord) {
+      const mapped = mapBusinessUnitFromApi(originalRecord, userMap, empMap)
+      setValues(mapped)
+      setAuditLog(mapped.AUDIT_LOG)
+    }
+    setErrors({})
+  }
+
+  const handleSubmit = async (e) => {
+    e?.preventDefault?.()
+    if (!handleValidate()) return
 
     setSubmitting(true)
-    setMessage('')
     try {
-      await businessUnitsApi.update(
-        businessUnitId,
-        await mapBusinessUnitToApi(result.values),
-      )
-      navigate(listPath)
-    } catch (error) {
-      setMessage(applyApiFormErrors(error, setErrors, 'Unable to update Business Unit.', { email: 'E_MAIL' }))
+      const payload = await mapBusinessUnitToApi(values)
+      await businessUnitsApi.update(businessUnitId, payload)
+      showSuccess('Business Unit updated successfully!')
+      if (canList) {
+        navigate(listPath)
+      } else if (canView) {
+        navigate(`${listPath}/${businessUnitId}/view`)
+      }
+    } catch (err) {
+      showError(getApiErrorMessage(err, 'Unable to update business unit.'))
     } finally {
       setSubmitting(false)
     }
   }
 
-  const handleReset = () => {
-    setValues(originalValues)
-    setErrors({})
-    setMessage('')
-    if (logoInputRef.current) logoInputRef.current.value = ''
-    requestAnimationFrame(() => unitNameRef.current?.focus())
+  if (loading) {
+    return (
+      <FormPage
+        title={'Edit Business Unit'}
+        listTo={canList ? listPath : undefined}
+        hideCreate={!canCreate}
+        hideActions
+      >
+        <div className={'py-12 text-center text-xs text-gray-500'}>
+          Loading business unit data...
+        </div>
+      </FormPage>
+    )
   }
 
   return (
     <FormPage
-      title={'Business Unit Edit'}
-      listTo={listPath}
-      tableName={BUSINESS_UNIT_TABLE}
-      onSubmit={handleSubmit}
-      onReset={handleReset}
+      title={`Edit Business Unit: ${values.BUSINESS_UNIT || ''}`}
+      listTo={canList ? listPath : undefined}
+      createTo={canCreate ? `${listPath}/create` : undefined}
+      hideCreate={!canCreate}
       submitLabel={'Update'}
+      hideActions
+      onSubmit={handleSubmit}
+      onValidate={handleValidate}
       submitting={submitting}
-      message={message}
     >
       <BusinessUnitForm
         values={values}
         errors={errors}
-        groupOptions={groupOptions}
-        groupsLoading={groupsLoading}
+        auditLog={auditLog}
+        submitting={submitting}
+        isEdit={true}
         onChange={handleChange}
-        unitNameRef={unitNameRef}
-        logoInputRef={logoInputRef}
+        onSubmit={handleSubmit}
+        onReset={handleReset}
+        onCancel={canList ? () => navigate(listPath) : undefined}
       />
     </FormPage>
   )

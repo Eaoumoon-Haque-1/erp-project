@@ -44,6 +44,12 @@ export const itemSpecificationApi = {
         params: { buId },
       }),
     ),
+
+  syncSetupData: (payload) =>
+    unwrapApiResponse(apiClient.post(`${RESOURCE_PATH}/setup-data`, payload)),
+
+  syncBatch: (payload) =>
+    unwrapApiResponse(apiClient.post(`${RESOURCE_PATH}/batch-sync`, payload)),
 }
 
 export default itemSpecificationApi

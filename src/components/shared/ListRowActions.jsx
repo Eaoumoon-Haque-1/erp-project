@@ -4,6 +4,8 @@
  * Changing this file can affect many features; keep props backward-compatible when possible.
  */
 import { useContext } from 'react'
+import { useOutletContext } from 'react-router-dom'
+import useAuth from '../../auth/useAuth'
 import {
   beginAction,
   cancelAction,
@@ -76,6 +78,11 @@ function ListRowActions({
   showUnavailable = true,
 }) {
   const listEntityName = useContext(ListActionContext)
+  const outletCtx = useOutletContext() || {}
+  const { session } = useAuth()
+  const isAdmin = outletCtx.isAdmin !== undefined
+    ? outletCtx.isAdmin !== false
+    : session?.isAdmin !== false
   const resolvedEntityName = entityName || listEntityName
   const runAction = async (action, handler) => {
     const confirmed = await confirmAction({ action, entityName: resolvedEntityName })
@@ -116,7 +123,7 @@ function ListRowActions({
           <ActionIcon type={'edit'} />
         </ActionButton>
       )}
-      {(showUnavailable || onDelete) && (
+      {isAdmin && (showUnavailable || onDelete) && (
         <ActionButton
           label={'Delete'}
           className={'bg-action-danger'}

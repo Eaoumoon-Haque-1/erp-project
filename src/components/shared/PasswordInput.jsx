@@ -32,13 +32,41 @@ function EyeIcon({ hidden }) {
   )
 }
 
+const SUPPORTS_TEXT_SECURITY =
+  typeof CSS !== 'undefined' &&
+  typeof CSS.supports === 'function' &&
+  CSS.supports('-webkit-text-security', 'disc')
+
+/**
+ * Shared input attributes that prevent browser password manager dropdowns,
+ * autofill suggestions, and spellcheck/autocorrect popups while preserving masking.
+ * @param {boolean} visible Whether the password characters are currently shown
+ * @param {object} [baseStyle] Optional existing inline styles
+ * @returns {object}
+ */
+export function getPasswordInputProps(visible = false, baseStyle = undefined) {
+  return {
+    type: SUPPORTS_TEXT_SECURITY ? 'text' : visible ? 'text' : 'password',
+    autoComplete: 'off',
+    spellCheck: false,
+    autoCapitalize: 'none',
+    autoCorrect: 'off',
+    'data-lpignore': 'true',
+    'data-1p-ignore': 'true',
+    'data-form-type': 'other',
+    style:
+      SUPPORTS_TEXT_SECURITY && !visible
+        ? { ...baseStyle, WebkitTextSecurity: 'disc' }
+        : baseStyle,
+  }
+}
+
 function PasswordInput({
   id,
   name,
   label,
   value,
   error,
-  autoComplete,
   inputRef,
   required = true,
   className,
@@ -56,18 +84,16 @@ function PasswordInput({
           ref={inputRef}
           id={id}
           name={name}
-          type={visible ? 'text' : 'password'}
           className={['erp-form-control', error ? 'erp-form-control-invalid' : ''].filter(Boolean).join(' ')}
           value={value}
-          autoComplete={autoComplete}
           aria-invalid={Boolean(error)}
           aria-describedby={error ? `${id}-error` : undefined}
           onChange={onChange}
+          {...getPasswordInputProps(visible)}
         />
         <button
           type={'button'}
           aria-label={visible ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
-          title={visible ? 'Hide password' : 'Show password'}
           onClick={() => setVisible((current) => !current)}
         >
           <EyeIcon hidden={visible} />

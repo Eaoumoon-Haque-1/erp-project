@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { getApiErrorMessage } from '../../../../api/errors'
+import useMenuPermissions from '../../../../auth/useMenuPermissions'
 import FormPage from '../../../../components/shared/FormPage'
 import { showError } from '../../../../components/shared/actionAlerts'
 import { employeesApi } from '../../../hris/employee-information/api/employeeApi'
@@ -20,6 +21,7 @@ function ItemStoreView() {
   const navigate = useNavigate()
   const location = useLocation()
   const listPath = defaultListPath
+  const { canCreate, canEdit, canList } = useMenuPermissions(defaultListPath)
 
   const [values, setValues] = useState(initialItemStoreValues)
   const [auditLog, setAuditLog] = useState(null)
@@ -76,7 +78,7 @@ function ItemStoreView() {
 
   if (loading) {
     return (
-      <FormPage title={'View Item Store'} listTo={listPath} hideActions>
+      <FormPage title={'View Item Store'} listTo={canList ? listPath : undefined} hideCreate={!canCreate} hideActions>
         <div className={'py-12 text-center text-xs text-gray-500'}>
           Loading store data...
         </div>
@@ -87,7 +89,9 @@ function ItemStoreView() {
   return (
     <FormPage
       title={`Item Store: ${values.STORE_NAME || ''}`}
-      listTo={listPath}
+      listTo={canList ? listPath : undefined}
+      createTo={canCreate ? `${listPath}/create` : undefined}
+      hideCreate={!canCreate}
       hideActions
     >
       <ItemStoreForm
@@ -95,8 +99,8 @@ function ItemStoreView() {
         auditLog={auditLog}
         assignedEmployees={values.ASSIGNED_EMPLOYEES || []}
         readOnly={true}
-        onEdit={() => navigate(`${listPath}/${storeId}/edit`)}
-        onCancel={() => navigate(listPath)}
+        onEdit={canEdit ? () => navigate(`${listPath}/${storeId}/edit`) : undefined}
+        onCancel={canList ? () => navigate(listPath) : undefined}
       />
     </FormPage>
   )

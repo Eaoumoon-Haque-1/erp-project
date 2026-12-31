@@ -1,28 +1,41 @@
-/** @file API-backed Wi-Fi Information list page. */
+/**
+ * @file WiFi Information List page (mirrors ItemSpecificationList).
+ */
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getApiErrorMessage } from '../../../../api/errors'
+import useAuth from '../../../../auth/useAuth'
 import ListPage from '../../../../components/shared/ListPage'
 import ListRowActions from '../../../../components/shared/ListRowActions'
-import { businessUnitsApi } from '../../../super-admin/business-unit/api/businessUnitApi'
+import { showError } from '../../../../components/shared/actionAlerts'
 import { wifiInformationsApi } from '../api/wifiInformationApi'
-import {
-  mapWifiInformationFromApi,
-  mapWifiInformationToApi,
-} from '../data/wifiInformationApiMapper'
+import { mapWifiInformationFromApi, mapWifiInformationToApi } from '../data/wifiInformationApiMapper'
 
-const basePath = '/hris/attendance-settings/wifi-information'
+const listPath = '/hris/attendance-settings/wifi-information'
+const bulkCreatePath = `${listPath}/bulk-create`
 
 const columns = [
-  { key: 'BUSINESS_UNIT', label: 'Business Unit' },
-  { key: 'WIFI_NAME', label: 'WiFi Name' },
-  { key: 'MAC_ADDRESS', label: 'MAC Address' },
+  {
+    key: 'WIFI_NAME',
+    label: 'WiFi Name',
+    render: (value) => <span className={'font-bold text-gray-900'}>{value || '-'}</span>,
+  },
+  {
+    key: 'MAC_ADDRESS',
+    label: 'MAC Address',
+    render: (value) => <span className={'font-mono text-gray-700'}>{value || '-'}</span>,
+  },
   {
     key: 'STATUS',
     label: 'Status',
     render: (value) => (
-      <span className={['inline-flex rounded-[5px] px-[5px] py-[3px] text-xs font-bold leading-none text-white shadow-sm', value === '1' ? 'bg-action-success' : 'bg-action-danger'].join(' ')}>
-        {value === '1' ? 'Active' : 'Inactive'}
+      <span
+        className={[
+          'inline-flex rounded-[4px] px-2 py-0.5 text-[11px] font-bold leading-none',
+          String(value) === '1' ? 'bg-emerald-600 text-white' : 'bg-gray-400 text-white',
+        ].join(' ')}
+      >
+        {String(value) === '1' ? 'Active' : 'Inactive'}
       </span>
     ),
   },
@@ -30,77 +43,168 @@ const columns = [
 
 function WifiInformationList() {
   const navigate = useNavigate()
+  const { session } = useAuth()
+  const isAdmin = session?.isAdmin !== false
+  const sessionBuId = String(session?.buId ?? session?.businessUnitId ?? '').trim()
+  const sessionBgId = String(session?.bgId ?? session?.businessGroupId ?? '').trim()
+
   const [rows, setRows] = useState([])
-  const [businessUnitNames, setBusinessUnitNames] = useState(new Map())
   const [loading, setLoading] = useState(true)
-  const [message, setMessage] = useState('')
 
   useEffect(() => {
+    if (!isAdmin && (!sessionBgId || !sessionBuId)) {
+      setRows([])
+      setLoading(false)
+      return undefined
+    }
+
     let active = true
-    Promise.all([wifiInformationsApi.list(), businessUnitsApi.list()])
-      .then(([wifiRecords, businessUnits]) => {
+    setLoading(true)
+
+    wifiInformationsApi
+      .list(isAdmin ? { scoped: true } : { scoped: true, bgId: sessionBgId, buId: sessionBuId })
+      .then((data) => {
         if (!active) return
-        const names = new Map(businessUnits.map((unit) => [String(unit.id), unit.businessUnit]))
-        setBusinessUnitNames(names)
-        setRows(wifiRecords.map((record) => mapWifiInformationFromApi(record, names)))
+        const raw = Array.isArray(data) ? data : []
+        const scoped = isAdmin
+          ? raw
+          : raw.filter(
+              (d) =>
+                String(d.bgId ?? '') === sessionBgId
+                && String(d.buId ?? '') === sessionBuId,
+            )
+        const mapped = scoped
+          .map((d) => mapWifiInformationFromApi(d))
+          .sort((a, b) => Number(b.ID || 0) - Number(a.ID || 0))
+        setRows(mapped)
       })
-      .catch((error) => {
-        if (active) setMessage(getApiErrorMessage(error, 'Unable to load Wi-Fi Information.'))
+      .catch((err) => {
+        if (!active) return
+        showError(getApiErrorMessage(err, 'Unable to load WiFi information.'))
+        setRows([])
       })
       .finally(() => {
         if (active) setLoading(false)
       })
-    return () => { active = false }
-  }, [])
 
-  const filters = useMemo(() => [
-    { key: 'BU_ID', label: 'Search by Business Unit', placeholder: '--Search by Business Unit--', options: [...businessUnitNames].map(([value, label]) => ({ value, label })) },
-    { key: 'STATUS', label: 'Search by Status', placeholder: '--Search by Status--', options: [{ label: 'Active', value: '1' }, { label: 'Inactive', value: '0' }] },
-  ], [businessUnitNames])
+    return () => {
+      active = false
+    }
+  }, [sessionBuId, sessionBgId])
 
   const handleDelete = async (row) => {
     try {
       await wifiInformationsApi.remove(row.ID)
-      setRows((current) => current.filter((item) => item.ID !== row.ID))
+      setRows((items) => items.filter((item) => item.ID !== row.ID))
       return true
-    } catch (error) {
-      setMessage(getApiErrorMessage(error, 'Unable to delete Wi-Fi Information.'))
-      return false
+    } catch (err) {
+      const msg = getApiErrorMessage(err, 'Unable to delete WiFi information.')
+      showError(msg)
+      throw new Error(msg, { cause: err })
     }
   }
 
   const handleStatusChange = async (row) => {
     try {
-      const updated = await wifiInformationsApi.update(
-        row.ID,
-        mapWifiInformationToApi({ ...row, STATUS: row.STATUS === '1' ? '0' : '1' }),
+      const newStatus = String(row.STATUS) === '1' ? '0' : '1'
+      const updated = {
+        ...row,
+        BG_ID: sessionBgId || row.BG_ID || '1',
+        BU_ID: sessionBuId || row.BU_ID || '1',
+        STATUS: newStatus,
+      }
+      await wifiInformationsApi.update(row.ID, mapWifiInformationToApi(updated))
+      setRows((items) =>
+        items.map((item) =>
+          item.ID === row.ID
+            ? { ...item, BG_ID: updated.BG_ID, BU_ID: updated.BU_ID, STATUS: newStatus }
+            : item,
+        ),
       )
-      setRows((current) => current.map((item) =>
-        item.ID === row.ID ? mapWifiInformationFromApi(updated, businessUnitNames) : item,
-      ))
       return true
-    } catch (error) {
-      setMessage(getApiErrorMessage(error, 'Unable to update Wi-Fi Information status.'))
-      return false
+    } catch (err) {
+      const msg = getApiErrorMessage(err, 'Unable to change status.')
+      showError(msg)
+      throw new Error(msg, { cause: err })
     }
   }
 
+  const wifiNameOptions = useMemo(() => {
+    const names = Array.from(new Set(rows.map((r) => r.WIFI_NAME).filter(Boolean))).sort()
+    return names.map((name) => ({ value: name, label: name }))
+  }, [rows])
+
+  const macOptions = useMemo(() => {
+    const macs = Array.from(new Set(rows.map((r) => r.MAC_ADDRESS).filter(Boolean))).sort()
+    return macs.map((mac) => ({ value: mac, label: mac }))
+  }, [rows])
+
+  const filters = useMemo(
+    () => [
+      {
+        key: 'WIFI_NAME',
+        label: 'Search by WiFi Name',
+        placeholder: '--Select/Write WiFi Name--',
+        searchable: true,
+        hidePlaceholderOption: true,
+        options: wifiNameOptions,
+        matches: (row, value) => {
+          const q = String(value ?? '').trim().toLowerCase()
+          if (!q) return true
+          return String(row.WIFI_NAME ?? '').toLowerCase().includes(q)
+        },
+      },
+      {
+        key: 'MAC_ADDRESS',
+        label: 'Search by MAC Address',
+        placeholder: '--Select/Write MAC Address--',
+        searchable: true,
+        hidePlaceholderOption: true,
+        options: macOptions,
+        matches: (row, value) => {
+          const q = String(value ?? '').trim().toLowerCase()
+          if (!q) return true
+          return String(row.MAC_ADDRESS ?? '').toLowerCase().includes(q)
+        },
+      },
+      {
+        key: 'STATUS',
+        label: 'Status',
+        placeholder: '--Select Status--',
+        hidePlaceholderOption: true,
+        options: [
+          { value: '1', label: 'Active' },
+          { value: '0', label: 'Inactive' },
+        ],
+        matches: (row, value) => {
+          if (value === '' || value == null) return true
+          return String(row.STATUS) === String(value)
+        },
+      },
+    ],
+    [wifiNameOptions, macOptions],
+  )
+
   return (
     <ListPage
-      title={'WiFi Information List'}
-      createLabel={'New'}
-      createTo={`${basePath}/create`}
+      title={'WiFi Information'}
+      actions={[{ label: 'Bulk Entry', to: bulkCreatePath, variant: 'primary' }]}
+      loading={loading}
       filters={filters}
+      hideFilterPlaceholderOptions
+      defaultPageSize={50}
+      showPageSizeSelector
+      showSearch={false}
+      showTotalCount
+      totalCountPosition={'top-left'}
       columns={columns}
       rows={rows}
-      loading={loading}
-      message={message}
-      rowKey={'ID'}
       renderActions={(row) => (
         <ListRowActions
           row={row}
-          onView={() => navigate(`${basePath}/${row.ID}/view`)}
-          onEdit={() => navigate(`${basePath}/${row.ID}/edit`)}
+          entityName={'WiFi Information'}
+          onView={() => navigate(`${listPath}/${row.ID}/view`)}
+          onEdit={() => navigate(`${listPath}/${row.ID}/edit`)}
           onDelete={handleDelete}
           onStatusChange={handleStatusChange}
         />

@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { getApiErrorMessage } from '../../../../api/errors'
 import useAuth from '../../../../auth/useAuth'
+import useMenuPermissions from '../../../../auth/useMenuPermissions'
 import FormPage from '../../../../components/shared/FormPage'
 import { confirmAction, showError, showSuccess } from '../../../../components/shared/actionAlerts'
 import { employeesApi } from '../../../hris/employee-information/api/employeeApi'
@@ -24,6 +25,7 @@ function ItemStoreCreate() {
   const location = useLocation()
   const listPath = defaultListPath
   const { session } = useAuth()
+  const { canEdit, canList } = useMenuPermissions(defaultListPath)
   const sessionGroupId = String(session?.bgId ?? session?.businessGroupId ?? '').trim()
   const sessionBuId = String(session?.buId ?? session?.businessUnitId ?? '').trim()
   const sessionGroupName = session?.groupName || session?.businessGroupName || ''
@@ -170,7 +172,7 @@ function ItemStoreCreate() {
         const saved = await itemStoreApi.create(payload)
         showSuccess('Store and assigned employees saved to database!')
         const newId = saved?.id || saved?.ID
-        if (newId) {
+        if (newId && canEdit) {
           navigate(`${listPath}/${newId}/edit`, { replace: true })
         } else {
           setAssignedEmployees(combinedEmpList)
@@ -271,7 +273,11 @@ function ItemStoreCreate() {
       const payload = mapItemStoreToApi(submitValues)
       await itemStoreApi.create(payload)
       showSuccess('Item Store created successfully!')
-      navigate(listPath)
+      if (canList) {
+        navigate(listPath)
+      } else {
+        handleReset()
+      }
     } catch (err) {
       const msg = getApiErrorMessage(err, 'Unable to create item store.')
       showError(msg)
@@ -293,7 +299,7 @@ function ItemStoreCreate() {
   return (
     <FormPage
       title={'New Item Store'}
-      listTo={listPath}
+      listTo={canList ? listPath : undefined}
       submitLabel={'Save'}
       hideActions
       onSubmit={handleSubmit}
@@ -312,7 +318,7 @@ function ItemStoreCreate() {
         onRemoveEmployee={handleRemoveEmployee}
         onToggleStatus={handleToggleStatus}
         onReset={handleReset}
-        onCancel={() => navigate(listPath)}
+        onCancel={canList ? () => navigate(listPath) : undefined}
       />
     </FormPage>
   )

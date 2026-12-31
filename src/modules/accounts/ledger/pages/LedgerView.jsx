@@ -8,7 +8,6 @@ import FormPage from '../../../../components/shared/FormPage'
 import { showError } from '../../../../components/shared/actionAlerts'
 import { employeesApi } from '../../../hris/employee-information/api/employeeApi'
 import { usersApi } from '../../../super-admin/user/api/userApi'
-import { departmentGroupsApi } from '../../../hris/department-group/api/departmentGroupApi'
 import { departmentsApi } from '../../../hris/department/api/departmentApi'
 import { afmChartOfAccountsApi } from '../../afm-chart-of-accounts/api/afmChartOfAccountsApi'
 import { afmLookupData } from '../../../../config/afmLookupData'
@@ -254,30 +253,29 @@ function LedgerView() {
         if (active) setCoaOptions([])
       })
 
-    // Cost Centers: loaded from HR_DEPT and HR_DEPT_GROUP matching BU
-    Promise.allSettled([
-      departmentsApi.list(values.BG_ID || undefined),
-      departmentGroupsApi.list(),
-    ]).then(([deptRes, groupRes]) => {
-      if (!active) return
-      const depts = deptRes.status === 'fulfilled' && Array.isArray(deptRes.value) ? deptRes.value : []
-      const groups = groupRes.status === 'fulfilled' && Array.isArray(groupRes.value) ? groupRes.value : []
-
-      const buGroups = groups.filter((g) => String(g.buId ?? '') === String(buId))
-      const allowedDeptIds = new Set(buGroups.map((g) => String(g.deptId)))
-
-      const matchedDepts = depts.filter((d) => {
-        const inBu = buGroups.length === 0 ? true : allowedDeptIds.has(String(d.id))
-        return inBu
+    // Cost Centers: loaded from HR_DEPT matching BG and BU
+    departmentsApi
+      .list({
+        ...(values.BG_ID ? { bgId: values.BG_ID } : {}),
+        ...(buId ? { buId } : {}),
       })
+      .then((deptList) => {
+        if (!active) return
+        const depts = Array.isArray(deptList) ? deptList : []
+        const matchedDepts = depts.filter(
+          (d) => !buId || String(d.buId ?? '') === String(buId),
+        )
 
-      setCostCenterOptions(
-        matchedDepts.map((d) => ({
-          value: String(d.id),
-          label: d.departmentName || d.shortName || String(d.id),
-        })),
-      )
-    })
+        setCostCenterOptions(
+          matchedDepts.map((d) => ({
+            value: String(d.id),
+            label: d.departmentName || d.shortName || String(d.id),
+          })),
+        )
+      })
+      .catch(() => {
+        if (active) setCostCenterOptions([])
+      })
 
     // User Locations
     userLocationApi

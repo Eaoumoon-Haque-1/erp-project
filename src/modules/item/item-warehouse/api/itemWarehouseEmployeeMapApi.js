@@ -11,6 +11,15 @@ const crud = createCrudApi(RESOURCE_PATH)
 export const itemWarehouseEmployeeMapApi = {
   ...crud,
 
+  list: (params = {}) =>
+    unwrapApiResponse(apiClient.get(RESOURCE_PATH, { params })),
+
+  syncSetupData: (payload) =>
+    unwrapApiResponse(apiClient.post(`${RESOURCE_PATH}/setup-data`, payload)),
+
+  syncBatch: (payload) =>
+    unwrapApiResponse(apiClient.post(`${RESOURCE_PATH}/batch-sync`, payload)),
+
   /**
    * Retrieves all assigned employees for a warehouse.
    * @param {number|string} warehouseId

@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getApiErrorMessage } from '../../../../api/errors'
 import useAuth from '../../../../auth/useAuth'
+import useMenuPermissions from '../../../../auth/useMenuPermissions'
 import FormPage from '../../../../components/shared/FormPage'
 import { showError, showSuccess } from '../../../../components/shared/actionAlerts'
 import { itemAttributeApi } from '../api/itemAttributeApi'
@@ -37,6 +38,7 @@ function inputClass(hasError) {
 function ItemAttributeBulkCreate() {
   const navigate = useNavigate()
   const { session } = useAuth()
+  const { canList } = useMenuPermissions(listPath)
   const sessionGroupId = String(session?.bgId ?? session?.businessGroupId ?? '').trim()
   const sessionBuId = String(session?.buId ?? session?.businessUnitId ?? '').trim()
 
@@ -213,7 +215,26 @@ function ItemAttributeBulkCreate() {
         }
       }
       showSuccess(`${payloads.length} item attribute${payloads.length > 1 ? 's' : ''} created successfully.`)
-      navigate(listPath)
+      if (canList) {
+        navigate(listPath)
+      } else {
+        setExistingNames((prev) => {
+          const next = new Set(prev)
+          payloads.forEach((p) => {
+            if (p.attributeName) next.add(String(p.attributeName).trim().toLowerCase())
+          })
+          return next
+        })
+        setExistingCodes((prev) => {
+          const next = new Set(prev)
+          payloads.forEach((p) => {
+            if (p.attributeCode) next.add(String(p.attributeCode).trim().toLowerCase())
+          })
+          return next
+        })
+        setRows([createRow()])
+        setShowRequiredErrors(false)
+      }
     } catch (err) {
       showError(getApiErrorMessage(err, 'Unable to save bulk item attributes.'))
     } finally {
@@ -225,7 +246,7 @@ function ItemAttributeBulkCreate() {
     <FormPage
       title={'Bulk Entry - Item Attribute'}
       subtitle={'Add multiple item attributes in order with drag-to-reorder and instant duplicate check'}
-      backTo={listPath}
+      backTo={canList ? listPath : undefined}
       backLabel={'Back to List'}
       hideCreate={true}
       hideActions={true}

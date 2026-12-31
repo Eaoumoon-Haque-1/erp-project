@@ -21,10 +21,13 @@ function SearchableMultiSelect({
   value = '',
   options = [],
   placeholder = '--Select/Write Store--',
+  searchPlaceholder = 'Type to filter stores...',
+  emptyText = 'No stores found',
   disabled = false,
   readOnly = false,
   error = false,
   allowClear = true,
+  creatable = false,
   lockedValues = [],
   fallbackDisplay = '',
   onChange = () => {},
@@ -44,13 +47,27 @@ function SearchableMultiSelect({
     [lockedValues],
   )
 
+  const effectiveOptions = useMemo(() => {
+    if (!creatable) return options
+    const seen = new Set(options.map((opt) => String(opt.value).trim().toLowerCase()))
+    const customSelected = selectedValues
+      .filter((val) => {
+        const key = String(val).trim().toLowerCase()
+        if (!key || seen.has(key)) return false
+        seen.add(key)
+        return true
+      })
+      .map((val) => ({ value: val, label: val }))
+    return customSelected.length > 0 ? [...options, ...customSelected] : options
+  }, [options, creatable, selectedValues])
+
   const optionMap = useMemo(() => {
     const map = new Map()
-    options.forEach((opt) => {
+    effectiveOptions.forEach((opt) => {
       map.set(String(opt.value), opt)
     })
     return map
-  }, [options])
+  }, [effectiveOptions])
 
   const updateCoords = useCallback(() => {
     if (!rootRef.current) return
@@ -130,16 +147,38 @@ function SearchableMultiSelect({
 
   const filteredOptions = useMemo(() => {
     if (!searchTerm.trim()) {
-      return options
+      return effectiveOptions
     }
     const query = searchTerm.trim().toLowerCase()
-    return options.filter((opt) => {
+    return effectiveOptions.filter((opt) => {
       const label = String(opt.label ?? '').toLowerCase()
       const code = String(opt.code ?? '').toLowerCase()
       const val = String(opt.value ?? '').toLowerCase()
       return label.includes(query) || code.includes(query) || val.includes(query)
     })
-  }, [options, searchTerm])
+  }, [effectiveOptions, searchTerm])
+
+  const trimmedSearch = searchTerm.trim()
+  const canCreateOption = useMemo(() => {
+    if (!creatable || !trimmedSearch) return false
+    const query = trimmedSearch.toLowerCase()
+    return !effectiveOptions.some(
+      (opt) =>
+        String(opt.label ?? '').trim().toLowerCase() === query ||
+        String(opt.value ?? '').trim().toLowerCase() === query,
+    )
+  }, [creatable, trimmedSearch, effectiveOptions])
+
+  const handleAddCustomOption = () => {
+    if (!canCreateOption) return
+    const existsInSelected = selectedValues.some(
+      (v) => v.trim().toLowerCase() === trimmedSearch.toLowerCase(),
+    )
+    if (!existsInSelected) {
+      notifyChange([...selectedValues, trimmedSearch])
+    }
+    setSearchTerm('')
+  }
 
   const notifyChange = (nextValues) => {
     const commaSeparated = nextValues.join(',')
@@ -347,14 +386,20 @@ function SearchableMultiSelect({
                 type={'text'}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder={'Type to filter stores...'}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && canCreateOption) {
+                    e.preventDefault()
+                    handleAddCustomOption()
+                  }
+                }}
+                placeholder={searchPlaceholder}
                 className={
                   'w-full h-7 px-2.5 rounded border border-gray-300 text-xs text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-teal-500 focus:border-teal-500 bg-white'
                 }
               />
               <div className={'flex items-center justify-between mt-1.5 px-0.5 text-[11px] text-gray-500'}>
                 <span>
-                  {selectedValues.length} of {options.length} selected
+                  {selectedValues.length} of {effectiveOptions.length} selected
                 </span>
                 <div className={'flex items-center gap-2'}>
                   <button
@@ -378,9 +423,20 @@ function SearchableMultiSelect({
 
             {/* Options List */}
             <div className={'overflow-y-auto flex-1 divide-y divide-gray-50 py-1'}>
-              {filteredOptions.length === 0 ? (
+              {canCreateOption && (
+                <button
+                  type={'button'}
+                  onClick={handleAddCustomOption}
+                  className={
+                    'w-full text-left px-3 py-1.5 text-xs font-semibold text-[#1453b8] bg-blue-50/70 hover:bg-blue-100/80 transition-colors cursor-pointer'
+                  }
+                >
+                  + Add &quot;{trimmedSearch}&quot;
+                </button>
+              )}
+              {filteredOptions.length === 0 && !canCreateOption ? (
                 <div className={'py-4 text-center text-xs text-gray-400'}>
-                  No stores found
+                  {emptyText}
                 </div>
               ) : (
                 filteredOptions.map((opt) => {

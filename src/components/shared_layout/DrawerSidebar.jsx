@@ -36,9 +36,10 @@ function findActiveMenuPath(items, pathname, parentPath = []) {
   return null
 }
 
-function DrawerSidebar({ open, collapsed, onNavigate }) {
+function DrawerSidebar({ open, collapsed, onNavigate, menuItems = appMenu }) {
   const location = useLocation()
-  const activeMenuPath = findActiveMenuPath(appMenu, location.pathname) ?? []
+  const visibleMenu = Array.isArray(menuItems) ? menuItems : appMenu
+  const activeMenuPath = findActiveMenuPath(visibleMenu, location.pathname) ?? []
   const [menuState, setMenuState] = useState(() => ({
     pathname: location.pathname,
     openMenuPath: activeMenuPath,
@@ -83,7 +84,7 @@ function DrawerSidebar({ open, collapsed, onNavigate }) {
       aria-label={'Primary navigation'}
     >
       <nav>
-        {appMenu.map((item) => (
+        {visibleMenu.map((item) => (
           <DrawerMenuGroup
             key={item.key}
             item={item}

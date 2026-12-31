@@ -1,4 +1,4 @@
-﻿/**
+/**
  * @file Controlled form presentation for Office Calendar.
  * Sections: field helpers, feature field groups, validation display, and exported form component.
  * Receive values/errors/callbacks through props; saving, navigation, and API calls stay in the page.
@@ -39,18 +39,27 @@ function OfficeCalendarForm({
   rowErrors,
   businessUnitOptions,
   referencesLoading = false,
+  showBusinessUnit = true,
   allowMultipleBusinessUnits = true,
   months,
   eventTypes,
   businessUnitRef,
+  yearRef,
   onChange,
   onBusinessUnitChange,
   onRowChange,
 }) {
   return (
     <>
-      <div className={"erp-form-grid erp-office-calendar-header-grid"}>
-        {allowMultipleBusinessUnits ? (
+      <div
+        className={[
+          "erp-form-grid erp-office-calendar-header-grid",
+          !showBusinessUnit ? "md:!grid-cols-3" : "",
+        ]
+          .filter(Boolean)
+          .join(" ")}
+      >
+        {showBusinessUnit && (allowMultipleBusinessUnits ? (
           <MultiSelectField
             id={"BU_ID"}
             name={"BU_ID"}
@@ -85,11 +94,12 @@ function OfficeCalendarForm({
             </select>
             <FieldError id={"BU_ID-error"} message={errors.BU_ID} />
           </div>
-        )}
+        ))}
 
         <div>
           <RequiredLabel htmlFor={"YEAR"}>Year</RequiredLabel>
           <input
+            ref={yearRef}
             id={"YEAR"}
             name={"YEAR"}
             type={"text"}

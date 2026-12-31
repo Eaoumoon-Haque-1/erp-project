@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { getApiErrorMessage } from '../../../../api/errors'
+import useMenuPermissions from '../../../../auth/useMenuPermissions'
 import PageHeader from '../../../../components/shared/PageHeader'
 import { employeesApi } from '../../../hris/employee-information/api/employeeApi'
 import { usersApi } from '../../../super-admin/user/api/userApi'
@@ -40,6 +41,7 @@ function formatAuditDateTime(value) {
 function ItemUomView() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const { canCreate, canEdit, canList } = useMenuPermissions(listPath)
   const [record, setRecord] = useState(null)
   const [loading, setLoading] = useState(true)
 
@@ -96,8 +98,8 @@ function ItemUomView() {
       <div className={'erp-list-page'}>
         <PageHeader
           title={'Unit of Measure (UOM) Details'}
-          actionLabel={'Back to List'}
-          actionTo={listPath}
+          actionLabel={canList ? 'Back to List' : undefined}
+          actionTo={canList ? listPath : undefined}
           actionVariant={'secondary'}
         />
         <section className={'erp-form-card p-8 text-center text-gray-500'}>
@@ -113,20 +115,16 @@ function ItemUomView() {
     <div className={'erp-list-page'}>
       <PageHeader
         title={'Unit of Measure (UOM) Details'}
-        actionLabel={'Back to List'}
-        actionTo={listPath}
+        actionLabel={canList ? 'Back to List' : undefined}
+        actionTo={canList ? listPath : undefined}
         actionVariant={'secondary'}
         actions={[
-          {
-            label: 'Create New',
-            to: `${listPath}/create`,
-            variant: 'secondary',
-          },
-          {
-            label: 'Edit',
-            to: `${listPath}/${id}/edit`,
-            variant: 'primary',
-          },
+          ...(canCreate
+            ? [{ label: 'Create New', to: `${listPath}/create`, variant: 'secondary' }]
+            : []),
+          ...(canEdit
+            ? [{ label: 'Edit', to: `${listPath}/${id}/edit`, variant: 'primary' }]
+            : []),
         ]}
       />
 

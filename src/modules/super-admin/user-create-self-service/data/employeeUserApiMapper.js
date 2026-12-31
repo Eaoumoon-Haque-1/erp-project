@@ -6,7 +6,6 @@ export function mapEmployeeUserRow(employee = {}, user = {}, labels = {}) {
   const deptId = text(user.deptId ?? employee.deptId)
   const desigId = text(user.desigId ?? employee.desigId)
   const roleId = text(user.roleId)
-  const userTypeId = text(user.userTypeId)
   const hasUser = user.userId !== null && user.userId !== undefined
 
   return {
@@ -24,8 +23,6 @@ export function mapEmployeeUserRow(employee = {}, user = {}, labels = {}) {
     USER_NAME: user.userName ?? '',
     USER_ROLE: roleId,
     USER_ROLE_NAME: labels.roles?.get(roleId) || roleId,
-    USER_TYPE: userTypeId,
-    USER_TYPE_NAME: labels.userTypes?.get(userTypeId) || userTypeId,
     IS_ACTIVE: text(hasUser ? user.status ?? 1 : 1),
     HAS_USER: hasUser ? '1' : '0',
     EMPLOYEE_RECORD: employee,
@@ -40,7 +37,6 @@ export function mapEmployeeUserCreateToApi(values) {
     fromDate: values.VALID_FROM_DATE || null,
     toDate: values.VALID_TO_DATE || null,
     roleId: Number(values.USER_ROLE),
-    userTypeId: Number(values.USER_TYPE),
     isAndroidFixed: Number(values.IS_ANDROID_ID_FIXED),
     androidId: values.ANDROID_ID || null,
     status: Number(values.IS_ACTIVE),

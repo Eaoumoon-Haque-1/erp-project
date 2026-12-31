@@ -116,19 +116,19 @@ function HrGlobalSettingsList() {
         if (!active) return
         const mapped = Array.isArray(data)
           ? data
-              .filter(
-                (d) =>
-                  String(d.bgId ?? '') === sessionBgId &&
-                  String(d.buId ?? '') === sessionBuId,
-              )
-              .map((d) => mapHrGlobalSettingsFromApi(d))
-              .sort((a, b) => Number(b.ID || 0) - Number(a.ID || 0))
+            .filter(
+              (d) =>
+                String(d.bgId ?? '') === sessionBgId &&
+                String(d.buId ?? '') === sessionBuId,
+            )
+            .map((d) => mapHrGlobalSettingsFromApi(d))
+            .sort((a, b) => Number(b.ID || 0) - Number(a.ID || 0))
           : []
         setRows(mapped)
       })
       .catch((err) => {
         if (!active) return
-        showError(getApiErrorMessage(err, 'Unable to load HRIS Global Settings.'))
+        showError(getApiErrorMessage(err, 'Unable to load Global Settings.'))
         setRows([])
       })
       .finally(() => {
@@ -146,7 +146,7 @@ function HrGlobalSettingsList() {
       setRows((items) => items.filter((item) => item.ID !== row.ID))
       return true
     } catch (err) {
-      const msg = getApiErrorMessage(err, 'Unable to delete HRIS Global Settings record.')
+      const msg = getApiErrorMessage(err, 'Unable to delete Global Settings record.')
       showError(msg)
       throw new Error(msg, { cause: err })
     }
@@ -296,9 +296,9 @@ function HrGlobalSettingsList() {
 
   return (
     <ListPage
-      title={'HRIS Global Settings'}
+      title={'Global Settings'}
       actions={[
-        { label: 'Global Settings Data', to: setupDataPath, variant: 'secondary' },
+        { label: 'Global Settings', to: setupDataPath, variant: 'secondary' },
         { label: 'Create New', to: createPath, variant: 'primary' },
       ]}
       loading={loading}
@@ -314,7 +314,7 @@ function HrGlobalSettingsList() {
       renderActions={(row) => (
         <ListRowActions
           row={row}
-          entityName={'HRIS Global Settings'}
+          entityName={'Global Settings'}
           onView={() => navigate(`${listPath}/${row.ID}/view`)}
           onEdit={() => navigate(`${listPath}/${row.ID}/edit`)}
           onDelete={handleDelete}

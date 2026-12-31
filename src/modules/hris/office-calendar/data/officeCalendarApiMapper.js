@@ -2,7 +2,7 @@
 const text = (value) => value == null ? '' : String(value)
 
 export const officeCalendarFieldMap = {
-  buId: 'BU_ID', buIds: 'BU_ID', year: 'YEAR', monthId: 'MONTH_ID',
+  bgId: 'BG_ID', buId: 'BU_ID', buIds: 'BU_ID', year: 'YEAR', monthId: 'MONTH_ID',
   status: 'STATUS', days: 'DETAILS', eventTypeId: 'DETAILS',
 }
 
@@ -32,6 +32,7 @@ export function mapOfficeCalendarFromApi(
 
   return {
     ID: text(record.id),
+    BG_ID: text(record.bgId),
     BU_ID: businessUnitIds,
     BUSINESS_UNIT_NAME: businessUnitIds
       .map((id) => businessUnitNames.get(id) || id)
@@ -45,9 +46,13 @@ export function mapOfficeCalendarFromApi(
 }
 
 export function mapOfficeCalendarToApi(values, rows) {
-  const businessUnitIds = values.BU_ID.map(Number)
+  const businessUnitIds = Array.isArray(values.BU_ID)
+    ? values.BU_ID.map(Number).filter((n) => Number.isFinite(n) && n > 0)
+    : []
+  const bgIdNum = Number(values.BG_ID)
   return {
     ...(values.ID ? { id: Number(values.ID) } : {}),
+    ...(Number.isFinite(bgIdNum) && bgIdNum > 0 ? { bgId: bgIdNum } : {}),
     buId: businessUnitIds.length === 1 ? businessUnitIds[0] : null,
     buIds: businessUnitIds,
     year: Number(values.YEAR),

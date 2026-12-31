@@ -1,98 +1,197 @@
-/** @file API-backed GPS Information list page. */
+/**
+ * @file GPS Information List page (mirrors ItemSpecificationList).
+ */
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getApiErrorMessage } from '../../../../api/errors'
+import useAuth from '../../../../auth/useAuth'
 import ListPage from '../../../../components/shared/ListPage'
 import ListRowActions from '../../../../components/shared/ListRowActions'
-import { businessUnitsApi } from '../../../super-admin/business-unit/api/businessUnitApi'
+import { showError } from '../../../../components/shared/actionAlerts'
 import { gpsInformationsApi } from '../api/gpsInformationApi'
-import {
-  mapGpsInformationFromApi,
-  mapGpsInformationToApi,
-} from '../data/gpsInformationApiMapper'
+import { mapGpsInformationFromApi, mapGpsInformationToApi } from '../data/gpsInformationApiMapper'
 
-const basePath = '/hris/attendance-settings/gps-information'
+const listPath = '/hris/attendance-settings/gps-information'
+const bulkCreatePath = `${listPath}/bulk-create`
+
 const columns = [
-  { key: 'BUSINESS_UNIT', label: 'Business Unit' },
-  { key: 'LOCATION_NAME', label: 'Location Name' },
-  { key: 'LATITUDE', label: 'Latitude' },
-  { key: 'LONGITUDE', label: 'Longitude' },
-  { key: 'STATUS', label: 'Status', render: (value) => <span className={['inline-flex rounded-[5px] px-[5px] py-[3px] text-xs font-bold leading-none text-white shadow-sm', value === '1' ? 'bg-action-success' : 'bg-action-danger'].join(' ')}>{value === '1' ? 'Active' : 'Inactive'}</span> },
+  {
+    key: 'LOCATION_NAME',
+    label: 'Location Name',
+    render: (value) => <span className={'font-bold text-gray-900'}>{value || '-'}</span>,
+  },
+  {
+    key: 'LATITUDE',
+    label: 'Latitude',
+    render: (value) => <span className={'font-mono text-gray-700'}>{value || '-'}</span>,
+  },
+  {
+    key: 'LONGITUDE',
+    label: 'Longitude',
+    render: (value) => <span className={'font-mono text-gray-700'}>{value || '-'}</span>,
+  },
+  {
+    key: 'STATUS',
+    label: 'Status',
+    render: (value) => (
+      <span
+        className={[
+          'inline-flex rounded-[4px] px-2 py-0.5 text-[11px] font-bold leading-none',
+          String(value) === '1' ? 'bg-emerald-600 text-white' : 'bg-gray-400 text-white',
+        ].join(' ')}
+      >
+        {String(value) === '1' ? 'Active' : 'Inactive'}
+      </span>
+    ),
+  },
 ]
 
 function GpsInformationList() {
   const navigate = useNavigate()
+  const { session } = useAuth()
+  const isAdmin = session?.isAdmin !== false
+  const sessionBuId = String(session?.buId ?? session?.businessUnitId ?? '').trim()
+  const sessionBgId = String(session?.bgId ?? session?.businessGroupId ?? '').trim()
+
   const [rows, setRows] = useState([])
-  const [businessUnitNames, setBusinessUnitNames] = useState(new Map())
   const [loading, setLoading] = useState(true)
-  const [message, setMessage] = useState('')
 
   useEffect(() => {
+    if (!isAdmin && (!sessionBgId || !sessionBuId)) {
+      setRows([])
+      setLoading(false)
+      return undefined
+    }
+
     let active = true
-    Promise.all([gpsInformationsApi.list(), businessUnitsApi.list()])
-      .then(([gpsRecords, businessUnits]) => {
+    setLoading(true)
+
+    gpsInformationsApi
+      .list(isAdmin ? { scoped: true } : { scoped: true, bgId: sessionBgId, buId: sessionBuId })
+      .then((data) => {
         if (!active) return
-        const names = new Map(businessUnits.map((unit) => [String(unit.id), unit.businessUnit]))
-        setBusinessUnitNames(names)
-        setRows(gpsRecords.map((record) => mapGpsInformationFromApi(record, names)))
+        const raw = Array.isArray(data) ? data : []
+        const scoped = isAdmin
+          ? raw
+          : raw.filter(
+              (d) =>
+                String(d.bgId ?? '') === sessionBgId
+                && String(d.buId ?? '') === sessionBuId,
+            )
+        const mapped = scoped
+          .map((d) => mapGpsInformationFromApi(d))
+          .sort((a, b) => Number(b.ID || 0) - Number(a.ID || 0))
+        setRows(mapped)
       })
-      .catch((error) => {
-        if (active) setMessage(getApiErrorMessage(error, 'Unable to load GPS Information.'))
+      .catch((err) => {
+        if (!active) return
+        showError(getApiErrorMessage(err, 'Unable to load GPS information.'))
+        setRows([])
       })
       .finally(() => {
         if (active) setLoading(false)
       })
-    return () => { active = false }
-  }, [])
 
-  const filters = useMemo(() => [
-    { key: 'BU_ID', label: 'Search by Business Unit', placeholder: '--Search by Business Unit--', options: [...businessUnitNames].map(([value, label]) => ({ value, label })) },
-    { key: 'STATUS', label: 'Search by Status', placeholder: '--Search by Status--', options: [{ label: 'Active', value: '1' }, { label: 'Inactive', value: '0' }] },
-  ], [businessUnitNames])
+    return () => {
+      active = false
+    }
+  }, [sessionBuId, sessionBgId])
 
   const handleDelete = async (row) => {
     try {
       await gpsInformationsApi.remove(row.ID)
-      setRows((current) => current.filter((item) => item.ID !== row.ID))
+      setRows((items) => items.filter((item) => item.ID !== row.ID))
       return true
-    } catch (error) {
-      setMessage(getApiErrorMessage(error, 'Unable to delete GPS Information.'))
-      return false
+    } catch (err) {
+      const msg = getApiErrorMessage(err, 'Unable to delete GPS information.')
+      showError(msg)
+      throw new Error(msg, { cause: err })
     }
   }
 
   const handleStatusChange = async (row) => {
     try {
-      const updated = await gpsInformationsApi.update(
-        row.ID,
-        mapGpsInformationToApi({ ...row, STATUS: row.STATUS === '1' ? '0' : '1' }),
+      const newStatus = String(row.STATUS) === '1' ? '0' : '1'
+      const updated = {
+        ...row,
+        BG_ID: sessionBgId || row.BG_ID || '1',
+        BU_ID: sessionBuId || row.BU_ID || '1',
+        STATUS: newStatus,
+      }
+      await gpsInformationsApi.update(row.ID, mapGpsInformationToApi(updated))
+      setRows((items) =>
+        items.map((item) =>
+          item.ID === row.ID
+            ? { ...item, BG_ID: updated.BG_ID, BU_ID: updated.BU_ID, STATUS: newStatus }
+            : item,
+        ),
       )
-      setRows((current) => current.map((item) =>
-        item.ID === row.ID ? mapGpsInformationFromApi(updated, businessUnitNames) : item,
-      ))
       return true
-    } catch (error) {
-      setMessage(getApiErrorMessage(error, 'Unable to update GPS Information status.'))
-      return false
+    } catch (err) {
+      const msg = getApiErrorMessage(err, 'Unable to change status.')
+      showError(msg)
+      throw new Error(msg, { cause: err })
     }
   }
 
+  const locationOptions = useMemo(() => {
+    const names = Array.from(new Set(rows.map((r) => r.LOCATION_NAME).filter(Boolean))).sort()
+    return names.map((name) => ({ value: name, label: name }))
+  }, [rows])
+
+  const filters = useMemo(
+    () => [
+      {
+        key: 'LOCATION_NAME',
+        label: 'Search by Location Name',
+        placeholder: '--Select/Write Location Name--',
+        searchable: true,
+        hidePlaceholderOption: true,
+        options: locationOptions,
+        matches: (row, value) => {
+          const q = String(value ?? '').trim().toLowerCase()
+          if (!q) return true
+          return String(row.LOCATION_NAME ?? '').toLowerCase().includes(q)
+        },
+      },
+      {
+        key: 'STATUS',
+        label: 'Status',
+        placeholder: '--Select Status--',
+        hidePlaceholderOption: true,
+        options: [
+          { value: '1', label: 'Active' },
+          { value: '0', label: 'Inactive' },
+        ],
+        matches: (row, value) => {
+          if (value === '' || value == null) return true
+          return String(row.STATUS) === String(value)
+        },
+      },
+    ],
+    [locationOptions],
+  )
+
   return (
     <ListPage
-      title={'GPS Information List'}
-      createLabel={'New'}
-      createTo={`${basePath}/create`}
+      title={'GPS Information'}
+      actions={[{ label: 'Bulk Entry', to: bulkCreatePath, variant: 'primary' }]}
+      loading={loading}
       filters={filters}
+      hideFilterPlaceholderOptions
+      defaultPageSize={50}
+      showPageSizeSelector
+      showSearch={false}
+      showTotalCount
+      totalCountPosition={'top-left'}
       columns={columns}
       rows={rows}
-      loading={loading}
-      message={message}
-      rowKey={'ID'}
       renderActions={(row) => (
         <ListRowActions
           row={row}
-          onView={() => navigate(`${basePath}/${row.ID}/view`)}
-          onEdit={() => navigate(`${basePath}/${row.ID}/edit`)}
+          entityName={'GPS Information'}
+          onView={() => navigate(`${listPath}/${row.ID}/view`)}
+          onEdit={() => navigate(`${listPath}/${row.ID}/edit`)}
           onDelete={handleDelete}
           onStatusChange={handleStatusChange}
         />

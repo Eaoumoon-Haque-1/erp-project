@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { getApiErrorMessage } from '../../../../api/errors'
 import useAuth from '../../../../auth/useAuth'
+import useMenuPermissions from '../../../../auth/useMenuPermissions'
 import FormPage from '../../../../components/shared/FormPage'
 import { showError, showSuccess } from '../../../../components/shared/actionAlerts'
 import { employeesApi } from '../../../hris/employee-information/api/employeeApi'
@@ -23,6 +24,7 @@ function ItemSpecificationEdit() {
   const { id } = useParams()
   const navigate = useNavigate()
   const { session } = useAuth()
+  const { canBulkEntry, canView, canList } = useMenuPermissions(listPath)
   const sessionGroupId = String(session?.bgId ?? session?.businessGroupId ?? '').trim()
   const sessionBuId = String(session?.buId ?? session?.businessUnitId ?? '').trim()
 
@@ -131,7 +133,11 @@ function ItemSpecificationEdit() {
       )
       await itemSpecificationApi.update(id, payload)
       showSuccess('Item specification updated successfully.')
-      navigate(listPath)
+      if (canList) {
+        navigate(listPath)
+      } else if (canView) {
+        navigate(`${listPath}/${id}/view`)
+      }
     } catch (err) {
       const msg = getApiErrorMessage(err, 'Unable to update item specification.')
       showError(msg)
@@ -161,7 +167,7 @@ function ItemSpecificationEdit() {
     return (
       <FormPage
         title={'Edit Item Specification'}
-        backTo={listPath}
+        backTo={canList ? listPath : undefined}
         backLabel={'Back to List'}
         hideCreate={true}
         hideActions={true}
@@ -175,9 +181,9 @@ function ItemSpecificationEdit() {
     <FormPage
       title={'Edit Item Specification'}
       subtitle={`Editing specification: ${values.SPEC_NAME || id}`}
-      backTo={listPath}
+      backTo={canList ? listPath : undefined}
       backLabel={'Back to List'}
-      actions={[{ label: 'Bulk Entry', to: `${listPath}/bulk-create`, variant: 'primary' }]}
+      actions={canBulkEntry ? [{ label: 'Bulk Entry', to: `${listPath}/bulk-create`, variant: 'primary' }] : []}
       hideCreate={true}
       hideActions={true}
     >
@@ -191,7 +197,7 @@ function ItemSpecificationEdit() {
         onChange={handleChange}
         onSubmit={handleSubmit}
         onReset={handleReset}
-        onCancel={() => navigate(listPath)}
+        onCancel={canList ? () => navigate(listPath) : undefined}
       />
     </FormPage>
   )

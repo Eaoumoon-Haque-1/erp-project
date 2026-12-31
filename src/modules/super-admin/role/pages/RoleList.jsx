@@ -5,6 +5,7 @@
  */
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import useAuth from '../../../../auth/useAuth'
 import { rolesApi } from '../api/roleApi'
 import { getApiErrorMessage } from '../../../../api/errors'
 import ListPage from '../../../../components/shared/ListPage'
@@ -56,13 +57,25 @@ const columns = [
 
 function RoleList() {
   const navigate = useNavigate()
+  const { session } = useAuth()
+  const isAdmin = session?.isAdmin !== false
+  const sessionBgId = String(session?.bgId ?? session?.businessGroupId ?? '').trim()
+  const sessionBuId = String(session?.buId ?? session?.businessUnitId ?? '').trim()
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [message, setMessage] = useState('')
 
   useEffect(() => {
+    if (!isAdmin && (!sessionBgId || !sessionBuId)) {
+      setRows([])
+      setLoading(false)
+      return undefined
+    }
+
     let active = true
-    rolesApi.list()
+    setLoading(true)
+    rolesApi
+      .list(isAdmin ? { scoped: true } : { scoped: true, bgId: sessionBgId, buId: sessionBuId })
       .then((records) => {
         if (active) setRows(records.map(mapRoleFromApi))
       })
@@ -75,7 +88,7 @@ function RoleList() {
     return () => {
       active = false
     }
-  }, [])
+  }, [isAdmin, sessionBgId, sessionBuId])
 
   const handleDelete = async (row) => {
     try {

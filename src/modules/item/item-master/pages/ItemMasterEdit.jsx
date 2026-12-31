@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { getApiErrorMessage } from '../../../../api/errors'
 import useAuth from '../../../../auth/useAuth'
+import useMenuPermissions from '../../../../auth/useMenuPermissions'
 import FormPage from '../../../../components/shared/FormPage'
 import { showError, showSuccess } from '../../../../components/shared/actionAlerts'
 import { itemUomsApi } from '../../item-uom/api/itemUomApi'
@@ -24,6 +25,7 @@ import {
   loadItemWarehouseOptions,
 } from '../data/itemMasterOptions'
 import {
+  checkDuplicateItemName,
   initialItemMasterValues,
   validateItemMaster,
   createDefaultSpecificationRow,
@@ -37,6 +39,7 @@ function ItemMasterEdit() {
   const { id } = useParams()
   const navigate = useNavigate()
   const { session } = useAuth()
+  const { canCreate, canView, canList } = useMenuPermissions(listPath)
   const sessionGroupId = String(session?.bgId ?? session?.businessGroupId ?? '').trim()
   const sessionBuId = String(session?.buId ?? session?.businessUnitId ?? '').trim()
 
@@ -49,6 +52,7 @@ function ItemMasterEdit() {
   const [uomOptions, setUomOptions] = useState([])
   const [specOptions, setSpecOptions] = useState([])
   const [itemOptions, setItemOptions] = useState([])
+  const [existingItems, setExistingItems] = useState([])
   const [deprMethodOptions, setDeprMethodOptions] = useState([])
   const [assetOwnerOptions, setAssetOwnerOptions] = useState([])
   const [categoryOptions, setCategoryOptions] = useState([])
@@ -63,10 +67,7 @@ function ItemMasterEdit() {
 
     const effectiveBgId = sessionGroupId || undefined
     const effectiveBuId = sessionBuId || undefined
-    const itemFilterParams = {
-      isSetItem: 0,
-      status: 1,
-    }
+    const itemFilterParams = {}
     if (effectiveBgId) itemFilterParams.bgId = effectiveBgId
     if (effectiveBuId) itemFilterParams.buId = effectiveBuId
 
@@ -131,13 +132,17 @@ function ItemMasterEdit() {
         const targetBgId = sessionGroupId || record?.bgId || effectiveBgId
         const targetBuId = sessionBuId || record?.buId || effectiveBuId
         const itemList = Array.isArray(items) ? items : items?.content || items?.data || []
-        const itemOpts = itemList
+        const scopedItems = itemList.filter((item) => {
+          const matchesBg = !targetBgId || String(item.bgId) === String(targetBgId)
+          const matchesBu = !targetBuId || String(item.buId) === String(targetBuId)
+          return matchesBg && matchesBu
+        })
+        setExistingItems(scopedItems)
+        const itemOpts = scopedItems
           .filter((item) => {
             const isActive = String(item.status ?? '1') === '1'
             const isNotSet = String(item.isSetItem ?? '0') === '0'
-            const matchesBg = !targetBgId || String(item.bgId) === String(targetBgId)
-            const matchesBu = !targetBuId || String(item.buId) === String(targetBuId)
-            return isActive && isNotSet && matchesBg && matchesBu
+            return isActive && isNotSet
           })
           .map((item) => ({
             value: String(item.id),
@@ -227,7 +232,24 @@ function ItemMasterEdit() {
       }
       return next
     })
-    if (errors[field]) {
+    if (field === 'ITEM_NAME') {
+      const dupError = checkDuplicateItemName({
+        itemName: value,
+        existingItems,
+        bgId: values.BG_ID || originalRecord?.bgId || sessionGroupId || '1',
+        buId: values.BU_ID || originalRecord?.buId || sessionBuId || '1',
+        excludeId: id,
+      })
+      setErrors((prev) => {
+        const copy = { ...prev }
+        if (dupError) {
+          copy.ITEM_NAME = dupError
+        } else {
+          delete copy.ITEM_NAME
+        }
+        return copy
+      })
+    } else if (errors[field]) {
       setErrors((prev) => {
         const copy = { ...prev }
         delete copy[field]
@@ -505,7 +527,12 @@ function ItemMasterEdit() {
   }
 
   const handleValidate = () => {
-    const validation = validateItemMaster(values)
+    const validation = validateItemMaster(values, {
+      existingItems,
+      bgId: values.BG_ID || originalRecord?.bgId || sessionGroupId || '1',
+      buId: values.BU_ID || originalRecord?.buId || sessionBuId || '1',
+      excludeId: id,
+    })
     if (!validation.isValid) {
       setErrors(validation.errors)
       return false
@@ -533,10 +560,16 @@ function ItemMasterEdit() {
       )
       await itemMasterApi.update(id, payload)
       showSuccess('Item master updated successfully.')
-      navigate(listPath)
+      if (canList) {
+        navigate(listPath)
+      } else if (canView) {
+        navigate(`${listPath}/${id}/view`)
+      }
     } catch (err) {
       const msg = getApiErrorMessage(err, 'Unable to update item master.')
-      if (msg && (msg.toLowerCase().includes('asset no (prefix)') || msg.toLowerCase().includes('asset no (pre fix)'))) {
+      if (msg && msg.toLowerCase().includes('item name')) {
+        setErrors((prev) => ({ ...prev, ITEM_NAME: msg }))
+      } else if (msg && (msg.toLowerCase().includes('asset no (prefix)') || msg.toLowerCase().includes('asset no (pre fix)'))) {
         setErrors((prev) => ({ ...prev, ASSET_NO_PRE_FIX: msg }))
       }
       showError(msg)
@@ -581,8 +614,9 @@ function ItemMasterEdit() {
     return (
       <FormPage
         title={'Edit Item Master'}
-        backTo={listPath}
+        backTo={canList ? listPath : undefined}
         backLabel={'Back to List'}
+        hideCreate={!canCreate}
         hideActions={true}
       >
         <div className={'p-8 text-center text-gray-500'}>Loading item master details...</div>
@@ -594,8 +628,10 @@ function ItemMasterEdit() {
     <FormPage
       title={'Edit Item Master'}
       subtitle={`Editing item: ${values.ITEM_NAME || id}`}
-      backTo={listPath}
+      backTo={canList ? listPath : undefined}
       backLabel={'Back to List'}
+      createTo={canCreate ? `${listPath}/create` : undefined}
+      hideCreate={!canCreate}
       hideActions={true}
     >
       <ItemMasterForm
@@ -635,7 +671,7 @@ function ItemMasterEdit() {
         onReorderSalesRates={handleReorderSalesRates}
         onSubmit={handleSubmit}
         onReset={handleReset}
-        onCancel={() => navigate(listPath)}
+        onCancel={canList ? () => navigate(listPath) : undefined}
       />
     </FormPage>
   )

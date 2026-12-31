@@ -5,6 +5,7 @@
  */
 import { useState } from 'react'
 import DateInput from '../../../../components/shared/DateInput'
+import { getPasswordInputProps } from '../../../../components/shared/PasswordInput'
 import SearchableSelect from '../../../../components/shared/SearchableSelect'
 import { shiftIsoDate } from '../validation/userValidation'
 
@@ -36,9 +37,6 @@ function FieldError({ id, message }) {
 function fieldClass(error, readOnly = false) {
   return ['erp-form-control', readOnly ? 'erp-readonly' : '', error ? 'erp-form-control-invalid' : ''].filter(Boolean).join(' ')
 }
-
-const SUPPORTS_TEXT_SECURITY =
-  typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('-webkit-text-security', 'disc')
 
 function TextField({ name, label, values, errors, inputRef, onChange, digitsOnly = false, passwordVisible = false, onTogglePassword, ...props }) {
   const handleChange = (event) => {
@@ -82,24 +80,11 @@ function TextField({ name, label, values, errors, inputRef, onChange, digitsOnly
             aria-describedby={errors[name] ? `${name}-error` : undefined}
             onChange={handleChange}
             {...props}
-            type={SUPPORTS_TEXT_SECURITY ? 'text' : (passwordVisible ? 'text' : 'password')}
-            autoComplete={'off'}
-            spellCheck={false}
-            autoCapitalize={'none'}
-            autoCorrect={'off'}
-            data-lpignore={'true'}
-            data-1p-ignore={'true'}
-            data-form-type={'other'}
-            style={
-              SUPPORTS_TEXT_SECURITY && !passwordVisible
-                ? { ...props.style, WebkitTextSecurity: 'disc' }
-                : props.style
-            }
+            {...getPasswordInputProps(passwordVisible, props.style)}
           />
           <button
             type={'button'}
             aria-label={passwordVisible ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
-            title={passwordVisible ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
             onClick={onTogglePassword}
           >
             <EyeIcon hidden={passwordVisible} />
@@ -141,8 +126,6 @@ function UserForm({
   businessUnitOptions = [],
   roleOptions = [],
   rolesLoading = false,
-  userTypeOptions = [],
-  userTypesLoading = false,
   employeeOptions = [],
   employeesLoading = false,
   employeeDisplayValue = '',
@@ -155,13 +138,16 @@ function UserForm({
 }) {
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
+  const isAdminTrue = (values.IS_ADMIN || 'true') === 'true'
+  const effectiveDataPermission = isAdminTrue ? 'All Data' : (values.DATA_PERMISSION || 'All Data')
+  const effectiveStatus = isAdminTrue ? '1' : values.STATUS
+  const isAdminLocked = readOnly || isAdminTrue
 
   return (
     <div className={'erp-form-grid erp-user-form-grid'}>
       <SelectField name={'BG_ID'} label={'Group Name'} values={values} errors={errors} options={groupOptions} disabled={readOnly || businessGroupReadOnly || groupsLoading} placeholder={groupsLoading ? 'Loading Business Groups...' : 'Select Group...'} onChange={onChange} />
       <SelectField name={'BU_ID'} label={'Business Unit'} values={values} errors={errors} options={businessUnitOptions} disabled={readOnly || businessUnitReadOnly || !values.BG_ID || unitsLoading} placeholder={unitsLoading ? 'Loading Business Units...' : 'Select Business Unit...'} onChange={onChange} />
       <TextField name={'FULL_NAME'} label={'Full Name'} values={values} errors={errors} type={'text'} maxLength={100} placeholder={'Enter Full Name'} required readOnly={readOnly} onChange={onChange} />
-      <SelectField name={'USER_TYPE_ID'} label={'User Type'} values={values} errors={errors} options={userTypeOptions} disabled={readOnly || !values.BU_ID || userTypesLoading} placeholder={userTypesLoading ? 'Loading User Types...' : values.BU_ID ? 'Select User Type...' : 'Select Business Unit first...'} required={false} onChange={onChange} />
       <TextField name={'USER_NAME'} label={'User Name'} values={values} errors={errors} inputRef={userNameRef} type={'text'} maxLength={20} placeholder={'Enter User Name'} required readOnly={readOnly} onChange={onChange} />
       <TextField name={'EMAIL'} label={'Email'} values={values} errors={errors} type={'email'} maxLength={100} placeholder={'Enter Email'} readOnly={readOnly} onChange={onChange} />
       <TextField name={'MOBILE_NO'} label={'Mobile No'} values={values} errors={errors} type={'tel'} inputMode={'numeric'} digitsOnly maxLength={11} placeholder={'01XXXXXXXXX'} readOnly={readOnly} onChange={onChange} />
@@ -211,11 +197,80 @@ function UserForm({
         </label>
       </div>
       <TextField name={'ANDROID_ID'} label={'Android ID'} values={values} errors={errors} type={'text'} maxLength={100} placeholder={values.IS_ANDROID_FIXED === '1' ? 'Enter Android ID' : 'Enable Android ID Fixed to edit'} readOnly={readOnly || values.IS_ANDROID_FIXED !== '1'} onChange={onChange} />
+      <fieldset className={'erp-menu-radio-field erp-user-admin-row-start'}>
+        <legend className={'erp-field-label'}>
+          is Admin?
+        </legend>
+        <div className={'flex min-h-[36px] flex-wrap items-center gap-4'}>
+          {[
+            { value: 'true', label: 'True' },
+            { value: 'false', label: 'False' },
+          ].map((option) => (
+            <label key={option.value} className={'erp-radio-option'}>
+              <input
+                type={'radio'}
+                name={'IS_ADMIN'}
+                value={option.value}
+                checked={(values.IS_ADMIN || 'true') === option.value}
+                disabled={readOnly}
+                onChange={onChange}
+              />
+              <span>{option.label}</span>
+            </label>
+          ))}
+        </div>
+        <FieldError id={'IS_ADMIN-error'} message={errors.IS_ADMIN} />
+      </fieldset>
+      <fieldset className={'erp-menu-radio-field'}>
+        <legend className={'erp-field-label'}>
+          Data Permission
+        </legend>
+        <div className={'flex min-h-[36px] flex-wrap items-center gap-4'}>
+          {['All Data', 'Own Data'].map((option) => (
+            <label
+              key={option}
+              className={[
+                'erp-radio-option',
+                isAdminTrue && !readOnly ? 'cursor-not-allowed opacity-75' : '',
+              ].filter(Boolean).join(' ')}
+            >
+              <input
+                type={'radio'}
+                name={'DATA_PERMISSION'}
+                value={option}
+                checked={effectiveDataPermission === option}
+                disabled={isAdminLocked}
+                aria-readonly={isAdminTrue || undefined}
+                onChange={onChange}
+              />
+              <span>{option}</span>
+            </label>
+          ))}
+        </div>
+        <FieldError id={'DATA_PERMISSION-error'} message={errors.DATA_PERMISSION} />
+      </fieldset>
       <div>
-        <span className={'erp-field-label'} aria-hidden={'true'}>&nbsp;</span>
-        <label className={'erp-switch-field'}>
-          <input className={'erp-switch-control'} type={'checkbox'} role={'switch'} name={'STATUS'} checked={values.STATUS === '1'} disabled={readOnly} onChange={onChange} />
-          <span>Is Active</span>
+        <label className={'erp-field-label'} htmlFor={'STATUS'}>
+          is Active ?
+        </label>
+        <label
+          className={[
+            'erp-switch-field',
+            isAdminTrue && !readOnly ? 'cursor-not-allowed opacity-75' : '',
+          ].filter(Boolean).join(' ')}
+        >
+          <input
+            id={'STATUS'}
+            className={'erp-switch-control'}
+            type={'checkbox'}
+            role={'switch'}
+            name={'STATUS'}
+            checked={effectiveStatus === '1'}
+            disabled={isAdminLocked}
+            aria-readonly={isAdminTrue || undefined}
+            onChange={onChange}
+          />
+          <span>{effectiveStatus === '1' ? 'Active' : 'Inactive'}</span>
         </label>
       </div>
     </div>

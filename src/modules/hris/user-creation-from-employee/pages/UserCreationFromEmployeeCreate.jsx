@@ -1,4 +1,4 @@
-﻿/**
+/**
  * @file Create-page controller for User Creation From Employee.
  * Sections: controlled state/refs, change handlers, validation submit/reset, and form-page composition.
  * Future create API calls belong here; keep field markup in the matching form component.
@@ -11,7 +11,6 @@ import {
   USER_CREATION_FROM_EMPLOYEE_TABLE,
   initialUserCreationFromEmployeeValues,
   mockRoleOptions,
-  mockUserTypeOptions,
   sampleEmployeesMap,
   validateUserCreationFromEmployee,
 } from '../validation/userCreationFromEmployeeValidation'
@@ -68,7 +67,7 @@ function UserCreationFromEmployeeCreate() {
       onSubmit={handleSubmit}
       onReset={handleReset}
     >
-      <UserCreationFromEmployeeForm values={values} errors={errors} roleOptions={mockRoleOptions} userTypeOptions={mockUserTypeOptions} onChange={handleChange} />
+      <UserCreationFromEmployeeForm values={values} errors={errors} roleOptions={mockRoleOptions} onChange={handleChange} />
     </FormPage>
   )
 }

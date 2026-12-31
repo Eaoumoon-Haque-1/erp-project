@@ -99,18 +99,64 @@ export const initialItemMasterValues = {
 }
 
 /**
+ * Checks whether an item name already exists within the same Business Group and Business Unit.
+ * @param {object} params
+ * @param {string} params.itemName
+ * @param {Array} params.existingItems
+ * @param {string|number} [params.bgId]
+ * @param {string|number} [params.buId]
+ * @param {string|number} [params.excludeId]
+ * @returns {string} Error message if duplicate, otherwise empty string
+ */
+export function checkDuplicateItemName({
+  itemName,
+  existingItems = [],
+  bgId,
+  buId,
+  excludeId,
+}) {
+  const trimmed = String(itemName ?? '').trim()
+  if (!trimmed) return ''
+  const targetName = trimmed.toLowerCase()
+  const dup = (Array.isArray(existingItems) ? existingItems : []).find((item) => {
+    if (excludeId != null && String(item?.id) === String(excludeId)) return false
+    const matchesBg = !bgId || String(item?.bgId ?? '') === String(bgId)
+    const matchesBu = !buId || String(item?.buId ?? '') === String(buId)
+    if (!matchesBg || !matchesBu) return false
+    const existingName = String(item?.itemName ?? item?.name ?? '')
+      .trim()
+      .toLowerCase()
+    return existingName === targetName
+  })
+  return dup
+    ? `Item Name '${trimmed}' already exists for this Business Group and Business Unit`
+    : ''
+}
+
+/**
  * Validates item master form fields.
  * @param {object} values Form values
  * @param {object} [options={}] Validation options
  * @returns {{isValid: boolean, errors: object}}
  */
-export function validateItemMaster(values) {
+export function validateItemMaster(values, options = {}) {
   const errors = {}
 
   if (!values.ITEM_NAME || !String(values.ITEM_NAME).trim()) {
     errors.ITEM_NAME = 'Item Name is required'
   } else if (String(values.ITEM_NAME).trim().length > 255) {
     errors.ITEM_NAME = 'Item Name cannot exceed 255 characters'
+  } else if (Array.isArray(options.existingItems) && options.existingItems.length > 0) {
+    const dupError = checkDuplicateItemName({
+      itemName: values.ITEM_NAME,
+      existingItems: options.existingItems,
+      bgId: options.bgId ?? values.BG_ID,
+      buId: options.buId ?? values.BU_ID,
+      excludeId: options.excludeId ?? values.ID,
+    })
+    if (dupError) {
+      errors.ITEM_NAME = dupError
+    }
   }
 
   if (!values.UOM_ID || !String(values.UOM_ID).trim()) {

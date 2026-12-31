@@ -8,7 +8,6 @@ import useAuth from '../../../../auth/useAuth'
 import FormPage from '../../../../components/shared/FormPage'
 import { failActiveAction, showError } from '../../../../components/shared/actionAlerts'
 import { businessUnitsApi } from '../../../super-admin/business-unit/api/businessUnitApi'
-import { departmentGroupsApi } from '../../../hris/department-group/api/departmentGroupApi'
 import { departmentsApi } from '../../../hris/department/api/departmentApi'
 import { employeesApi } from '../../../hris/employee-information/api/employeeApi'
 import { afmChartOfAccountsApi } from '../../afm-chart-of-accounts/api/afmChartOfAccountsApi'
@@ -349,31 +348,31 @@ function LedgerCreate() {
         if (active) setRawLocations([])
       })
 
-    // Cost Centers: loaded from HR_DEPT joined with HR_DEPT_GROUP matching login user's Business Unit
-    Promise.allSettled([
-      departmentsApi.list(sessionGroupId || undefined),
-      departmentGroupsApi.list(),
-    ]).then(([deptRes, groupRes]) => {
-      if (!active) return
-      const depts = deptRes.status === 'fulfilled' && Array.isArray(deptRes.value) ? deptRes.value : []
-      const groups = groupRes.status === 'fulfilled' && Array.isArray(groupRes.value) ? groupRes.value : []
-
-      const buGroups = groups.filter((g) => String(g.buId ?? '') === String(sessionBuId))
-      const allowedDeptIds = new Set(buGroups.map((g) => String(g.deptId)))
-
-      const matchedDepts = depts.filter((d) => {
-        const inBu = buGroups.length === 0 ? true : allowedDeptIds.has(String(d.id))
-        const isActive = d.status === 1 || d.status === '1' || d.status === undefined || d.status === null
-        return inBu && isActive
+    // Cost Centers: loaded from HR_DEPT matching login user's Business Group and Business Unit
+    departmentsApi
+      .list({
+        ...(sessionGroupId ? { bgId: sessionGroupId } : {}),
+        ...(sessionBuId ? { buId: sessionBuId } : {}),
       })
+      .then((deptList) => {
+        if (!active) return
+        const depts = Array.isArray(deptList) ? deptList : []
+        const matchedDepts = depts.filter((d) => {
+          const inBu = !sessionBuId || String(d.buId ?? '') === String(sessionBuId)
+          const isActive = d.status === 1 || d.status === '1' || d.status === undefined || d.status === null
+          return inBu && isActive
+        })
 
-      setRawCostCenters(
-        matchedDepts.map((d) => ({
-          value: String(d.id),
-          label: d.departmentName || d.shortName || String(d.id),
-        })),
-      )
-    })
+        setRawCostCenters(
+          matchedDepts.map((d) => ({
+            value: String(d.id),
+            label: d.departmentName || d.shortName || String(d.id),
+          })),
+        )
+      })
+      .catch(() => {
+        if (active) setRawCostCenters([])
+      })
 
     // Chart of Accounts where Ledger Head = Active Account, Is Active = yes
     afmChartOfAccountsApi

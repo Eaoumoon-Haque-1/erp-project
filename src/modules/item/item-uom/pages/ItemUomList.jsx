@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getApiErrorMessage } from '../../../../api/errors'
 import useAuth from '../../../../auth/useAuth'
+import useMenuPermissions from '../../../../auth/useMenuPermissions'
 import ListPage from '../../../../components/shared/ListPage'
 import ListRowActions from '../../../../components/shared/ListRowActions'
 import { itemUomsApi } from '../api/itemUomApi'
@@ -32,6 +33,13 @@ const columns = [
 function ItemUomList() {
   const navigate = useNavigate()
   const { session } = useAuth()
+  const {
+    canCreate,
+    canView,
+    canEdit,
+    canDelete,
+    canStatusChange,
+  } = useMenuPermissions(listPath)
   const sessionBusinessUnitId = String(session?.buId ?? '')
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
@@ -108,11 +116,13 @@ function ItemUomList() {
     }
   }
 
+  const hasAnyRowAction = canView || canEdit || canDelete || canStatusChange
+
   return (
     <ListPage
       title={'Unit of Measure (UOM) List'}
-      createLabel={'New'}
-      createTo={`${listPath}/create`}
+      createLabel={canCreate ? 'New' : undefined}
+      createTo={canCreate ? `${listPath}/create` : undefined}
       filters={filters}
       hideFilterPlaceholderOptions
       defaultPageSize={50}
@@ -123,15 +133,21 @@ function ItemUomList() {
       rows={rows}
       loading={loading}
       message={message}
-      renderActions={(row) => (
-        <ListRowActions
-          row={row}
-          onView={() => navigate(`${listPath}/${row.ID}/view`)}
-          onEdit={() => navigate(`${listPath}/${row.ID}/edit`)}
-          onDelete={handleDelete}
-          onStatusChange={handleStatusChange}
-        />
-      )}
+      renderActions={
+        hasAnyRowAction
+          ? (row) => (
+              <ListRowActions
+                row={row}
+                entityName={'Unit of Measure'}
+                showUnavailable={false}
+                onView={canView ? () => navigate(`${listPath}/${row.ID}/view`) : undefined}
+                onEdit={canEdit ? () => navigate(`${listPath}/${row.ID}/edit`) : undefined}
+                onDelete={canDelete ? handleDelete : undefined}
+                onStatusChange={canStatusChange ? handleStatusChange : undefined}
+              />
+            )
+          : undefined
+      }
     />
   )
 }

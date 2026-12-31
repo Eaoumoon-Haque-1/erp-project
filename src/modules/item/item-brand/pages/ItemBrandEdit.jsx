@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { getApiErrorMessage } from '../../../../api/errors'
 import useAuth from '../../../../auth/useAuth'
+import useMenuPermissions from '../../../../auth/useMenuPermissions'
 import FormPage from '../../../../components/shared/FormPage'
 import { showError, showSuccess } from '../../../../components/shared/actionAlerts'
 import { employeesApi } from '../../../hris/employee-information/api/employeeApi'
@@ -26,6 +27,7 @@ function ItemBrandEdit() {
   const location = useLocation()
   const listPath = defaultListPath
   const { session } = useAuth()
+  const { canCreate, canView, canList } = useMenuPermissions(defaultListPath)
   const sessionGroupId = String(session?.bgId ?? session?.businessGroupId ?? '').trim()
   const sessionBuId = String(session?.buId ?? session?.businessUnitId ?? '').trim()
 
@@ -141,7 +143,11 @@ function ItemBrandEdit() {
       const payload = mapItemBrandToApi(submitValues, originalRecord)
       await itemBrandApi.update(brandId, payload)
       showSuccess('Item Brand updated successfully!')
-      navigate(listPath)
+      if (canList) {
+        navigate(listPath)
+      } else if (canView) {
+        navigate(`${listPath}/${brandId}/view`)
+      }
     } catch (err) {
       const msg = getApiErrorMessage(err, 'Unable to update item brand.')
       showError(msg)
@@ -165,7 +171,7 @@ function ItemBrandEdit() {
 
   if (loading) {
     return (
-      <FormPage title={'Edit Item Brand'} listTo={listPath} hideActions>
+      <FormPage title={'Edit Item Brand'} listTo={canList ? listPath : undefined} hideCreate={!canCreate} hideActions>
         <div className={'py-12 text-center text-xs text-gray-500'}>
           Loading brand data...
         </div>
@@ -176,7 +182,9 @@ function ItemBrandEdit() {
   return (
     <FormPage
       title={`Edit Item Brand: ${values.BRAND_NAME || ''}`}
-      listTo={listPath}
+      listTo={canList ? listPath : undefined}
+      createTo={canCreate ? `${listPath}/create` : undefined}
+      hideCreate={!canCreate}
       submitLabel={'Update'}
       hideActions
       onSubmit={handleSubmit}
@@ -192,7 +200,7 @@ function ItemBrandEdit() {
         onChange={handleChange}
         onSubmit={handleSubmit}
         onReset={handleReset}
-        onCancel={() => navigate(listPath)}
+        onCancel={canList ? () => navigate(listPath) : undefined}
       />
     </FormPage>
   )

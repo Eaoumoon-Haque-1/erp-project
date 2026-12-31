@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getApiErrorMessage } from '../../../../api/errors'
 import useAuth from '../../../../auth/useAuth'
+import useMenuPermissions from '../../../../auth/useMenuPermissions'
 import FormPage from '../../../../components/shared/FormPage'
 import { showError, showSuccess } from '../../../../components/shared/actionAlerts'
 import { getNextSortOrder } from '../../../../utils/sortOrder'
@@ -38,6 +39,7 @@ function inputClass(hasError) {
 function ItemSpecificationBulkCreate() {
   const navigate = useNavigate()
   const { session } = useAuth()
+  const { canList } = useMenuPermissions(listPath)
   const sessionGroupId = String(session?.bgId ?? session?.businessGroupId ?? '').trim()
   const sessionBuId = String(session?.buId ?? session?.businessUnitId ?? '').trim()
 
@@ -230,7 +232,20 @@ function ItemSpecificationBulkCreate() {
         }
       }
       showSuccess(`${payloads.length} item specification${payloads.length > 1 ? 's' : ''} created successfully.`)
-      navigate(listPath)
+      if (canList) {
+        navigate(listPath)
+      } else {
+        setExistingNames((prev) => {
+          const next = new Set(prev)
+          payloads.forEach((p) => {
+            if (p.specName) next.add(String(p.specName).trim().toLowerCase())
+          })
+          return next
+        })
+        setBaseSortOrder((prev) => prev + payloads.length)
+        setRows([createRow(baseSortOrder + payloads.length)])
+        setShowRequiredErrors(false)
+      }
     } catch (err) {
       showError(getApiErrorMessage(err, 'Unable to save bulk item specifications.'))
     } finally {
@@ -242,7 +257,7 @@ function ItemSpecificationBulkCreate() {
     <FormPage
       title={'Bulk Entry - Item Specification'}
       subtitle={'Add multiple item specifications in order with drag-to-reorder and instant duplicate check'}
-      backTo={listPath}
+      backTo={canList ? listPath : undefined}
       backLabel={'Back to List'}
       hideCreate={true}
       hideActions={true}

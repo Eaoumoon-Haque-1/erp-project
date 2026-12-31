@@ -83,17 +83,24 @@ const columns = [
 function VoucherList() {
   const navigate = useNavigate()
   const { session } = useAuth()
+  const isAdmin = session?.isAdmin !== false
+  const sessionBgId = String(session?.bgId ?? session?.businessGroupId ?? '').trim()
   const sessionBuId = String(session?.buId ?? '').trim()
 
   const [rows, setRows] = useState([])
-  const [loading, setLoading] = useState(Boolean(sessionBuId))
+  const [loading, setLoading] = useState(Boolean(isAdmin || (sessionBgId && sessionBuId)))
   const [lookupTypes, setLookupTypes] = useState([])
 
+  const listParams = useMemo(
+    () => (isAdmin ? { scoped: true } : { scoped: true, bgId: sessionBgId, buId: sessionBuId }),
+    [isAdmin, sessionBgId, sessionBuId],
+  )
+
   const reloadData = () => {
-    if (!sessionBuId) return
+    if (!isAdmin && (!sessionBgId || !sessionBuId)) return
     setLoading(true)
     voucherApi
-      .list({ buId: sessionBuId })
+      .list(listParams)
       .then((data) => {
         setRows(Array.isArray(data) ? data.map((d) => mapVoucherFromApi(d)) : [])
       })
@@ -106,11 +113,16 @@ function VoucherList() {
 
   // Load vouchers on mount / session change
   useEffect(() => {
-    if (!sessionBuId) return undefined
+    if (!isAdmin && (!sessionBgId || !sessionBuId)) {
+      setRows([])
+      setLoading(false)
+      return undefined
+    }
     let active = true
+    setLoading(true)
 
     voucherApi
-      .list({ buId: sessionBuId })
+      .list(listParams)
       .then((data) => {
         if (!active) return
         setRows(Array.isArray(data) ? data.map((d) => mapVoucherFromApi(d)) : [])
@@ -127,7 +139,7 @@ function VoucherList() {
     return () => {
       active = false
     }
-  }, [sessionBuId])
+  }, [listParams, sessionBgId, sessionBuId])
 
   // Load Voucher Types from centralized afmLookupData.voucherType
   useEffect(() => {

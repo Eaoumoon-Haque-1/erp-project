@@ -5,7 +5,6 @@ import { getApiErrorMessage } from '../../../../api/errors'
 import useAuth from '../../../../auth/useAuth'
 import ListPage from '../../../../components/shared/ListPage'
 import ListRowActions from '../../../../components/shared/ListRowActions'
-import { departmentGroupsApi } from '../../../hris/department-group/api/departmentGroupApi'
 import { departmentsApi } from '../../../hris/department/api/departmentApi'
 import { businessUnitsApi } from '../../../super-admin/business-unit/api/businessUnitApi'
 import { assetGroupsApi } from '../api/assetGroupApi'
@@ -64,23 +63,15 @@ function AssetGroupList() {
 
     Promise.all([
       assetGroupsApi.list(sessionBusinessUnitId),
-      departmentsApi.listByGroup(effectiveGroupId).catch(() => []),
-      departmentGroupsApi.list().catch(() => []),
+      departmentsApi
+        .list({
+          ...(effectiveGroupId ? { bgId: effectiveGroupId } : {}),
+          ...(sessionBusinessUnitId ? { buId: sessionBusinessUnitId } : {}),
+        })
+        .catch(() => []),
     ])
-      .then(([records, departments, departmentGroups]) => {
+      .then(([records, departments]) => {
         if (!active) return
-
-        // Asset owners are departments actively mapped to logged-in BU via HR_DEPT_GROUP
-        const allowedDeptIds = new Set(
-          (departmentGroups || [])
-            .filter((g) => {
-              const matchBu = sessionBusinessUnitId ? String(g.buId) === sessionBusinessUnitId : true
-              const matchBg = effectiveGroupId ? String(g.bgId) === effectiveGroupId : true
-              const activeStatus = String(g.status ?? '1') === '1'
-              return matchBu && matchBg && activeStatus
-            })
-            .map((g) => String(g.deptId)),
-        )
 
         // General map for resolving any assigned department names on records
         const departmentNames = new Map((departments || []).map((department) => [
@@ -92,8 +83,9 @@ function AssetGroupList() {
         const scopedDeptOptions = (departments || [])
           .filter((d) => {
             const activeStatus = String(d.status ?? 1) === '1'
-            const inBuGroup = allowedDeptIds.size > 0 ? allowedDeptIds.has(String(d.id)) : true
-            return activeStatus && inBuGroup
+            const matchBu = sessionBusinessUnitId ? String(d.buId ?? '') === sessionBusinessUnitId : true
+            const matchBg = effectiveGroupId ? String(d.bgId ?? '') === String(effectiveGroupId) : true
+            return activeStatus && matchBu && matchBg
           })
           .map((d) => ({ value: String(d.id), label: d.departmentName }))
 

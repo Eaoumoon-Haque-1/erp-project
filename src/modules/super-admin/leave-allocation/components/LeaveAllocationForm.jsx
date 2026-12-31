@@ -1,9 +1,11 @@
 /**
- * @file Controlled Leave Allocation (hr_leave_allocation) form mirroring UserSetupForm.
+ * @file Controlled Leave Allocation (hr_leave_allocation) form.
+ * Styled to match BusinessUnitForm field dimensions (h-8 crisp inputs in a 3-column grid)
+ * with switch-control toggles for Sandwich Leave Applicable, With Pay?, and Is Active?.
  * bg_id and bu_id are hidden and populated from login user's session.
  */
+import { useId } from 'react'
 import SearchableSelect from '../../../../components/shared/SearchableSelect'
-import { LEAVE_ALLOCATION_YES_NO_OPTIONS } from '../validation/leaveAllocationValidation'
 
 function FieldError({ id, message }) {
   if (!message) return null
@@ -56,18 +58,24 @@ function LeaveAllocationForm({
   onSubmit,
   onReset,
 }) {
+  const formId = useId()
+
   const handleFieldChange = (name, value) => {
     onChange?.({ target: { name, value } })
   }
 
+  const isSandwichApplicable = String(values.SANDWICH_LEAVE_APPLICABLE ?? '0') === '1'
+  const isWithPay = String(values.WITH_PAY ?? '1') === '1'
+  const isActive = String(values.STATUS ?? '1') === '1'
+
   return (
-    <div className={'space-y-4 text-xs sm:text-sm'}>
+    <div className={'space-y-5 max-w-4xl'}>
       {/* 1. Entry Fields Card */}
-      <div className={'bg-white p-4 rounded border border-gray-200 shadow-xs'}>
-        <div className={'flex flex-col gap-4 max-w-2xl'}>
-          {/* Employee Type */}
+      <div className={'bg-white rounded-lg border border-gray-200 shadow-sm p-5 space-y-4'}>
+        {/* Row 1: Employee Type, Leave Type, Year */}
+        <div className={'grid grid-cols-1 md:grid-cols-3 gap-4'}>
           <div>
-            <label className={'erp-field-label'} htmlFor={'EMP_TYPE_ID'}>
+            <label className={'block text-xs font-semibold text-gray-700 mb-1'} htmlFor={'EMP_TYPE_ID'}>
               Employee Type<span className={'text-rose-500 ml-0.5'}>*</span>
             </label>
             {readOnly ? (
@@ -75,7 +83,6 @@ function LeaveAllocationForm({
                 id={'EMP_TYPE_ID'}
                 type={'text'}
                 readOnly
-                disabled
                 className={inputClass(false, true)}
                 value={
                   values.EMPLOYEE_TYPE ||
@@ -94,15 +101,15 @@ function LeaveAllocationForm({
                 value={String(values.EMP_TYPE_ID || '')}
                 fallbackDisplay={values.EMPLOYEE_TYPE || ''}
                 error={Boolean(errors.EMP_TYPE_ID)}
+                inputClassName={'h-8'}
                 onChange={(val) => handleFieldChange('EMP_TYPE_ID', val || '')}
               />
             )}
             <FieldError id={'EMP_TYPE_ID-error'} message={errors.EMP_TYPE_ID} />
           </div>
 
-          {/* Leave Type */}
           <div>
-            <label className={'erp-field-label'} htmlFor={'LEAVE_TYPE_ID'}>
+            <label className={'block text-xs font-semibold text-gray-700 mb-1'} htmlFor={'LEAVE_TYPE_ID'}>
               Leave Type<span className={'text-rose-500 ml-0.5'}>*</span>
             </label>
             {readOnly ? (
@@ -110,7 +117,6 @@ function LeaveAllocationForm({
                 id={'LEAVE_TYPE_ID'}
                 type={'text'}
                 readOnly
-                disabled
                 className={inputClass(false, true)}
                 value={
                   values.LEAVE_TYPE_NAME ||
@@ -129,15 +135,15 @@ function LeaveAllocationForm({
                 value={String(values.LEAVE_TYPE_ID || '')}
                 fallbackDisplay={values.LEAVE_TYPE_NAME || ''}
                 error={Boolean(errors.LEAVE_TYPE_ID)}
+                inputClassName={'h-8'}
                 onChange={(val) => handleFieldChange('LEAVE_TYPE_ID', val || '')}
               />
             )}
             <FieldError id={'LEAVE_TYPE_ID-error'} message={errors.LEAVE_TYPE_ID} />
           </div>
 
-          {/* Year */}
           <div>
-            <label className={'erp-field-label'} htmlFor={'LEAVE_YEAR'}>
+            <label className={'block text-xs font-semibold text-gray-700 mb-1'} htmlFor={'LEAVE_YEAR'}>
               Year<span className={'text-rose-500 ml-0.5'}>*</span>
             </label>
             {readOnly ? (
@@ -145,7 +151,6 @@ function LeaveAllocationForm({
                 id={'LEAVE_YEAR'}
                 type={'text'}
                 readOnly
-                disabled
                 className={inputClass(false, true)}
                 value={values.LEAVE_YEAR || '-'}
               />
@@ -168,10 +173,12 @@ function LeaveAllocationForm({
             )}
             <FieldError id={'LEAVE_YEAR-error'} message={errors.LEAVE_YEAR} />
           </div>
+        </div>
 
-          {/* Total Leave Days per Year */}
+        {/* Row 2: Total Leave Days per Year, Sandwich Leave Applicable, With Pay? */}
+        <div className={'grid grid-cols-1 md:grid-cols-3 gap-4'}>
           <div>
-            <label className={'erp-field-label'} htmlFor={'TOTAL_LEAVE_DAYS'}>
+            <label className={'block text-xs font-semibold text-gray-700 mb-1'} htmlFor={'TOTAL_LEAVE_DAYS'}>
               Total Leave Days per Year<span className={'text-rose-500 ml-0.5'}>*</span>
             </label>
             {readOnly ? (
@@ -179,7 +186,6 @@ function LeaveAllocationForm({
                 id={'TOTAL_LEAVE_DAYS'}
                 type={'text'}
                 readOnly
-                disabled
                 className={inputClass(false, true)}
                 value={values.TOTAL_LEAVE_DAYS || '-'}
               />
@@ -201,32 +207,38 @@ function LeaveAllocationForm({
             <FieldError id={'TOTAL_LEAVE_DAYS-error'} message={errors.TOTAL_LEAVE_DAYS} />
           </div>
 
-          {/* Sandwich Leave Applicable */}
           <div>
-            <label className={'erp-field-label'} htmlFor={'SANDWICH_LEAVE_APPLICABLE'}>
-              Sandwich Leave Applicable<span className={'text-rose-500 ml-0.5'}>*</span>
+            <label className={'block text-xs font-semibold text-gray-700 mb-1'} htmlFor={`${formId}-sandwich`}>
+              Sandwich Leave Applicable
             </label>
             {readOnly ? (
               <input
-                id={'SANDWICH_LEAVE_APPLICABLE'}
+                id={`${formId}-sandwich`}
                 type={'text'}
                 readOnly
-                disabled
                 className={inputClass(false, true)}
-                value={String(values.SANDWICH_LEAVE_APPLICABLE) === '1' ? 'Yes' : 'No'}
+                value={isSandwichApplicable ? 'Yes' : 'No'}
               />
             ) : (
-              <SearchableSelect
-                hidePlaceholderOption
-                id={'SANDWICH_LEAVE_APPLICABLE'}
-                name={'SANDWICH_LEAVE_APPLICABLE'}
-                disabled={submitting}
-                placeholder={'--Select--'}
-                options={LEAVE_ALLOCATION_YES_NO_OPTIONS}
-                value={String(values.SANDWICH_LEAVE_APPLICABLE ?? '0')}
-                error={Boolean(errors.SANDWICH_LEAVE_APPLICABLE)}
-                onChange={(val) => handleFieldChange('SANDWICH_LEAVE_APPLICABLE', val || '0')}
-              />
+              <div className={'flex items-center h-8'}>
+                <label className={'erp-switch-field cursor-pointer !h-8 !w-auto !text-xs gap-2 flex items-center'}>
+                  <input
+                    id={`${formId}-sandwich`}
+                    className={'erp-switch-control cursor-pointer'}
+                    type={'checkbox'}
+                    role={'switch'}
+                    name={'SANDWICH_LEAVE_APPLICABLE'}
+                    checked={isSandwichApplicable}
+                    disabled={submitting}
+                    onChange={(e) =>
+                      handleFieldChange('SANDWICH_LEAVE_APPLICABLE', e.target.checked ? '1' : '0')
+                    }
+                  />
+                  <span className={'text-xs font-medium text-gray-700 select-none'}>
+                    {isSandwichApplicable ? 'Yes' : 'No'}
+                  </span>
+                </label>
+              </div>
             )}
             <FieldError
               id={'SANDWICH_LEAVE_APPLICABLE-error'}
@@ -234,97 +246,109 @@ function LeaveAllocationForm({
             />
           </div>
 
-          {/* With Pay? */}
           <div>
-            <label className={'erp-field-label'} htmlFor={'WITH_PAY'}>
-              With Pay?<span className={'text-rose-500 ml-0.5'}>*</span>
+            <label className={'block text-xs font-semibold text-gray-700 mb-1'} htmlFor={`${formId}-with-pay`}>
+              With Pay?
             </label>
             {readOnly ? (
               <input
-                id={'WITH_PAY'}
+                id={`${formId}-with-pay`}
                 type={'text'}
                 readOnly
-                disabled
                 className={inputClass(false, true)}
-                value={String(values.WITH_PAY) === '1' ? 'Yes' : 'No'}
-              />
-            ) : (
-              <SearchableSelect
-                hidePlaceholderOption
-                id={'WITH_PAY'}
-                name={'WITH_PAY'}
-                disabled={submitting}
-                placeholder={'--Select--'}
-                options={LEAVE_ALLOCATION_YES_NO_OPTIONS}
-                value={String(values.WITH_PAY ?? '1')}
-                error={Boolean(errors.WITH_PAY)}
-                onChange={(val) => handleFieldChange('WITH_PAY', val || '1')}
-              />
-            )}
-            <FieldError id={'WITH_PAY-error'} message={errors.WITH_PAY} />
-          </div>
-
-          {/* Is Active? */}
-          <div>
-            <label className={'erp-field-label'}>Is Active?</label>
-            {readOnly ? (
-              <input
-                type={'text'}
-                readOnly
-                disabled
-                className={inputClass(false, true)}
-                value={String(values.STATUS) === '1' ? 'Active' : 'Inactive'}
+                value={isWithPay ? 'Yes' : 'No'}
               />
             ) : (
               <div className={'flex items-center h-8'}>
                 <label className={'erp-switch-field cursor-pointer !h-8 !w-auto !text-xs gap-2 flex items-center'}>
                   <input
+                    id={`${formId}-with-pay`}
+                    className={'erp-switch-control cursor-pointer'}
+                    type={'checkbox'}
+                    role={'switch'}
+                    name={'WITH_PAY'}
+                    checked={isWithPay}
+                    disabled={submitting}
+                    onChange={(e) =>
+                      handleFieldChange('WITH_PAY', e.target.checked ? '1' : '0')
+                    }
+                  />
+                  <span className={'text-xs font-medium text-gray-700 select-none'}>
+                    {isWithPay ? 'Yes' : 'No'}
+                  </span>
+                </label>
+              </div>
+            )}
+            <FieldError id={'WITH_PAY-error'} message={errors.WITH_PAY} />
+          </div>
+        </div>
+
+        {/* Row 3: Is Active? */}
+        <div className={'grid grid-cols-1 md:grid-cols-3 gap-4'}>
+          <div>
+            <label className={'block text-xs font-semibold text-gray-700 mb-1'} htmlFor={`${formId}-status`}>
+              Is Active?
+            </label>
+            {readOnly ? (
+              <input
+                id={`${formId}-status`}
+                type={'text'}
+                readOnly
+                className={inputClass(false, true)}
+                value={isActive ? 'Active' : 'Inactive'}
+              />
+            ) : (
+              <div className={'flex items-center h-8'}>
+                <label className={'erp-switch-field cursor-pointer !h-8 !w-auto !text-xs gap-2 flex items-center'}>
+                  <input
+                    id={`${formId}-status`}
                     className={'erp-switch-control cursor-pointer'}
                     type={'checkbox'}
                     role={'switch'}
                     name={'STATUS'}
-                    checked={String(values.STATUS ?? '1') === '1'}
+                    checked={isActive}
+                    disabled={submitting}
                     onChange={(e) => handleFieldChange('STATUS', e.target.checked ? '1' : '0')}
                   />
                   <span className={'text-xs font-medium text-gray-700 select-none'}>
-                    {String(values.STATUS ?? '1') === '1' ? 'Active' : 'Inactive'}
+                    {isActive ? 'Active' : 'Inactive'}
                   </span>
                 </label>
               </div>
             )}
           </div>
         </div>
-      </div>
 
-      {/* 2. Actions / Buttons Card */}
-      {!readOnly && (
-        <div className={'bg-white p-3 rounded border border-gray-200 shadow-xs flex items-center gap-2'}>
-          {onReset && (
+        {/* 2. Actions placed inside card before Audit Log */}
+        {!readOnly && (
+          <div className={'flex items-center gap-2 pt-2 border-t border-gray-100'}>
+            {onReset && (
+              <button
+                type={'button'}
+                disabled={submitting}
+                onClick={onReset}
+                className={
+                  'px-4 py-1.5 text-xs font-medium text-gray-700 bg-white hover:bg-gray-50 border border-gray-300 rounded shadow-xs transition-colors'
+                }
+              >
+                Reset
+              </button>
+            )}
             <button
               type={'button'}
               disabled={submitting}
-              onClick={onReset}
+              onClick={onSubmit}
               className={
-                'px-4 py-1.5 text-xs font-medium text-gray-700 bg-white hover:bg-gray-50 border border-gray-300 rounded shadow-xs transition-colors'
+                'inline-flex items-center px-4 py-1.5 text-xs font-semibold rounded bg-[#1565c0] hover:bg-[#0e4d9c] text-white shadow-xs focus:outline-none disabled:opacity-50 transition-colors'
               }
             >
-              Reset
+              {submitting ? (isEdit ? 'Updating...' : 'Submitting...') : submitLabel || (isEdit ? 'Update' : 'Save')}
             </button>
-          )}
-          <button
-            type={'button'}
-            disabled={submitting}
-            onClick={onSubmit}
-            className={
-              'inline-flex items-center px-4 py-1.5 text-xs font-semibold rounded bg-[#1565c0] hover:bg-[#0e4d9c] text-white shadow-xs focus:outline-none disabled:opacity-50 transition-colors'
-            }
-          >
-            {submitting ? (isEdit ? 'Updating...' : 'Submitting...') : submitLabel || (isEdit ? 'Update' : 'Save')}
-          </button>
-        </div>
-      )}
+          </div>
+        )}
+      </div>
 
-      {/* 3. Audit Log Block (exact style from UserSetupForm) */}
+      {/* 3. Audit Log Block */}
       {auditLog && (
         <div className={'bg-white p-3.5 rounded border border-gray-200 shadow-xs'}>
           <div className={'flex items-center justify-between pb-2 mb-3 border-b border-gray-100'}>

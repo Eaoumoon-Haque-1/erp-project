@@ -150,9 +150,17 @@ function EmployeeInformationForm({
       (!item.buId && !item.businessUnitId) ||
       (item.buId || item.businessUnitId) === values.BUSINESS_UNIT_ID,
   );
-  const groupLookupOptions = (items) => selectedGroupId
-    ? items.filter((item) => item.bgId === selectedGroupId)
-    : [];
+  const groupLookupOptions = (items) => {
+    if (!selectedGroupId) return [];
+    return items.filter((item) => {
+      if (String(item.bgId ?? "") !== String(selectedGroupId)) return false;
+      const itemBuId = String(item.buId || item.businessUnitId || "");
+      if (values.BUSINESS_UNIT_ID && itemBuId && itemBuId !== String(values.BUSINESS_UNIT_ID)) {
+        return false;
+      }
+      return true;
+    });
+  };
   const officer = reportingOfficerOptions.find(
     (item) => item.value === values.REPORTING_OFFICER_ID,
   );
@@ -205,14 +213,12 @@ function EmployeeInformationForm({
     {
       key: "EDUCATION_LEVEL_ID",
       label: "Education Level",
-      required: true,
       options: toSelectOptions(educationLevelOptions),
       className: "erp-table-cell-wide",
     },
     {
       key: "DEGREE_TITLE_ID",
       label: "Degree Title",
-      required: true,
       options: toSelectOptions(degreeTitleOptions),
       // Only the degrees of the row's Education Level are offered (the backend
       // rejects a degree that belongs to another level).

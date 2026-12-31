@@ -1,12 +1,11 @@
-/** @file Assigns menu permissions to a selected role using the documented role endpoints. */
+/** @file Assigns or edits menu permissions for a selected role. */
 import { useEffect, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
-import { menusApi } from '../../create-menu/api/menuApi'
+import { useSearchParams } from 'react-router-dom'
+import { menusApi, permissionsApi } from '../../create-menu/api/menuApi'
 import { modulesApi } from '../../module/api/moduleApi'
 import { rolePermissionsApi, rolesApi } from '../../role/api/roleApi'
 import { getApiErrorMessage } from '../../../../api/errors'
 import { runConfirmedAction } from '../../../../components/shared/actionAlerts'
-import ActionForm from '../../../../components/shared/ActionForm'
 import PageHeader from '../../../../components/shared/PageHeader'
 import RolePermissionAssignment from '../../role/components/RolePermissionAssignment'
 import RolePermissionTable from '../../role/components/RolePermissionTable'
@@ -40,23 +39,18 @@ function groupAssignedPermissions(rows) {
   }, new Map()).values())
 }
 
-function expandStagedPermissions(rows) {
-  return rows.flatMap((row) => row.PERMISSION_IDS.map((permissionId) => ({
-    MODULE_ID: row.MODULE_ID,
-    MENU_ID: row.MENU_ID,
-    PERMISSION_ID: permissionId,
-  })))
-}
-
 function MenuAssignRoleCreate() {
-  const navigate = useNavigate()
-  const [searchParams, setSearchParams] = useSearchParams()
-  const [roleId, setRoleId] = useState(searchParams.get('roleId') || '')
+  const [searchParams] = useSearchParams()
+  const lockedRoleId = searchParams.get('roleId') || ''
+  const isEditMode = Boolean(lockedRoleId)
+
+  const [roleId, setRoleId] = useState(lockedRoleId)
+  const [roleDisplayName, setRoleDisplayName] = useState('')
   const [roleOptions, setRoleOptions] = useState([])
   const [assignmentValues, setAssignmentValues] = useState(initialRoleAssignmentValues)
   const [assignmentErrors, setAssignmentErrors] = useState({})
   const [assignments, setAssignments] = useState([])
-  const [stagedAssignments, setStagedAssignments] = useState([])
+  const [editingTarget, setEditingTarget] = useState(null)
   const [moduleOptions, setModuleOptions] = useState([])
   const [menuOptions, setMenuOptions] = useState([])
   const [permissionOptions, setPermissionOptions] = useState([])
@@ -64,174 +58,354 @@ function MenuAssignRoleCreate() {
   const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
+    setRoleId(lockedRoleId)
+    setAssignmentValues(initialRoleAssignmentValues)
+    setAssignmentErrors({})
+    setEditingTarget(null)
+    setMenuOptions([])
+    setPermissionOptions([])
+  }, [lockedRoleId])
+
+  useEffect(() => {
     let active = true
     Promise.all([rolesApi.list(), modulesApi.list()])
       .then(([roles, modules]) => {
         if (!active) return
         setRoleOptions(roles.map((role) => ({ value: String(role.id), label: role.roleName })))
-        setModuleOptions(modules.filter((module) => Number(module.status ?? 1) === 1).map((module) => ({ value: String(module.id), label: module.moduleName })))
+        setModuleOptions(
+          modules
+            .filter((module) => Number(module.status ?? 1) === 1)
+            .map((module) => ({ value: String(module.id), label: module.moduleName })),
+        )
       })
       .catch((error) => { if (active) getApiErrorMessage(error, 'Unable to load assignment options.') })
     return () => { active = false }
   }, [])
 
   useEffect(() => {
-    if (!roleId) return
+    if (!roleId) {
+      setRoleDisplayName('')
+      setAssignments([])
+      return undefined
+    }
     let active = true
     rolePermissionsApi.getDetails(roleId)
-      .then((details) => { if (active) setAssignments(flattenRolePermissions(details)) })
+      .then((details) => {
+        if (!active) return
+        if (details?.roleName) setRoleDisplayName(details.roleName)
+        setAssignments(flattenRolePermissions(details))
+      })
       .catch((error) => { if (active) getApiErrorMessage(error, 'Unable to load assigned permissions.') })
     return () => { active = false }
   }, [roleId])
 
-  const reloadAssignments = async () => setAssignments(flattenRolePermissions(await rolePermissionsApi.getDetails(roleId)))
+  const reloadAssignments = async () => {
+    const details = await rolePermissionsApi.getDetails(roleId)
+    if (details?.roleName) setRoleDisplayName(details.roleName)
+    setAssignments(flattenRolePermissions(details))
+  }
+
+  const resolvedRoleName =
+    roleDisplayName
+    || roleOptions.find((option) => option.value === String(roleId))?.label
+    || (roleId ? `Role #${roleId}` : '')
 
   const changeRole = (event) => {
+    if (isEditMode) return
     const value = event.target.value
-    setRoleId(value); setSearchParams(value ? { roleId: value } : {}); setAssignmentValues(initialRoleAssignmentValues); setAssignmentErrors({}); setAssignments([]); setStagedAssignments([]); setMenuOptions([]); setPermissionOptions([])
-  }
-
-  const changeAssignment = async (event) => {
-    const { name, value } = event.target
-    setAssignmentValues((current) => ({ ...current, [name]: value, ...(name === 'MODULE_ID' ? { MENU_ID: '', PERMISSION_ID: [] } : {}), ...(name === 'MENU_ID' ? { PERMISSION_ID: [] } : {}) }))
-    setAssignmentErrors((current) => ({ ...current, [name]: undefined }))
-    try {
-      if (name === 'MODULE_ID') {
-        setMenuOptions(value ? (await menusApi.listByModule(value))
-          .filter((menu) => Number(menu.isParent ?? 0) === 0 && Number(menu.isTopMenu ?? 0) === 0 && Number(menu.status ?? 1) === 1)
-          .map((menu) => ({ value: String(menu.id), label: menu.menuName })) : [])
-        setPermissionOptions([])
-      } else if (name === 'MENU_ID') {
-        setPermissionOptions(value && roleId ? (await rolePermissionsApi.getAvailablePermissions(roleId, assignmentValues.MODULE_ID, value)).map((permission) => ({ value: String(permission.id), label: permission.permissionName })) : [])
-      }
-    } catch (error) { getApiErrorMessage(error, 'Unable to load permission options.') }
-  }
-
-  const add = async () => {
-    if (!roleId) {
-      setAssignmentErrors((current) => ({ ...current, ROLE_ID: 'Role Name is required.' }))
-      return
-    }
-    const result = validateRoleAssignment(
-      assignmentValues,
-      [...assignments, ...expandStagedPermissions(stagedAssignments)],
-    )
-    setAssignmentValues(result.values); setAssignmentErrors(result.errors)
-    if (!result.isValid) return
-
-    const moduleName = moduleOptions.find((option) => option.value === result.values.MODULE_ID)?.label || result.values.MODULE_ID
-    const menuName = menuOptions.find((option) => option.value === result.values.MENU_ID)?.label || result.values.MENU_ID
-    const selectedPermissions = result.values.PERMISSION_ID.map((permissionId) => ({
-      id: permissionId,
-      name: permissionOptions.find((option) => option.value === permissionId)?.label || permissionId,
-    }))
-
-    setStagedAssignments((current) => {
-      const existing = current.find((row) => (
-        row.MODULE_ID === result.values.MODULE_ID
-        && row.MENU_ID === result.values.MENU_ID
-      ))
-      if (existing) {
-        return current.map((row) => row.ID === existing.ID ? {
-          ...row,
-          PERMISSION_IDS: [...row.PERMISSION_IDS, ...selectedPermissions.map((permission) => permission.id)],
-          PERMISSION_NAME: [...row.PERMISSION_NAMES, ...selectedPermissions.map((permission) => permission.name)].join(', '),
-          PERMISSION_NAMES: [...row.PERMISSION_NAMES, ...selectedPermissions.map((permission) => permission.name)],
-        } : row)
-      }
-      return [...current, {
-        ID: `pending-${result.values.MODULE_ID}-${result.values.MENU_ID}`,
-        MODULE_ID: result.values.MODULE_ID,
-        MODULE_NAME: moduleName,
-        MENU_ID: result.values.MENU_ID,
-        MENU_NAME: menuName,
-        PERMISSION_IDS: selectedPermissions.map((permission) => permission.id),
-        PERMISSION_NAMES: selectedPermissions.map((permission) => permission.name),
-        PERMISSION_NAME: selectedPermissions.map((permission) => permission.name).join(', '),
-        IS_STAGED: true,
-      }]
-    })
-    setAssignmentValues((current) => ({ ...current, PERMISSION_ID: [] }))
-    setAssignmentErrors({})
-  }
-
-  const save = async (event) => {
-    event.preventDefault()
-    if (!roleId) {
-      setAssignmentErrors((current) => ({ ...current, ROLE_ID: 'Role Name is required.' }))
-      return
-    }
-    if (stagedAssignments.length === 0) {
-      setAssignmentErrors((current) => ({ ...current, PERMISSION_ID: 'Add at least one Permission using the + button.' }))
-      return
-    }
-
-    setSubmitting(true)
-    const savedRowIds = new Set()
-    for (const row of stagedAssignments) {
-      try {
-        await rolePermissionsApi.assignPermissions(roleId, {
-          moduleId: Number(row.MODULE_ID),
-          menuId: Number(row.MENU_ID),
-          permissionIds: row.PERMISSION_IDS.map(Number),
-        })
-        savedRowIds.add(row.ID)
-      } catch (error) {
-        setStagedAssignments((current) => current.filter((row) => !savedRowIds.has(row.ID)))
-        await reloadAssignments().catch(() => {})
-        setSubmitting(false)
-        getApiErrorMessage(error, 'Unable to save all Permission assignments.')
-        return
-      }
-    }
-
-    setSubmitting(false)
-    navigate(listPath)
-  }
-
-  const resetStaged = () => {
+    setRoleId(value)
     setAssignmentValues(initialRoleAssignmentValues)
     setAssignmentErrors({})
-    setStagedAssignments([])
+    setAssignments([])
+    setEditingTarget(null)
     setMenuOptions([])
     setPermissionOptions([])
   }
 
-  const remove = async (row) => {
-    if (row.IS_STAGED) {
-      setStagedAssignments((current) => current.filter((item) => item.ID !== row.ID))
-      setAssignmentErrors((current) => ({ ...current, PERMISSION_ID: undefined }))
+  const getExistingForValidation = (editInfo = editingTarget) => (
+    assignments.filter((assignment) => {
+      if (editInfo?.roleDetailId && String(assignment.ROLE_DETAIL_ID) === String(editInfo.roleDetailId)) {
+        return false
+      }
+      if (
+        editInfo
+        && String(assignment.MODULE_ID) === String(editInfo.moduleId)
+        && String(assignment.MENU_ID) === String(editInfo.menuId)
+      ) {
+        return false
+      }
+      return true
+    })
+  )
+
+  const loadMenusForModule = async (targetModuleId, includeMenuId = '', includeMenuName = '') => {
+    if (!targetModuleId) {
+      setMenuOptions([])
+      return
+    }
+    const menus = await menusApi.listByModule(targetModuleId)
+    const options = menus
+      .filter((menu) => (
+        (Number(menu.isParent ?? 0) === 0 && Number(menu.isTopMenu ?? 0) === 0 && Number(menu.status ?? 1) === 1)
+        || String(menu.id) === String(includeMenuId)
+      ))
+      .map((menu) => ({ value: String(menu.id), label: menu.menuName }))
+
+    if (includeMenuId && !options.some((opt) => opt.value === String(includeMenuId))) {
+      options.push({ value: String(includeMenuId), label: includeMenuName || String(includeMenuId) })
+    }
+    setMenuOptions(options)
+  }
+
+  const changeAssignment = async (event) => {
+    const { name, value } = event.target
+    setAssignmentValues((current) => ({
+      ...current,
+      [name]: value,
+      ...(name === 'MODULE_ID' ? { MENU_ID: '', PERMISSION_ID: [] } : {}),
+      ...(name === 'MENU_ID' ? { PERMISSION_ID: [] } : {}),
+    }))
+    setAssignmentErrors((current) => ({ ...current, [name]: undefined }))
+
+    if (name === 'MODULE_ID' || name === 'MENU_ID') {
+      setEditingTarget(null)
+    }
+
+    try {
+      if (name === 'MODULE_ID') {
+        await loadMenusForModule(value)
+        setPermissionOptions([])
+      } else if (name === 'MENU_ID') {
+        if (value && roleId) {
+          const available = await rolePermissionsApi.getAvailablePermissions(roleId, assignmentValues.MODULE_ID, value)
+          setPermissionOptions(
+            available.map((permission) => ({ value: String(permission.id), label: permission.permissionName })),
+          )
+        } else {
+          setPermissionOptions([])
+        }
+      }
+    } catch (error) { getApiErrorMessage(error, 'Unable to load permission options.') }
+  }
+
+  const handleEditRow = async (row) => {
+    const targetModuleId = String(row.MODULE_ID)
+    const targetMenuId = String(row.MENU_ID)
+    const currentPermissionIds = (row.PERMISSIONS || []).map((p) => String(p.PERMISSION_ID))
+    const fallbackPerms = (row.PERMISSIONS || []).map((p) => ({
+      value: String(p.PERMISSION_ID),
+      label: p.PERMISSION_NAME || String(p.PERMISSION_ID),
+    }))
+
+    try {
+      const [, menuPermissions, availablePermissions] = await Promise.all([
+        loadMenusForModule(targetModuleId, targetMenuId, row.MENU_NAME),
+        permissionsApi.listByMenu(targetMenuId).catch(() => []),
+        roleId
+          ? rolePermissionsApi.getAvailablePermissions(roleId, targetModuleId, targetMenuId).catch(() => [])
+          : Promise.resolve([]),
+      ])
+
+      const combinedMap = new Map()
+
+      if (Array.isArray(menuPermissions)) {
+        menuPermissions
+          .filter((p) => Number(p.status ?? 1) === 1 || currentPermissionIds.includes(String(p.id)))
+          .forEach((p) => {
+            combinedMap.set(String(p.id), { value: String(p.id), label: p.permissionName })
+          })
+      }
+
+      if (Array.isArray(availablePermissions)) {
+        availablePermissions.forEach((p) => {
+          if (!combinedMap.has(String(p.id))) {
+            combinedMap.set(String(p.id), { value: String(p.id), label: p.permissionName })
+          }
+        })
+      }
+
+      fallbackPerms.forEach((p) => {
+        if (!combinedMap.has(p.value)) {
+          combinedMap.set(p.value, p)
+        }
+      })
+
+      setPermissionOptions([...combinedMap.values()])
+      setEditingTarget({
+        roleDetailId: row.ROLE_DETAIL_ID ? String(row.ROLE_DETAIL_ID) : null,
+        moduleId: targetModuleId,
+        menuId: targetMenuId,
+      })
+      setAssignmentValues({
+        MODULE_ID: targetModuleId,
+        MENU_ID: targetMenuId,
+        PERMISSION_ID: currentPermissionIds,
+      })
+      setAssignmentErrors({})
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    } catch (error) {
+      getApiErrorMessage(error, 'Unable to load menu permissions for editing.')
+    }
+  }
+
+  const handleSaveAssignment = async () => {
+    if (submitting) return
+    if (!roleId) {
+      setAssignmentErrors((current) => ({ ...current, ROLE_ID: 'Role Name is required.' }))
       return
     }
 
+    const result = validateRoleAssignment(
+      assignmentValues,
+      getExistingForValidation(editingTarget),
+    )
+    setAssignmentValues(result.values)
+    setAssignmentErrors(result.errors)
+    if (!result.isValid) return
+
+    const isUpdatingMenuPermissions = Boolean(
+      editingTarget
+      && editingTarget.moduleId === result.values.MODULE_ID
+      && editingTarget.menuId === result.values.MENU_ID,
+    )
+
+    setSubmitting(true)
+    try {
+      await runConfirmedAction(
+        {
+          action: isUpdatingMenuPermissions ? 'update' : 'create',
+          entityName: 'Permission assignment',
+          successText: isUpdatingMenuPermissions
+            ? 'Permission assignment updated successfully.'
+            : 'Permission assignment saved successfully.',
+        },
+        async () => {
+          try {
+            const payload = {
+              moduleId: Number(result.values.MODULE_ID),
+              menuId: Number(result.values.MENU_ID),
+              permissionIds: result.values.PERMISSION_ID.map(Number),
+            }
+            if (isUpdatingMenuPermissions) {
+              await rolePermissionsApi.replacePermissions(roleId, payload)
+            } else {
+              await rolePermissionsApi.assignPermissions(roleId, payload)
+            }
+            await reloadAssignments()
+            window.dispatchEvent(new Event('cloud-erp:menus-updated'))
+            setEditingTarget(null)
+            setAssignmentValues(initialRoleAssignmentValues)
+            setAssignmentErrors({})
+            setMenuOptions([])
+            setPermissionOptions([])
+            return true
+          } catch (error) {
+            getApiErrorMessage(error, 'Unable to save Permission assignment.')
+            return false
+          }
+        },
+      )
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const remove = async (row) => {
     await runConfirmedAction(
-      { action: 'delete', entityName: 'Permission assignment', successText: 'Permission assignment removed successfully.' },
+      {
+        action: 'delete',
+        entityName: 'Permission assignment',
+        successText: 'Permission assignment deleted successfully.',
+      },
       async () => {
         try {
-          await rolePermissionsApi.remove(row.ROLE_DETAIL_ID)
+          await rolePermissionsApi.removeMenuPermissions(roleId, row.MODULE_ID, row.MENU_ID)
+          if (
+            editingTarget
+            && String(editingTarget.moduleId) === String(row.MODULE_ID)
+            && String(editingTarget.menuId) === String(row.MENU_ID)
+          ) {
+            setEditingTarget(null)
+            setAssignmentValues(initialRoleAssignmentValues)
+            setMenuOptions([])
+            setPermissionOptions([])
+          }
           await reloadAssignments()
-        } catch (error) { getApiErrorMessage(error, 'Unable to remove Permission assignment.'); return false }
+          window.dispatchEvent(new Event('cloud-erp:menus-updated'))
+        } catch (error) {
+          getApiErrorMessage(error, 'Unable to remove Permission assignment.')
+          return false
+        }
         return true
       },
     )
   }
 
-  const permissionRows = [...groupAssignedPermissions(assignments), ...stagedAssignments]
+  const permissionRows = groupAssignedPermissions(assignments)
 
   return (
     <div className={'erp-list-page'}>
-      <PageHeader title={'Menu Assign to Role Create'} actionLabel={'List'} actionTo={listPath} />
+      <PageHeader title={isEditMode ? 'Menu Assign to Role Edit' : 'Menu Assign to Role Create'} actionLabel={'List'} actionTo={listPath} />
       <section className={'erp-form-card erp-role-edit-card'}>
-        <ActionForm entityName={'Permission assignment'} successText={'Permissions assigned successfully.'} onSubmit={save} noValidate>
-          <div className={'max-w-md'}><label className={'erp-field-label'} htmlFor={'ROLE_ID'}>Role Name<span className={'erp-required'}>*</span></label><select id={'ROLE_ID'} name={'ROLE_ID'} className={['erp-form-control', assignmentErrors.ROLE_ID ? 'erp-form-control-invalid' : ''].filter(Boolean).join(' ')} value={roleId} required aria-invalid={Boolean(assignmentErrors.ROLE_ID)} aria-describedby={assignmentErrors.ROLE_ID ? 'ROLE_ID-error' : undefined} onChange={changeRole}><option value={''}>--Select Role--</option>{roleOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>{assignmentErrors.ROLE_ID && <p id={'ROLE_ID-error'} className={'erp-field-error'}>{assignmentErrors.ROLE_ID}</p>}</div>
-          <div className={'erp-role-divider'} />
-          <RolePermissionAssignment values={assignmentValues} errors={assignmentErrors} moduleOptions={moduleOptions} menuOptions={menuOptions} permissionOptions={permissionOptions} onChange={changeAssignment} onAdd={add} />
-          <RolePermissionTable rows={permissionRows} query={query} onQueryChange={setQuery} onDelete={remove} title={'Permission List'} />
-          <div className={'erp-form-actions'}>
-            <button type={'button'} className={'secondary-button'} disabled={submitting} onClick={resetStaged}>Reset</button>
-            <button type={'submit'} className={'primary-button'} disabled={submitting}>{submitting ? 'Saving...' : 'Save'}</button>
+        <form onSubmit={(event) => { event.preventDefault(); handleSaveAssignment() }} noValidate>
+          <div className={'max-w-md'}>
+            <label className={'erp-field-label'} htmlFor={'ROLE_ID'}>
+              Role Name<span className={'erp-required'}>*</span>
+            </label>
+            {isEditMode ? (
+              <input
+                id={'ROLE_ID'}
+                type={'text'}
+                readOnly
+                value={resolvedRoleName}
+                className={'erp-form-control bg-gray-100 text-gray-700 cursor-not-allowed'}
+              />
+            ) : (
+              <select
+                id={'ROLE_ID'}
+                name={'ROLE_ID'}
+                className={['erp-form-control', assignmentErrors.ROLE_ID ? 'erp-form-control-invalid' : ''].filter(Boolean).join(' ')}
+                value={roleId}
+                aria-required={'true'}
+                aria-invalid={Boolean(assignmentErrors.ROLE_ID)}
+                aria-describedby={assignmentErrors.ROLE_ID ? 'ROLE_ID-error' : undefined}
+                onChange={changeRole}
+              >
+                <option value={''}>--Select Role--</option>
+                {roleOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            )}
+            {assignmentErrors.ROLE_ID && (
+              <p id={'ROLE_ID-error'} className={'erp-field-error'}>
+                {assignmentErrors.ROLE_ID}
+              </p>
+            )}
           </div>
-        </ActionForm>
+          <div className={'erp-role-divider'} />
+          <RolePermissionAssignment
+            values={assignmentValues}
+            errors={assignmentErrors}
+            moduleOptions={moduleOptions}
+            menuOptions={menuOptions}
+            permissionOptions={permissionOptions}
+            onChange={changeAssignment}
+            onAdd={handleSaveAssignment}
+            saveLabel={'Save'}
+            saving={submitting}
+          />
+          <RolePermissionTable
+            rows={permissionRows}
+            query={query}
+            onQueryChange={setQuery}
+            onEdit={handleEditRow}
+            onDelete={remove}
+            title={'Permission List'}
+          />
+        </form>
       </section>
     </div>
   )

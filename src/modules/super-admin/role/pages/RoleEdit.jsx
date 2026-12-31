@@ -1,336 +1,230 @@
 /**
- * @file API-backed Role editor and permission assignment workflow.
- * Role metadata uses Role CRUD APIs; the lower section uses grouped permission
- * endpoints and dependent Module/Menu/Permission lookups.
+ * @file Role edit page matching the Role Create tree interface:
+ * Role Name text field, Is Active? switch, and collapsible Module -> Menu -> Sub Menu -> Permission tree.
+ * Updates both admin_roles (roleName, status) and admin_role_details.
  */
-import { useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom'
-import { menusApi } from '../../create-menu/api/menuApi'
-import { modulesApi } from '../../module/api/moduleApi'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
+import useAuth from '../../../../auth/useAuth'
+import { getApiErrorMessage } from '../../../../api/errors'
+import FormPage from '../../../../components/shared/FormPage'
+import { showError, showSuccess } from '../../../../components/shared/actionAlerts'
 import { rolePermissionsApi, rolesApi } from '../api/roleApi'
-import { applyApiFormErrors, getApiErrorMessage } from '../../../../api/errors'
-import { runConfirmedAction } from '../../../../components/shared/actionAlerts'
-import ActionForm from '../../../../components/shared/ActionForm'
-import PageHeader from '../../../../components/shared/PageHeader'
-import RoleForm from '../components/RoleForm'
-import RolePermissionAssignment from '../components/RolePermissionAssignment'
-import RolePermissionTable from '../components/RolePermissionTable'
-import {
-  flattenRolePermissions,
-  mapRoleFromApi,
-  mapRoleToApi,
-} from '../data/roleApiMapper'
-import {
-  initialRoleAssignmentValues,
-  initialRoleValues,
-  validateRole,
-  validateRoleAssignment,
-} from '../validation/roleValidation'
+import RolePermissionEditorForm, {
+  buildScopedRoleNames,
+  toNumericPermissionIds,
+  togglePermissionIdSet,
+  validateRoleNameValue,
+} from '../components/RolePermissionEditorForm'
+import { countTreeSelectionStats } from '../components/RolePermissionTreeSection'
+import { ROLE_TABLE } from '../validation/roleValidation'
 
 const listPath = '/super-admin/role-creation/role'
 
 function RoleEdit() {
   const { roleId } = useParams()
-  const [roleValues, setRoleValues] = useState(initialRoleValues)
-  const [roleErrors, setRoleErrors] = useState({})
-  const [assignmentValues, setAssignmentValues] = useState(
-    initialRoleAssignmentValues,
-  )
-  const [assignmentErrors, setAssignmentErrors] = useState({})
-  const [assignments, setAssignments] = useState([])
-  const [stagedAssignments, setStagedAssignments] = useState([])
-  const [moduleOptions, setModuleOptions] = useState([])
-  const [menuOptions, setMenuOptions] = useState([])
-  const [permissionOptions, setPermissionOptions] = useState([])
-  const [query, setQuery] = useState('')
-  const [existingRoleNames, setExistingRoleNames] = useState([])
-  const [existingRoleCodes, setExistingRoleCodes] = useState([])
-  const [submitting, setSubmitting] = useState(false)
+  const navigate = useNavigate()
+  const roleNameRef = useRef(null)
+  const { session } = useAuth()
+  const sessionBgId = session?.bgId ?? session?.businessGroupId ?? ''
+  const sessionBuId = session?.buId ?? session?.businessUnitId ?? ''
 
-  const reloadAssignments = async () => {
-    const details = await rolePermissionsApi.getDetails(roleId)
-    setAssignments(flattenRolePermissions(details))
-  }
+  const [roleBgId, setRoleBgId] = useState('')
+  const [roleBuId, setRoleBuId] = useState('')
+  const [roleName, setRoleName] = useState('')
+  const [roleCode, setRoleCode] = useState('')
+  const [status, setStatus] = useState('1')
+  const [existingRoleNames, setExistingRoleNames] = useState([])
+  const [permissionTree, setPermissionTree] = useState([])
+  const [selectedPermissionIds, setSelectedPermissionIds] = useState(() => new Set())
+  const [loadedSnapshot, setLoadedSnapshot] = useState({
+    roleName: '',
+    status: '1',
+    permissionIds: [],
+  })
+  const [loadingInitial, setLoadingInitial] = useState(true)
+  const [treeError, setTreeError] = useState('')
+  const [roleNameError, setRoleNameError] = useState('')
+  const [submitError, setSubmitError] = useState('')
+  const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     let active = true
-    Promise.all([rolesApi.get(roleId), rolePermissionsApi.getDetails(roleId), modulesApi.list(), rolesApi.list()])
-      .then(([role, details, modules, roles]) => {
+    setLoadingInitial(true)
+    setTreeError('')
+    setRoleNameError('')
+    setSubmitError('')
+
+    Promise.all([
+      rolesApi.get(roleId),
+      rolePermissionsApi.getDetails(roleId),
+      rolesApi.list().catch(() => []),
+      rolePermissionsApi.getPermissionTree(),
+    ])
+      .then(([roleRecord, details, rolesRes, treeRes]) => {
         if (!active) return
-        setRoleValues(mapRoleFromApi(role))
-        setAssignments(flattenRolePermissions(details))
-        setExistingRoleNames(
-          roles
-            .filter((item) => String(item.id) !== String(roleId))
-            .map((item) => item.roleName),
+
+        const resolvedBgId = roleRecord?.bgId ?? details?.bgId ?? ''
+        const resolvedBuId = roleRecord?.buId ?? details?.buId ?? ''
+        const resolvedName = roleRecord?.roleName ?? details?.roleName ?? ''
+        const resolvedCode = roleRecord?.roleCode ?? ''
+        const resolvedStatus =
+          roleRecord?.status != null
+            ? (String(roleRecord.status) === '0' ? '0' : '1')
+            : (details?.status === false ? '0' : '1')
+        const assignedIds = (details?.assignedPermissions || []).flatMap((group) =>
+          (group.permissions || []).map((p) => String(p.id)),
         )
-        setExistingRoleCodes(
-          roles
-            .filter((item) => String(item.id) !== String(roleId))
-            .map((item) => item.roleCode)
-            .filter(Boolean),
-        )
-        setModuleOptions(
-          modules
-            .filter((module) => Number(module.status ?? 1) === 1)
-            .map((module) => ({
-            value: String(module.id),
-            label: module.moduleName,
-            })),
-        )
+
+        setRoleBgId(resolvedBgId !== '' && resolvedBgId != null ? String(resolvedBgId) : '')
+        setRoleBuId(resolvedBuId !== '' && resolvedBuId != null ? String(resolvedBuId) : '')
+        setRoleName(resolvedName)
+        setRoleCode(resolvedCode)
+        setStatus(resolvedStatus)
+        setSelectedPermissionIds(new Set(assignedIds))
+        setLoadedSnapshot({
+          roleName: resolvedName,
+          status: resolvedStatus,
+          permissionIds: assignedIds,
+        })
+
+        const targetBuId = resolvedBuId !== '' && resolvedBuId != null ? resolvedBuId : sessionBuId
+        setExistingRoleNames(buildScopedRoleNames(rolesRes, targetBuId, roleId))
+        setPermissionTree(Array.isArray(treeRes) ? treeRes : [])
       })
       .catch((error) => {
-        if (active) getApiErrorMessage(error, 'Unable to load Role.')
+        if (!active) return
+        const msg = getApiErrorMessage(error, 'Unable to load Role details.')
+        setTreeError(msg)
+        showError(msg)
       })
+      .finally(() => {
+        if (active) setLoadingInitial(false)
+      })
+
     return () => {
       active = false
     }
-  }, [roleId])
+  }, [roleId, sessionBuId])
 
-  const handleRoleChange = (event) => {
-    const { name, type, value, checked } = event.target
-    setRoleValues((current) => ({
-      ...current,
-      [name]: type === 'checkbox' ? (checked ? '1' : '0') : value,
-    }))
-    setRoleErrors((current) => ({ ...current, [name]: undefined }))
+  const handleToggleIds = useCallback((ids) => {
+    setSelectedPermissionIds((prev) => togglePermissionIdSet(prev, ids))
+  }, [])
+
+  const handleValidate = () => {
+    const message = validateRoleNameValue(roleName, existingRoleNames)
+    if (message) {
+      setRoleNameError(message)
+      roleNameRef.current?.focus()
+      return false
+    }
+    setRoleNameError('')
+    return true
   }
 
-  const handleRoleUpdate = async (event) => {
-    event.preventDefault()
-    const result = validateRole(roleValues, existingRoleNames, existingRoleCodes)
-    setRoleValues(result.values)
-    setRoleErrors(result.errors)
-    if (!result.isValid) return
+  const handleReset = () => {
+    setRoleName(loadedSnapshot.roleName)
+    setStatus(loadedSnapshot.status)
+    setSelectedPermissionIds(new Set(loadedSnapshot.permissionIds))
+    setRoleNameError('')
+    setSubmitError('')
+    roleNameRef.current?.focus()
+  }
 
-    setSubmitting(true)
-    let updated
+  const handleSubmit = async () => {
+    const trimmedName = roleName.trim()
+    const numericStatus = status === '0' ? 0 : 1
+    const permissionIdsPayload = toNumericPermissionIds(selectedPermissionIds)
+
+    setSubmitError('')
+    setSaving(true)
+
     try {
-      updated = await rolesApi.update(roleId, mapRoleToApi(result.values))
-    } catch (error) {
-      applyApiFormErrors(error, setRoleErrors, 'Unable to update Role.', { roleName: 'PERMISSION_NAME', roleCode: 'ROLE_CODE' })
-      setSubmitting(false)
-      return
-    }
+      const updatedDetails = await rolePermissionsApi.saveRolePermissionTree(roleId, {
+        roleName: trimmedName,
+        status: numericStatus,
+        permissionIds: permissionIdsPayload,
+      })
 
-    const savedRowIds = new Set()
-    for (const row of stagedAssignments) {
-      try {
-        await rolePermissionsApi.assignPermissions(roleId, {
-          moduleId: Number(row.MODULE_ID),
-          menuId: Number(row.MENU_ID),
-          permissionIds: row.PERMISSION_IDS.map(Number),
+      // Fallback if running backend has not yet restarted with roleName support on PUT /role-details/roles/{roleId}/tree
+      if (!updatedDetails?.roleName || updatedDetails.roleName.trim() !== trimmedName) {
+        const fallbackBgId = roleBgId ? Number(roleBgId) : (sessionBgId ? Number(sessionBgId) : undefined)
+        const fallbackBuId = roleBuId ? Number(roleBuId) : (sessionBuId ? Number(sessionBuId) : undefined)
+        await rolesApi.update(roleId, {
+          ...(fallbackBgId ? { bgId: fallbackBgId } : {}),
+          ...(fallbackBuId ? { buId: fallbackBuId } : {}),
+          roleName: trimmedName,
+          roleCode: roleCode || null,
+          status: numericStatus,
         })
-        savedRowIds.add(row.ID)
-      } catch (error) {
-        setRoleValues(mapRoleFromApi(updated))
-        setStagedAssignments((current) =>
-          current.filter((item) => !savedRowIds.has(item.ID)),
-        )
-        await reloadAssignments().catch(() => {})
-        getApiErrorMessage(
-          error,
-          'The Role was updated, but not all Permission assignments were saved.',
-        )
-        setSubmitting(false)
-        return
-      }
-    }
-
-    setRoleValues(mapRoleFromApi(updated))
-    setStagedAssignments([])
-    setAssignmentValues(initialRoleAssignmentValues)
-    setAssignmentErrors({})
-    setMenuOptions([])
-    setPermissionOptions([])
-    try {
-      await reloadAssignments()
-    } catch (error) {
-      getApiErrorMessage(error, 'Role changes were saved, but assignments could not be reloaded.')
-    }
-    setSubmitting(false)
-  }
-
-  const handleAssignmentChange = async (event) => {
-    const { name, value } = event.target
-    const nextValues = {
-      ...assignmentValues,
-      [name]: value,
-      ...(name === 'MODULE_ID' ? { MENU_ID: '', PERMISSION_ID: [] } : {}),
-      ...(name === 'MENU_ID' ? { PERMISSION_ID: [] } : {}),
-    }
-    setAssignmentValues(nextValues)
-    setAssignmentErrors((current) => ({ ...current, [name]: undefined }))
-
-    try {
-      if (name === 'MODULE_ID') {
-        if (!value) {
-          setMenuOptions([])
-          setPermissionOptions([])
-          return
-        }
-        const menus = await menusApi.listByModule(value)
-        setMenuOptions(
-          menus
-            .filter((menu) => Number(menu.isParent ?? 0) === 0 && Number(menu.isTopMenu ?? 0) === 0 && Number(menu.status ?? 1) === 1)
-            .map((menu) => ({
-            value: String(menu.id),
-            label: menu.menuName,
-            })),
-        )
-        setPermissionOptions([])
-      }
-      if (name === 'MENU_ID') {
-        if (!value) {
-          setPermissionOptions([])
-          return
-        }
-        const permissions = await rolePermissionsApi.getAvailablePermissions(
-          roleId,
-          assignmentValues.MODULE_ID,
-          value,
-        )
-        setPermissionOptions(
-          permissions.map((permission) => ({
-            value: String(permission.id),
-            label: permission.permissionName,
-          })),
-        )
-      }
-    } catch (error) {
-      getApiErrorMessage(error, 'Unable to load permission options.')
-    }
-  }
-
-  const handleAddPermission = (event) => {
-    event.preventDefault()
-    const stagedPermissionRows = stagedAssignments.flatMap((row) =>
-      row.PERMISSION_IDS.map((permissionId) => ({
-        MODULE_ID: row.MODULE_ID,
-        MENU_ID: row.MENU_ID,
-        PERMISSION_ID: permissionId,
-      })),
-    )
-    const result = validateRoleAssignment(
-      assignmentValues,
-      [...assignments, ...stagedPermissionRows],
-    )
-    setAssignmentValues(result.values)
-    setAssignmentErrors(result.errors)
-    if (!result.isValid) return
-
-    const moduleName = moduleOptions.find(
-      (option) => option.value === result.values.MODULE_ID,
-    )?.label || result.values.MODULE_ID
-    const menuName = menuOptions.find(
-      (option) => option.value === result.values.MENU_ID,
-    )?.label || result.values.MENU_ID
-    const selectedPermissions = result.values.PERMISSION_ID.map((permissionId) => ({
-      id: permissionId,
-      name: permissionOptions.find((option) => option.value === permissionId)?.label || permissionId,
-    }))
-
-    setStagedAssignments((current) => {
-      const existing = current.find((row) => (
-        row.MODULE_ID === result.values.MODULE_ID
-        && row.MENU_ID === result.values.MENU_ID
-      ))
-      if (existing) {
-        return current.map((row) => row.ID === existing.ID ? {
-          ...row,
-          PERMISSION_IDS: [
-            ...row.PERMISSION_IDS,
-            ...selectedPermissions.map((permission) => permission.id),
-          ],
-          PERMISSION_NAMES: [
-            ...row.PERMISSION_NAMES,
-            ...selectedPermissions.map((permission) => permission.name),
-          ],
-          PERMISSION_NAME: [
-            ...row.PERMISSION_NAMES,
-            ...selectedPermissions.map((permission) => permission.name),
-          ].join(', '),
-        } : row)
       }
 
-      return [...current, {
-        ID: `pending-${result.values.MODULE_ID}-${result.values.MENU_ID}`,
-        MODULE_ID: result.values.MODULE_ID,
-        MODULE_NAME: moduleName,
-        MENU_ID: result.values.MENU_ID,
-        MENU_NAME: menuName,
-        PERMISSION_IDS: selectedPermissions.map((permission) => permission.id),
-        PERMISSION_NAMES: selectedPermissions.map((permission) => permission.name),
-        PERMISSION_NAME: selectedPermissions.map((permission) => permission.name).join(', '),
-        IS_STAGED: true,
-      }]
-    })
-    setAssignmentValues((current) => ({ ...current, PERMISSION_ID: [] }))
-    setAssignmentErrors({})
-  }
-
-  const handleDeletePermission = async (row) => {
-    if (row.IS_STAGED) {
-      setStagedAssignments((current) =>
-        current.filter((item) => item.ID !== row.ID),
+      const assignedGroups = Array.isArray(updatedDetails?.assignedPermissions)
+        ? updatedDetails.assignedPermissions
+        : []
+      const savedIds = assignedGroups.flatMap((group) =>
+        (group.permissions || []).map((p) => String(p.id)),
       )
-      return
-    }
+      const prevIdSet = new Set(loadedSnapshot.permissionIds || [])
+      const savedIdSet = new Set(savedIds)
+      const removedCount = [...prevIdSet].filter((id) => !savedIdSet.has(id)).length
 
-    await runConfirmedAction(
-      { action: 'delete', entityName: 'Permission', successText: 'Permission removed successfully.' },
-      async () => {
-        try {
-          await rolePermissionsApi.removePermission(
-            row.ROLE_DETAIL_ID,
-            row.PERMISSION_ID,
-          )
-          await reloadAssignments()
-        } catch (error) {
-          getApiErrorMessage(error, 'Unable to remove Permission.')
-          return false
-        }
-        return true
-      },
-    )
+      const stats = countTreeSelectionStats(permissionTree, savedIdSet)
+      const modWord = stats.selectedModuleCount === 1 ? 'Module' : 'Modules'
+      const menuWord = stats.selectedMenuCount === 1 ? 'Menu' : 'Menus'
+      const permWord = stats.selectedPermissionCount === 1 ? 'Permission' : 'Permissions'
+      const removedPart = removedCount > 0 ? `, Removed Permission: ${removedCount}` : ''
+
+      window.dispatchEvent(new Event('cloud-erp:menus-updated'))
+      await showSuccess(
+        `Role "${trimmedName}" updated successfully. Selected: ${stats.selectedModuleCount} ${modWord}, ${stats.selectedMenuCount} ${menuWord}, ${stats.selectedPermissionCount} ${permWord}${removedPart}.`,
+      )
+      navigate(listPath)
+    } catch (error) {
+      const msg = getApiErrorMessage(error, 'Failed to update role and permissions.')
+      setSubmitError(msg)
+      await showError(msg)
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
-    <div className={'erp-list-page'}>
-      <PageHeader title={'Role Edit'} actionLabel={'List'} actionTo={listPath} />
-      <section className={'erp-form-card erp-role-edit-card'}>
-        <ActionForm id={'role-edit-form'} action={'update'} entityName={'Role'} onSubmit={handleRoleUpdate} noValidate>
-          <RoleForm
-            values={roleValues}
-            errors={roleErrors}
-            onChange={handleRoleChange}
-          />
-        </ActionForm>
-        <div className={'erp-role-divider'} />
-        <div>
-          <RolePermissionAssignment
-            values={assignmentValues}
-            errors={assignmentErrors}
-            moduleOptions={moduleOptions}
-            menuOptions={menuOptions}
-            permissionOptions={permissionOptions}
-            onChange={handleAssignmentChange}
-            onAdd={handleAddPermission}
-          />
-        </div>
-        <RolePermissionTable
-          rows={[...assignments, ...stagedAssignments]}
-          query={query}
-          onQueryChange={setQuery}
-          onDelete={handleDeletePermission}
-        />
-        <div className={'erp-form-actions'}>
-          <button type={'submit'} form={'role-edit-form'} className={'primary-button'} disabled={submitting}>
-            {submitting ? 'Updating...' : 'Update'}
-          </button>
-        </div>
-      </section>
-    </div>
+    <FormPage
+      title={'Edit Role'}
+      backTo={listPath}
+      backLabel={'Back to List'}
+      tableName={ROLE_TABLE}
+      createTo={'/super-admin/role-creation/role/create'}
+      hideActions={true}
+      skipConfirm={true}
+      onValidate={handleValidate}
+      onSubmit={handleSubmit}
+      onReset={handleReset}
+    >
+      <RolePermissionEditorForm
+        idPrefix={'role-edit'}
+        roleName={roleName}
+        onRoleNameChange={(value) => {
+          setRoleName(value)
+          if (roleNameError) setRoleNameError('')
+        }}
+        roleNameRef={roleNameRef}
+        roleNameError={roleNameError}
+        status={status}
+        onStatusChange={setStatus}
+        permissionTree={permissionTree}
+        selectedPermissionIds={selectedPermissionIds}
+        onToggleIds={handleToggleIds}
+        loadingTree={loadingInitial}
+        treeError={treeError}
+        submitError={submitError}
+        saving={saving}
+        submitLabel={'Update'}
+        savingLabel={'Updating...'}
+        onReset={handleReset}
+      />
+    </FormPage>
   )
 }
 

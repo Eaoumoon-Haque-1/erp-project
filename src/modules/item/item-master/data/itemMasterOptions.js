@@ -4,7 +4,6 @@
  */
 import { assetLookupValuesApi } from '../../../asset/asset-lookup-value/api/assetLookupValueApi'
 import { departmentsApi } from '../../../hris/department/api/departmentApi'
-import { departmentGroupsApi } from '../../../hris/department-group/api/departmentGroupApi'
 import { itemBrandApi } from '../../item-brand/api/itemBrandApi'
 import { itemCategoryApi } from '../../item-category/api/itemCategoryApi'
 import { itemStoreApi } from '../../item-store/api/itemStoreApi'
@@ -138,52 +137,32 @@ export async function loadItemWarehouseOptions(businessUnitId, businessGroupId) 
 
 export async function loadAssetOwnerOptions(businessUnitId, businessGroupId) {
   try {
-    const [deptGroupsRes, deptsRes] = await Promise.all([
-      departmentGroupsApi.list().catch(() => []),
-      businessGroupId
-        ? departmentsApi.listByGroup(businessGroupId).catch(() => departmentsApi.list().catch(() => []))
-        : departmentsApi.list().catch(() => []),
-    ])
+    const deptsRes = await departmentsApi
+      .list({
+        ...(businessGroupId ? { bgId: businessGroupId } : {}),
+        ...(businessUnitId ? { buId: businessUnitId } : {}),
+      })
+      .catch(() => [])
 
-    const deptGroups = Array.isArray(deptGroupsRes)
-      ? deptGroupsRes
-      : deptGroupsRes?.content || deptGroupsRes?.data || []
     const depts = Array.isArray(deptsRes)
       ? deptsRes
       : deptsRes?.content || deptsRes?.data || []
 
-    const deptNameMap = new Map(
-      depts.map((d) => [
-        String(d.id ?? d.ID ?? ''),
-        d.departmentName || d.deptName || d.department_name || String(d.id ?? ''),
-      ]),
-    )
-
-    const seenDeptIds = new Set()
-    const options = []
-
-    deptGroups.forEach((dg) => {
-      const isActive = String(dg.status ?? dg.STATUS ?? '1') === '1'
-      const dgBgId = String(dg.bgId ?? dg.bg_id ?? dg.BG_ID ?? '')
-      const dgBuId = String(dg.buId ?? dg.bu_id ?? dg.BU_ID ?? '')
-      const matchBg = !businessGroupId || dgBgId === String(businessGroupId)
-      const matchBu = !businessUnitId || dgBuId === String(businessUnitId)
-      const deptId = String(dg.deptId ?? dg.dept_id ?? dg.DEPT_ID ?? '').trim()
-
-      if (isActive && matchBg && matchBu && deptId && !seenDeptIds.has(deptId)) {
-        seenDeptIds.add(deptId)
-        options.push({
-          value: deptId,
-          label:
-            dg.departmentName ||
-            dg.deptName ||
-            deptNameMap.get(deptId) ||
-            `Department #${deptId}`,
-        })
-      }
-    })
-
-    return options
+    return depts
+      .filter((d) => {
+        const isActive = String(d.status ?? d.STATUS ?? '1') === '1'
+        const matchBg = !businessGroupId || String(d.bgId ?? d.bg_id ?? d.BG_ID ?? '') === String(businessGroupId)
+        const matchBu = !businessUnitId || String(d.buId ?? d.bu_id ?? d.BU_ID ?? '') === String(businessUnitId)
+        return isActive && matchBg && matchBu
+      })
+      .map((d) => ({
+        value: String(d.id ?? d.ID ?? ''),
+        label:
+          d.departmentName ||
+          d.deptName ||
+          d.department_name ||
+          `Department #${d.id ?? d.ID ?? ''}`,
+      }))
   } catch {
     return []
   }

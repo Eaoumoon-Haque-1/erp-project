@@ -1,4 +1,4 @@
-﻿/**
+/**
  * @file Controlled form presentation for Shift.
  * Sections: field helpers, feature field groups, validation display, and exported form component.
  * Receive values/errors/callbacks through props; saving, navigation, and API calls stay in the page.
@@ -83,6 +83,41 @@ function InputField({
   );
 }
 
+function TextAreaField({
+  name,
+  label,
+  value,
+  error,
+  required = false,
+  disabled = false,
+  className = "",
+  onChange,
+  ...textareaProps
+}) {
+  return (
+    <div className={className}>
+      <FieldLabel htmlFor={name} required={required}>
+        {label}
+      </FieldLabel>
+      <textarea
+        id={name}
+        name={name}
+        rows={2}
+        className={fieldClass(error, disabled, "!h-auto min-h-[64px] py-1.5 resize-y")}
+        value={value}
+        required={required}
+        disabled={disabled}
+        readOnly={disabled}
+        aria-invalid={Boolean(error)}
+        aria-describedby={error ? `${name}-error` : undefined}
+        onChange={onChange}
+        {...textareaProps}
+      />
+      <FieldError id={`${name}-error`} message={error} />
+    </div>
+  );
+}
+
 function ToggleField({
   name,
   label,
@@ -114,14 +149,15 @@ function ToggleField({
 
 function ShiftForm({
   values,
-  errors,
-  businessUnitOptions = [],
-  businessUnitsLoading = false,
-  onChange,
+  errors = {},
+  readOnly = false,
+  onChange = () => {},
   shiftTitleRef,
 }) {
   const isLateInEnabled = values.APPLY_LATE_IN === "1";
+  const isLateInMsgEnabled = isLateInEnabled && values.ALLOW_LATE_IN_MSG === "1";
   const isEarlyOutEnabled = values.APPLY_EARLY_OUT === "1";
+  const isEarlyOutMsgEnabled = isEarlyOutEnabled && values.ALLOW_EARLY_OUT_MSG === "1";
   const isAttendancePolicyEnabled = values.ATTN_IN_OUT_POLICY === "1";
   const isOvertimeEnabled = values.ALLOW_OVERTIME === "1";
 
@@ -129,38 +165,14 @@ function ShiftForm({
     <div className={"erp-shift-form"}>
       <Section title={"Shift Information"}>
         <div className={"erp-shift-section-grid"}>
-          <div>
-            <FieldLabel htmlFor={"BU_ID"} required>
-              Business Unit
-            </FieldLabel>
-            <select
-              id={"BU_ID"}
-              name={"BU_ID"}
-              className={fieldClass(errors.BU_ID)}
-              value={values.BU_ID}
-              required
-              disabled={businessUnitsLoading}
-              aria-invalid={Boolean(errors.BU_ID)}
-              aria-describedby={errors.BU_ID ? "BU_ID-error" : undefined}
-              onChange={onChange}
-            >
-              <option value={""}>--Select Business Unit--</option>
-              {businessUnitOptions.map((unit) => (
-                <option key={unit.value} value={unit.value}>
-                  {unit.label}
-                </option>
-              ))}
-            </select>
-            <FieldError id={"BU_ID-error"} message={errors.BU_ID} />
-          </div>
-
           <InputField
             inputRef={shiftTitleRef}
             name={"SHIFT_TITLE"}
             label={"Shift Title"}
             value={values.SHIFT_TITLE}
             error={errors.SHIFT_TITLE}
-            required
+            required={!readOnly}
+            disabled={readOnly}
             maxLength={100}
             placeholder={"Enter shift title"}
             onChange={onChange}
@@ -171,7 +183,8 @@ function ShiftForm({
             type={"time"}
             value={values.SHIFT_START_TIME}
             error={errors.SHIFT_START_TIME}
-            required
+            required={!readOnly}
+            disabled={readOnly}
             onChange={onChange}
           />
           <InputField
@@ -180,19 +193,21 @@ function ShiftForm({
             type={"time"}
             value={values.SHIFT_END_TIME}
             error={errors.SHIFT_END_TIME}
-            required
+            required={!readOnly}
+            disabled={readOnly}
             onChange={onChange}
           />
           <div>
-            <FieldLabel htmlFor={"WEEKEND"} required>
+            <FieldLabel htmlFor={"WEEKEND"} required={!readOnly}>
               Weekend
             </FieldLabel>
             <select
               id={"WEEKEND"}
               name={"WEEKEND"}
-              className={fieldClass(errors.WEEKEND)}
+              className={fieldClass(errors.WEEKEND, readOnly)}
               value={values.WEEKEND}
-              required
+              required={!readOnly}
+              disabled={readOnly}
               aria-invalid={Boolean(errors.WEEKEND)}
               aria-describedby={errors.WEEKEND ? "WEEKEND-error" : undefined}
               onChange={onChange}
@@ -212,7 +227,8 @@ function ShiftForm({
             type={"number"}
             value={values.GRACE_TIME_MINUTES}
             error={errors.GRACE_TIME_MINUTES}
-            required
+            required={!readOnly}
+            disabled={readOnly}
             min={"0"}
             max={"999"}
             step={"1"}
@@ -228,6 +244,7 @@ function ShiftForm({
             name={"APPLY_LATE_IN"}
             label={"Apply Late In Policy"}
             checked={isLateInEnabled}
+            disabled={readOnly}
             onChange={onChange}
           />
           <InputField
@@ -236,8 +253,8 @@ function ShiftForm({
             type={"number"}
             value={values.LATE_IN_DAYS}
             error={errors.LATE_IN_DAYS}
-            required={isLateInEnabled}
-            disabled={!isLateInEnabled}
+            required={!readOnly && isLateInEnabled}
+            disabled={readOnly || !isLateInEnabled}
             min={"1"}
             step={"1"}
             placeholder={"Enter days"}
@@ -249,8 +266,8 @@ function ShiftForm({
             type={"number"}
             value={values.LATE_IN_DEDUCTION}
             error={errors.LATE_IN_DEDUCTION}
-            required={isLateInEnabled}
-            disabled={!isLateInEnabled}
+            required={!readOnly && isLateInEnabled}
+            disabled={readOnly || !isLateInEnabled}
             min={"0.01"}
             max={"1"}
             step={"0.01"}
@@ -261,14 +278,27 @@ function ShiftForm({
             name={"ALLOW_LATE_IN_MSG"}
             label={"Allow Late In Message?"}
             checked={values.ALLOW_LATE_IN_MSG === "1"}
-            disabled={!isLateInEnabled}
+            disabled={readOnly || !isLateInEnabled}
             className={"col-start-1"}
+            onChange={onChange}
+          />
+          <TextAreaField
+            name={"LATE_IN_MESSAGE"}
+            label={"Late In Message"}
+            value={values.LATE_IN_MESSAGE}
+            error={errors.LATE_IN_MESSAGE}
+            required={!readOnly && isLateInMsgEnabled}
+            disabled={readOnly || !isLateInMsgEnabled}
+            maxLength={500}
+            className={"sm:col-span-2"}
+            placeholder={readOnly ? "" : "Enter late in message"}
             onChange={onChange}
           />
           <ToggleField
             name={"APPLY_EARLY_OUT"}
             label={"Apply Early Out Policy"}
             checked={isEarlyOutEnabled}
+            disabled={readOnly}
             className={"col-start-1"}
             onChange={onChange}
           />
@@ -278,8 +308,8 @@ function ShiftForm({
             type={"number"}
             value={values.EARLY_OUT_DAYS}
             error={errors.EARLY_OUT_DAYS}
-            required={isEarlyOutEnabled}
-            disabled={!isEarlyOutEnabled}
+            required={!readOnly && isEarlyOutEnabled}
+            disabled={readOnly || !isEarlyOutEnabled}
             min={"1"}
             step={"1"}
             placeholder={"Enter days"}
@@ -291,8 +321,8 @@ function ShiftForm({
             type={"number"}
             value={values.EARLY_OUT_DEDUCTION}
             error={errors.EARLY_OUT_DEDUCTION}
-            required={isEarlyOutEnabled}
-            disabled={!isEarlyOutEnabled}
+            required={!readOnly && isEarlyOutEnabled}
+            disabled={readOnly || !isEarlyOutEnabled}
             min={"0.01"}
             max={"1"}
             step={"0.01"}
@@ -303,8 +333,20 @@ function ShiftForm({
             name={"ALLOW_EARLY_OUT_MSG"}
             label={"Allow Early Out Message?"}
             checked={values.ALLOW_EARLY_OUT_MSG === "1"}
-            disabled={!isEarlyOutEnabled}
+            disabled={readOnly || !isEarlyOutEnabled}
             className={"col-start-1"}
+            onChange={onChange}
+          />
+          <TextAreaField
+            name={"EARLY_OUT_MESSAGE"}
+            label={"Early Out Message"}
+            value={values.EARLY_OUT_MESSAGE}
+            error={errors.EARLY_OUT_MESSAGE}
+            required={!readOnly && isEarlyOutMsgEnabled}
+            disabled={readOnly || !isEarlyOutMsgEnabled}
+            maxLength={500}
+            className={"sm:col-span-2"}
+            placeholder={readOnly ? "" : "Enter early out message"}
             onChange={onChange}
           />
         </div>
@@ -317,6 +359,7 @@ function ShiftForm({
             name={"ATTN_IN_OUT_POLICY"}
             label={"Attendance In Out Policy"}
             checked={isAttendancePolicyEnabled}
+            disabled={readOnly}
             onChange={onChange}
           />
           <InputField
@@ -325,8 +368,8 @@ function ShiftForm({
             type={"number"}
             value={values.START_BEFORE}
             error={errors.START_BEFORE}
-            required={isAttendancePolicyEnabled}
-            disabled={!isAttendancePolicyEnabled}
+            required={!readOnly && isAttendancePolicyEnabled}
+            disabled={readOnly || !isAttendancePolicyEnabled}
             min={"0"}
             step={"1"}
             placeholder={"Enter minutes"}
@@ -338,8 +381,8 @@ function ShiftForm({
             type={"number"}
             value={values.CLOSE_AFTER}
             error={errors.CLOSE_AFTER}
-            required={isAttendancePolicyEnabled}
-            disabled={!isAttendancePolicyEnabled}
+            required={!readOnly && isAttendancePolicyEnabled}
+            disabled={readOnly || !isAttendancePolicyEnabled}
             min={"0"}
             step={"1"}
             placeholder={"Enter minutes"}
@@ -349,7 +392,7 @@ function ShiftForm({
             name={"NOT_ALLOW_ATTN"}
             label={"Do Not Allow Attendance"}
             checked={values.NOT_ALLOW_ATTN === "1"}
-            disabled={!isAttendancePolicyEnabled}
+            disabled={readOnly || !isAttendancePolicyEnabled}
             className={"col-start-1"}
             onChange={onChange}
           />
@@ -365,8 +408,8 @@ function ShiftForm({
             type={"time"}
             value={values.IN_TIME_START}
             error={errors.IN_TIME_START}
-            required={isAttendancePolicyEnabled}
-            disabled={!isAttendancePolicyEnabled}
+            required={!readOnly && isAttendancePolicyEnabled}
+            disabled={readOnly || !isAttendancePolicyEnabled}
             onChange={onChange}
           />
           <InputField
@@ -375,8 +418,8 @@ function ShiftForm({
             type={"time"}
             value={values.IN_TIME_CLOSE}
             error={errors.IN_TIME_CLOSE}
-            required={isAttendancePolicyEnabled}
-            disabled={!isAttendancePolicyEnabled}
+            required={!readOnly && isAttendancePolicyEnabled}
+            disabled={readOnly || !isAttendancePolicyEnabled}
             onChange={onChange}
           />
           <InputField
@@ -385,8 +428,8 @@ function ShiftForm({
             type={"time"}
             value={values.OUT_TIME_START}
             error={errors.OUT_TIME_START}
-            required={isAttendancePolicyEnabled}
-            disabled={!isAttendancePolicyEnabled}
+            required={!readOnly && isAttendancePolicyEnabled}
+            disabled={readOnly || !isAttendancePolicyEnabled}
             onChange={onChange}
           />
           <InputField
@@ -395,14 +438,15 @@ function ShiftForm({
             type={"time"}
             value={values.OUT_TIME_CLOSE}
             error={errors.OUT_TIME_CLOSE}
-            required={isAttendancePolicyEnabled}
-            disabled={!isAttendancePolicyEnabled}
+            required={!readOnly && isAttendancePolicyEnabled}
+            disabled={readOnly || !isAttendancePolicyEnabled}
             onChange={onChange}
           />
           <ToggleField
             name={"ALLOW_NEXT_DAY_ATTN"}
             label={"Allow Next Day Attendance?"}
             checked={values.ALLOW_NEXT_DAY_ATTN === "1"}
+            disabled={readOnly}
             onChange={onChange}
           />
         </div>
@@ -414,6 +458,7 @@ function ShiftForm({
             name={"ALLOW_OVERTIME"}
             label={"Allow Overtime?"}
             checked={isOvertimeEnabled}
+            disabled={readOnly}
             onChange={onChange}
           />
           <InputField
@@ -422,8 +467,8 @@ function ShiftForm({
             type={"number"}
             value={values.MAX_OT_HOUR}
             error={errors.MAX_OT_HOUR}
-            required={isOvertimeEnabled}
-            disabled={!isOvertimeEnabled}
+            required={!readOnly && isOvertimeEnabled}
+            disabled={readOnly || !isOvertimeEnabled}
             min={"0.01"}
             step={"0.01"}
             placeholder={"0.00"}
@@ -435,8 +480,8 @@ function ShiftForm({
             type={"number"}
             value={values.EXTRA_OT_HOUR}
             error={errors.EXTRA_OT_HOUR}
-            required={isOvertimeEnabled}
-            disabled={!isOvertimeEnabled}
+            required={!readOnly && isOvertimeEnabled}
+            disabled={readOnly || !isOvertimeEnabled}
             min={"0"}
             step={"0.01"}
             placeholder={"0.00"}
@@ -446,6 +491,7 @@ function ShiftForm({
             name={"STATUS"}
             label={"Is Active"}
             checked={values.STATUS === "1"}
+            disabled={readOnly}
             onChange={onChange}
           />
         </div>

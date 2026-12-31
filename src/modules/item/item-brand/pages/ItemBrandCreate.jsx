@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { getApiErrorMessage } from '../../../../api/errors'
 import useAuth from '../../../../auth/useAuth'
+import useMenuPermissions from '../../../../auth/useMenuPermissions'
 import FormPage from '../../../../components/shared/FormPage'
 import { showError, showSuccess } from '../../../../components/shared/actionAlerts'
 import { businessUnitsApi } from '../../../super-admin/business-unit/api/businessUnitApi'
@@ -23,6 +24,7 @@ function ItemBrandCreate() {
   const location = useLocation()
   const listPath = defaultListPath
   const { session } = useAuth()
+  const { canList } = useMenuPermissions(defaultListPath)
   const sessionGroupId = String(session?.bgId ?? session?.businessGroupId ?? '').trim()
   const sessionBuId = String(session?.buId ?? session?.businessUnitId ?? '').trim()
   const sessionGroupName = session?.groupName || session?.businessGroupName || ''
@@ -122,7 +124,11 @@ function ItemBrandCreate() {
       const payload = mapItemBrandToApi(submitValues)
       await itemBrandApi.create(payload)
       showSuccess('Item Brand created successfully!')
-      navigate(listPath)
+      if (canList) {
+        navigate(listPath)
+      } else {
+        handleReset()
+      }
     } catch (err) {
       const msg = getApiErrorMessage(err, 'Unable to create item brand.')
       showError(msg)
@@ -143,7 +149,7 @@ function ItemBrandCreate() {
   return (
     <FormPage
       title={'New Item Brand'}
-      listTo={listPath}
+      listTo={canList ? listPath : undefined}
       submitLabel={'Save'}
       hideActions
       onSubmit={handleSubmit}
@@ -157,7 +163,7 @@ function ItemBrandCreate() {
         onChange={handleChange}
         onSubmit={handleSubmit}
         onReset={handleReset}
-        onCancel={() => navigate(listPath)}
+        onCancel={canList ? () => navigate(listPath) : undefined}
       />
     </FormPage>
   )

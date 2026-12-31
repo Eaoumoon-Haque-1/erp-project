@@ -1,7 +1,6 @@
 /** @file Dedicated read-only view for a RoleDetail menu-permission assignment. */
 import ApiRecordViewPage from '../../../../components/shared/ApiRecordViewPage'
-import { menusApi } from '../../create-menu/api/menuApi'
-import { permissionsApi } from '../../menu-permission/api/menuPermissionApi'
+import { menusApi, permissionsApi } from '../../create-menu/api/menuApi'
 import { modulesApi } from '../../module/api/moduleApi'
 import { rolePermissionsApi, rolesApi } from '../../role/api/roleApi'
 import {
@@ -29,7 +28,7 @@ const viewConfig = {
     { label: 'Role Name', key: 'ROLE_NAME' },
     { label: 'Module Name', key: 'MODULE_NAME' },
     { label: 'Menu Name', key: 'MENU_NAME' },
-    { label: 'Permissions', key: 'PERMISSION_NAME', wide: true },
+    { label: 'Permission', key: 'PERMISSION_NAME', wide: true },
     { label: 'Status', key: 'STATUS', type: 'status' },
   ],
 }

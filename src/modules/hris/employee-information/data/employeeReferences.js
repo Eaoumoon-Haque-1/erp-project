@@ -22,22 +22,42 @@ const active = (item) => String(item.status ?? 1) === '1'
 const option = (value, label, extra = {}) => ({ value: String(value), label: label || String(value), ...extra })
 
 const lookupAliases = {
-  nationalityOptions: ['nationality', 'nationalities'],
-  disabilityTypeOptions: ['disabilitytype'],
-  countryOptions: ['country', 'countries'],
+  nationalityOptions: { codes: ['nn'], aliases: ['nationality', 'nationalities'] },
+  disabilityTypeOptions: { codes: ['dt'], aliases: ['disabilitytype', 'disabilitytypes'] },
+  countryOptions: { codes: ['cn'], aliases: ['country', 'countries'] },
 }
 
-function lookupOptions(types, values, aliases) {
-  const typeIds = new Set(types
-    .filter((type) => (
-      aliases.includes(normalized(type.typeCode ?? type.code))
-      || aliases.includes(normalized(type.typeName))
-    ))
-    .map((type) => String(type.id)))
+function matchesLookupType(type, { codes = [], aliases = [] }) {
+  const code = normalized(type.typeCode ?? type.code)
+  if (code) {
+    return codes.includes(code)
+  }
+  return aliases.includes(normalized(type.typeName))
+}
+
+function lookupOptions(types, values, config) {
+  const matchedTypes = types.filter((type) => active(type) && matchesLookupType(type, config))
+  const typeById = new Map(matchedTypes.map((type) => [String(type.id), type]))
   return values
-    .filter((value) => typeIds.has(String(value.typeNameId ?? value.typeId)) && active(value))
+    .filter((value) => {
+      const parentType = typeById.get(String(value.typeNameId ?? value.typeId))
+      if (!parentType || !active(value)) return false
+      if (parentType.bgId != null && value.bgId != null && String(value.bgId) !== String(parentType.bgId)) {
+        return false
+      }
+      if (parentType.buId != null && value.buId != null && String(value.buId) !== String(parentType.buId)) {
+        return false
+      }
+      return true
+    })
     .sort((a, b) => Number(a.sortOrder ?? 0) - Number(b.sortOrder ?? 0))
-    .map((value) => option(value.id, value.value, { bgId: String(value.bgId ?? '') }))
+    .map((value) => {
+      const parentType = typeById.get(String(value.typeNameId ?? value.typeId))
+      return option(value.id, value.value, {
+        bgId: String(value.bgId ?? parentType?.bgId ?? ''),
+        buId: String(value.buId ?? parentType?.buId ?? ''),
+      })
+    })
 }
 
 function mappedBusinessUnitOptions(
@@ -85,7 +105,7 @@ export async function loadEmployeeReferences({ bgId = '', buId = '' } = {}) {
 
   const [
     rawBusinessUnits, rawDepartments, rawDesignations, rawDepartmentDesignationMappings,
-    rawEmploymentTypes, rawShifts, rawEmployees, levels, degrees, lookupTypes,
+    rawEmploymentTypes, rawShifts, rawEmployees, levels, degrees, rawLookupTypes,
   ] = await Promise.all([
     businessUnitsApi.list(),
     departmentsApi.list(listParams),
@@ -93,10 +113,14 @@ export async function loadEmployeeReferences({ bgId = '', buId = '' } = {}) {
     designationDepartmentMappingsApi.list(listParams),
     hrGlobalSettingsApi.list(listParams),
     shiftsApi.list(cleanBuId || undefined),
-    employeesApi.list(listParams),
+    employeesApi.list(cleanBgId && cleanBuId ? { ...scopeParams, scoped: true } : listParams),
     hrEduLevelsApi.list(),
     hrEduLevelDegreeMapsApi.list(),
-    hrLookupTypesApi.list(),
+    hrLookupTypesApi.list({
+      ...(cleanBgId ? { bgId: cleanBgId } : {}),
+      ...(cleanBuId ? { buId: cleanBuId } : {}),
+      status: 1,
+    }),
   ])
 
   const matchesScope = (item) => {
@@ -119,30 +143,43 @@ export async function loadEmployeeReferences({ bgId = '', buId = '' } = {}) {
   const shifts = (Array.isArray(rawShifts) ? rawShifts : []).filter(matchesScope)
   const employees = (Array.isArray(rawEmployees) ? rawEmployees : []).filter(matchesScope)
 
+  const lookupTypes = (Array.isArray(rawLookupTypes) ? rawLookupTypes : []).filter(
+    (type) => active(type) && matchesScope(type),
+  )
   const relevantLookupTypes = lookupTypes.filter((type) => (
-    Object.values(lookupAliases).some((aliases) => (
-      aliases.includes(normalized(type.typeCode ?? type.code)) || aliases.includes(normalized(type.typeName))
-    ))
+    Object.values(lookupAliases).some((config) => matchesLookupType(type, config))
   ))
-  const businessGroupIds = cleanBgId
-    ? [cleanBgId]
-    : [...new Set(businessUnits.map((unit) => String(unit.bgId ?? '')).filter(Boolean))]
-  const lookupRequests = relevantLookupTypes.flatMap((type) => {
-    const typeCode = String(type.typeCode ?? type.code ?? '').trim()
-    if (!typeCode) return []
-    return businessGroupIds.map((businessGroupId) => ({ type, typeCode, businessGroupId }))
-  })
-  const lookupValueBatches = await Promise.all(lookupRequests.map(
-    ({ typeCode, businessGroupId }) => (
-      hrLookupValuesApi.getByTypeCode(typeCode, { businessGroupId, activeOnly: true })
-    ),
+  const embeddedValues = relevantLookupTypes.flatMap((type) => (
+    (Array.isArray(type.lookupValues) ? type.lookupValues : [])
+      .filter((value) => active(value) && matchesScope(value))
+      .map((value) => ({
+        ...value,
+        typeNameId: value.typeNameId ?? value.typeId ?? type.id,
+        bgId: value.bgId ?? type.bgId,
+        buId: value.buId ?? type.buId,
+      }))
   ))
+  const missingTypes = relevantLookupTypes.filter(
+    (type) => !Array.isArray(type.lookupValues),
+  )
+  const fallbackValueBatches = await Promise.all(missingTypes.map((type) => (
+    hrLookupValuesApi
+      .list({
+        businessGroupId: cleanBgId || type.bgId,
+        typeNameId: type.id,
+      })
+      .then((rows) => (Array.isArray(rows) ? rows : [])
+        .filter((value) => active(value) && matchesScope(value))
+        .map((value) => ({
+          ...value,
+          typeNameId: value.typeNameId ?? value.typeId ?? type.id,
+          bgId: value.bgId ?? type.bgId,
+          buId: value.buId ?? type.buId,
+        })))
+      .catch(() => [])
+  )))
   const lookupValues = [...new Map(
-    lookupValueBatches.flatMap((batch, index) => batch.map((value) => ({
-      ...value,
-      typeNameId: value.typeNameId ?? value.typeId ?? lookupRequests[index].type.id,
-      bgId: value.bgId ?? lookupRequests[index].businessGroupId,
-    }))).map((value) => [String(value.id), value]),
+    [...embeddedValues, ...fallbackValueBatches.flat()].map((value) => [String(value.id), value]),
   ).values()]
 
   const references = {
@@ -249,8 +286,8 @@ export async function loadEmployeeReferences({ bgId = '', buId = '' } = {}) {
     degreeTitleOptions: degrees.filter(active).map((item) => option(item.id, item.degreeName, { levelOfEducationId: String(item.hrEduLevelId ?? item.levelOfEduId ?? '') })),
   }
 
-  Object.entries(lookupAliases).forEach(([key, aliases]) => {
-    options[key] = lookupOptions(lookupTypes, lookupValues, aliases)
+  Object.entries(lookupAliases).forEach(([key, config]) => {
+    options[key] = lookupOptions(lookupTypes, lookupValues, config)
   })
 
   return { references, options }

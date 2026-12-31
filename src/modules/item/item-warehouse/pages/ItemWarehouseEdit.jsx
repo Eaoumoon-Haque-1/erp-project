@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { getApiErrorMessage } from '../../../../api/errors'
 import useAuth from '../../../../auth/useAuth'
+import useMenuPermissions from '../../../../auth/useMenuPermissions'
 import FormPage from '../../../../components/shared/FormPage'
 import { confirmAction, showError, showSuccess } from '../../../../components/shared/actionAlerts'
 import { employeesApi } from '../../../hris/employee-information/api/employeeApi'
@@ -28,6 +29,7 @@ function ItemWarehouseEdit() {
   const location = useLocation()
   const listPath = defaultListPath
   const { session } = useAuth()
+  const { canCreate, canView, canList } = useMenuPermissions(defaultListPath)
   const sessionGroupId = String(session?.bgId ?? session?.businessGroupId ?? '').trim()
   const sessionBuId = String(session?.buId ?? session?.businessUnitId ?? '').trim()
 
@@ -308,7 +310,11 @@ function ItemWarehouseEdit() {
       const payload = mapItemWarehouseToApi(submitValues, originalRecord)
       await itemWarehouseApi.update(warehouseId, payload)
       showSuccess('Item Warehouse updated successfully!')
-      navigate(listPath)
+      if (canList) {
+        navigate(listPath)
+      } else if (canView) {
+        navigate(`${listPath}/${warehouseId}/view`)
+      }
     } catch (err) {
       const msg = getApiErrorMessage(err, 'Unable to update item warehouse.')
       showError(msg)
@@ -333,7 +339,7 @@ function ItemWarehouseEdit() {
 
   if (loading) {
     return (
-      <FormPage title={'Edit Item Warehouse'} listTo={listPath} hideActions>
+      <FormPage title={'Edit Item Warehouse'} listTo={canList ? listPath : undefined} hideCreate={!canCreate} hideActions>
         <div className={'py-12 text-center text-xs text-gray-500'}>
           Loading warehouse data...
         </div>
@@ -344,7 +350,9 @@ function ItemWarehouseEdit() {
   return (
     <FormPage
       title={`Edit Item Warehouse: ${values.WAREHOUSE_NAME || ''}`}
-      listTo={listPath}
+      listTo={canList ? listPath : undefined}
+      createTo={canCreate ? `${listPath}/create` : undefined}
+      hideCreate={!canCreate}
       submitLabel={'Update'}
       hideActions
       onSubmit={handleSubmit}
@@ -367,7 +375,7 @@ function ItemWarehouseEdit() {
         onRemoveEmployee={handleRemoveEmployee}
         onToggleStatus={handleToggleStatus}
         onReset={handleReset}
-        onCancel={() => navigate(listPath)}
+        onCancel={canList ? () => navigate(listPath) : undefined}
       />
     </FormPage>
   )

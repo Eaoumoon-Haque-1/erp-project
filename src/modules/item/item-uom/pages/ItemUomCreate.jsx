@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { applyApiFormErrors, getApiErrorMessage } from '../../../../api/errors'
 import useAuth from '../../../../auth/useAuth'
+import useMenuPermissions from '../../../../auth/useMenuPermissions'
 import FormPage from '../../../../components/shared/FormPage'
 import { getNextSortOrder } from '../../../../utils/sortOrder'
 import { itemUomsApi } from '../api/itemUomApi'
@@ -20,6 +21,7 @@ const fieldMap = { unitName: 'UNIT_NAME', sortOrder: 'SORT_ORDER', status: 'STAT
 function ItemUomCreate() {
   const navigate = useNavigate()
   const { session } = useAuth()
+  const { canList } = useMenuPermissions(listPath)
   const sessionGroupId = String(session?.bgId ?? '')
   const sessionBusinessUnitId = String(session?.buId ?? '')
   const unitNameRef = useRef(null)
@@ -76,7 +78,11 @@ function ItemUomCreate() {
           buId: sessionBusinessUnitId,
         }),
       )
-      navigate(listPath)
+      if (canList) {
+        navigate(listPath)
+      } else {
+        handleReset()
+      }
     } catch (error) {
       setMessage(applyApiFormErrors(error, setErrors, 'Unable to create Unit of Measure.', fieldMap))
     } finally {
@@ -94,8 +100,8 @@ function ItemUomCreate() {
   return (
     <FormPage
       title={'Unit of Measure (UOM) Create'}
-      listTo={listPath}
-      backTo={listPath}
+      listTo={canList ? listPath : undefined}
+      backTo={canList ? listPath : undefined}
       backLabel={'Back to List'}
       tableName={ITEM_UOM_TABLE}
       submitLabel={'Save'}

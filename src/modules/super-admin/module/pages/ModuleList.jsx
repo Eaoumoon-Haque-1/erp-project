@@ -1,44 +1,38 @@
-﻿/**
- * @file List-page controller for Module.
- * Sections: filter/column/temporary-row configuration, row handlers, and ListPage composition.
- * Edit here when list columns, filters, navigation, API rows, or enabled actions change.
+/**
+ * @file Module List page (mirrors ItemSpecificationList).
+ * Displays all modules with individual search options, filters, and row actions.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { modulesApi } from '../api/moduleApi'
 import { getApiErrorMessage } from '../../../../api/errors'
 import ListPage from '../../../../components/shared/ListPage'
 import ListRowActions from '../../../../components/shared/ListRowActions'
+import { showError } from '../../../../components/shared/actionAlerts'
+import { modulesApi } from '../api/moduleApi'
 import { mapModuleFromApi, mapModuleToApi } from '../data/moduleApiMapper'
 
-const filters = [
-  {
-    key: 'MODULE_NAME',
-    label: 'Search by Module Name',
-    placeholder: '--Search by Module Name--',
-    matches: (row, value) => String(row.MODULE_NAME ?? '').toLowerCase().includes(value.toLowerCase()),
-  },
-  {
-    key: 'STATUS',
-    label: 'Search by Status',
-    placeholder: '--Search by Status--',
-    options: [
-      { label: 'Active', value: '1' },
-      { label: 'Inactive', value: '0' },
-    ],
-  },
-]
+const listPath = '/super-admin/menu-creation/module'
+const bulkCreatePath = `${listPath}/bulk-create`
 
 const columns = [
-  { key: 'MODULE_NAME', label: 'Module Name' },
+  {
+    key: 'MODULE_NAME',
+    label: 'Module Name',
+    render: (value) => <span className={'font-bold text-gray-900'}>{value || '-'}</span>,
+  },
+  {
+    key: 'SORT_ORDER',
+    label: 'Sort Order',
+    render: (value) => <span className={'font-mono text-gray-700'}>{value ?? '-'}</span>,
+  },
   {
     key: 'STATUS',
     label: 'Status',
     render: (value) => (
       <span
         className={[
-          'inline-flex rounded-[5px] px-[5px] py-[3px] text-xs font-bold leading-none text-white shadow-sm',
-          String(value) === '1' ? 'bg-action-success' : 'bg-action-danger',
+          'inline-flex rounded-[4px] px-2 py-0.5 text-[11px] font-bold leading-none',
+          String(value) === '1' ? 'bg-emerald-600 text-white' : 'bg-gray-400 text-white',
         ].join(' ')}
       >
         {String(value) === '1' ? 'Active' : 'Inactive'}
@@ -51,20 +45,31 @@ function ModuleList() {
   const navigate = useNavigate()
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
-  const [message, setMessage] = useState('')
 
   useEffect(() => {
     let active = true
-    modulesApi.list()
-      .then((records) => {
-        if (active) setRows(records.map(mapModuleFromApi))
+    setLoading(true)
+
+    modulesApi
+      .list()
+      .then((data) => {
+        if (!active) return
+        const mapped = Array.isArray(data)
+          ? data
+              .map((d) => mapModuleFromApi(d))
+              .sort((a, b) => Number(b.ID || 0) - Number(a.ID || 0))
+          : []
+        setRows(mapped)
       })
-      .catch((error) => {
-        if (active) setMessage(getApiErrorMessage(error, 'Unable to load Modules.'))
+      .catch((err) => {
+        if (!active) return
+        showError(getApiErrorMessage(err, 'Unable to load modules.'))
+        setRows([])
       })
       .finally(() => {
         if (active) setLoading(false)
       })
+
     return () => {
       active = false
     }
@@ -73,43 +78,89 @@ function ModuleList() {
   const handleDelete = async (row) => {
     try {
       await modulesApi.remove(row.ID)
-      setRows((current) => current.filter((item) => item.ID !== row.ID))
-    } catch (error) {
-      setMessage(getApiErrorMessage(error, 'Unable to delete Module.'))
+      setRows((items) => items.filter((item) => item.ID !== row.ID))
+      return true
+    } catch (err) {
+      const msg = getApiErrorMessage(err, 'Unable to delete module.')
+      showError(msg)
+      throw new Error(msg, { cause: err })
     }
   }
 
   const handleStatusChange = async (row) => {
     try {
-      const updated = await modulesApi.update(
-        row.ID,
-        mapModuleToApi({ ...row, STATUS: row.STATUS === '1' ? '0' : '1' }),
+      const newStatus = String(row.STATUS) === '1' ? '0' : '1'
+      const updated = { ...row, STATUS: newStatus }
+      await modulesApi.update(row.ID, mapModuleToApi(updated))
+      setRows((items) =>
+        items.map((item) => (item.ID === row.ID ? { ...item, STATUS: newStatus } : item)),
       )
-      setRows((current) =>
-        current.map((item) =>
-          item.ID === row.ID ? mapModuleFromApi(updated) : item,
-        ),
-      )
-    } catch (error) {
-      setMessage(getApiErrorMessage(error, 'Unable to update Module status.'))
+      return true
+    } catch (err) {
+      const msg = getApiErrorMessage(err, 'Unable to change status.')
+      showError(msg)
+      throw new Error(msg, { cause: err })
     }
   }
 
+  const moduleNameOptions = useMemo(() => {
+    const names = Array.from(new Set(rows.map((r) => r.MODULE_NAME).filter(Boolean))).sort()
+    return names.map((name) => ({ value: name, label: name }))
+  }, [rows])
+
+  const filters = useMemo(
+    () => [
+      {
+        key: 'MODULE_NAME',
+        label: 'Search by Module Name',
+        placeholder: '--Select/Write Module Name--',
+        searchable: true,
+        hidePlaceholderOption: true,
+        options: moduleNameOptions,
+        matches: (row, value) => {
+          const q = String(value ?? '').trim().toLowerCase()
+          if (!q) return true
+          return String(row.MODULE_NAME ?? '').toLowerCase().includes(q)
+        },
+      },
+      {
+        key: 'STATUS',
+        label: 'Status',
+        placeholder: '--Select Status--',
+        hidePlaceholderOption: true,
+        options: [
+          { value: '1', label: 'Active' },
+          { value: '0', label: 'Inactive' },
+        ],
+        matches: (row, value) => {
+          if (value === '' || value == null) return true
+          return String(row.STATUS) === String(value)
+        },
+      },
+    ],
+    [moduleNameOptions],
+  )
+
   return (
     <ListPage
-      title={'Module List'}
-      createLabel={'New'}
-      createTo={'/super-admin/menu-creation/module/create'}
+      title={'Module'}
+      actions={[{ label: 'Bulk Entry', to: bulkCreatePath, variant: 'primary' }]}
+      loading={loading}
       filters={filters}
+      hideFilterPlaceholderOptions
+      defaultPageSize={50}
+      showPageSizeSelector
+      showSearch={false}
+      showTotalCount
+      totalCountPosition={'top-left'}
       columns={columns}
       rows={rows}
-      loading={loading}
-      message={message}
       renderActions={(row) => (
         <ListRowActions
           row={row}
-          onView={() => navigate(`/super-admin/menu-creation/module/${row.ID}/view`)}
-          onEdit={() => navigate(`/super-admin/menu-creation/module/${row.ID}/edit`)}
+          entityName={'Module'}
+          onView={() => navigate(`${listPath}/${row.ID}/view`)}
+          onEdit={() => navigate(`${listPath}/${row.ID}/edit`)}
           onDelete={handleDelete}
           onStatusChange={handleStatusChange}
         />

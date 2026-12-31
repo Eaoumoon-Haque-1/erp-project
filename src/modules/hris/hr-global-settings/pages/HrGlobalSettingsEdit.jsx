@@ -85,7 +85,7 @@ function HrGlobalSettingsEdit() {
       })
       .catch((err) => {
         if (active) {
-          showError(getApiErrorMessage(err, 'Unable to load HRIS Global Settings.'))
+          showError(getApiErrorMessage(err, 'Unable to load Global Settings.'))
           setLoading(false)
         }
       })
@@ -130,10 +130,10 @@ function HrGlobalSettingsEdit() {
         originalRecord,
       )
       await hrGlobalSettingsApi.update(hrGlobalSettingsId, payload)
-      showSuccess('HRIS Global Settings updated successfully!')
+      showSuccess('Global Settings updated successfully!')
       navigate(listPath)
     } catch (err) {
-      showError(getApiErrorMessage(err, 'Failed to update HRIS Global Settings.'))
+      showError(getApiErrorMessage(err, 'Failed to update Global Settings.'))
     } finally {
       setSubmitting(false)
     }
@@ -158,20 +158,20 @@ function HrGlobalSettingsEdit() {
   if (loading) {
     return (
       <FormPage
-        title={'Edit HRIS Global Settings'}
+        title={'Edit Global Settings'}
         backTo={listPath}
         backLabel={'Back to List'}
         hideCreate={true}
         hideActions={true}
       >
-        <div className={'p-8 text-center text-gray-500'}>Loading HRIS Global Settings...</div>
+        <div className={'p-8 text-center text-gray-500'}>Loading Global Settings...</div>
       </FormPage>
     )
   }
 
   return (
     <FormPage
-      title={'Edit HRIS Global Settings'}
+      title={'Edit Global Settings'}
       subtitle={`Editing: ${values.CATEGORY_VALUE || hrGlobalSettingsId}`}
       backTo={listPath}
       backLabel={'Back to List'}

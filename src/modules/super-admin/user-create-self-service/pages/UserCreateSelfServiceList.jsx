@@ -8,7 +8,6 @@ import { designationsApi } from '../../../hris/designation/api/designationApi'
 import { employeesApi } from '../../../hris/employee-information/api/employeeApi'
 import { businessUnitsApi } from '../../business-unit/api/businessUnitApi'
 import { rolesApi } from '../../role/api/roleApi'
-import { userTypesApi } from '../../user-type/api/userTypeApi'
 import { employeeUsersApi } from '../api/employeeUserApi'
 import UserCreateSelfServiceModal from '../components/UserCreateSelfServiceModal'
 import { mapEmployeeUserCreateToApi, mapEmployeeUserRow } from '../data/employeeUserApiMapper'
@@ -51,7 +50,6 @@ function UserCreateSelfServiceList() {
   const [rows, setRows] = useState([])
   const [selectedEmployee, setSelectedEmployee] = useState(null)
   const [roleOptions, setRoleOptions] = useState([])
-  const [userTypeOptions, setUserTypeOptions] = useState([])
   const [labels, setLabels] = useState({})
   const [loading, setLoading] = useState(true)
 
@@ -59,14 +57,13 @@ function UserCreateSelfServiceList() {
     let active = true
     Promise.all([
       employeesApi.list(), businessUnitsApi.list(), departmentsApi.list(), designationsApi.list(),
-      rolesApi.list(), userTypesApi.list(),
-    ]).then(async ([employees, units, departments, designations, roles, userTypes]) => {
+      rolesApi.list(),
+    ]).then(async ([employees, units, departments, designations, roles]) => {
       const loadedLabels = {
         businessUnits: new Map(units.map((item) => [String(item.id), item.businessUnit])),
         departments: new Map(departments.map((item) => [String(item.id), item.departmentName])),
         designations: new Map(designations.map((item) => [String(item.id), item.designationName])),
         roles: new Map(roles.map((item) => [String(item.id), item.roleName])),
-        userTypes: new Map(userTypes.map((item) => [String(item.id), item.typeName])),
       }
       const users = await Promise.all(employees.map(loadEmployeeUser))
       if (!active) return
@@ -74,8 +71,6 @@ function UserCreateSelfServiceList() {
       setRows(employees.map((employee, index) => mapEmployeeUserRow(employee, users[index] || {}, loadedLabels)))
       setRoleOptions(roles.filter((item) => String(item.status ?? 1) === '1')
         .map((item) => ({ value: String(item.id), label: item.roleName })))
-      setUserTypeOptions(userTypes.filter((item) => String(item.status ?? 1) === '1')
-        .map((item) => ({ value: String(item.id), label: item.typeName })))
     }).catch((error) => getApiErrorMessage(error, 'Unable to load Employee Users.'))
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
@@ -104,7 +99,7 @@ function UserCreateSelfServiceList() {
           : <ProfileAction onClick={() => setSelectedEmployee(row)} />} />
       {selectedEmployee && (
         <UserCreateSelfServiceModal key={selectedEmployee.ID} open employee={selectedEmployee}
-          roleOptions={roleOptions} userTypeOptions={userTypeOptions}
+          roleOptions={roleOptions}
           readOnly={selectedEmployee.HAS_USER === '1'}
           onClose={() => setSelectedEmployee(null)} onSave={save} />
       )}

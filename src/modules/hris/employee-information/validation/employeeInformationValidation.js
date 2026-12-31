@@ -185,8 +185,6 @@ function validateEducation(rows) {
   return rows.map((row) => {
     const errors = {};
     if (isBlankRow(row)) return errors;
-    required(errors, "EDUCATION_LEVEL_ID", row.EDUCATION_LEVEL_ID, "Education Level");
-    required(errors, "DEGREE_TITLE_ID", row.DEGREE_TITLE_ID, "Degree Title");
     max(errors, "MAJOR_GROUP", row.MAJOR_GROUP, 150, "Major/Group");
     minMax(
       errors,

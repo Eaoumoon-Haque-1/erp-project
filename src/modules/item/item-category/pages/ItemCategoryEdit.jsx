@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { getApiErrorMessage } from '../../../../api/errors'
 import useAuth from '../../../../auth/useAuth'
+import useMenuPermissions from '../../../../auth/useMenuPermissions'
 import FormPage from '../../../../components/shared/FormPage'
 import { showError, showSuccess } from '../../../../components/shared/actionAlerts'
 import { employeesApi } from '../../../hris/employee-information/api/employeeApi'
@@ -24,6 +25,7 @@ function ItemCategoryEdit() {
   const { id } = useParams()
   const navigate = useNavigate()
   const { session } = useAuth()
+  const { canBulkEntry, canView, canList } = useMenuPermissions(listPath)
   const sessionGroupId = String(session?.bgId ?? session?.businessGroupId ?? '').trim()
   const sessionBuId = String(session?.buId ?? session?.businessUnitId ?? '').trim()
 
@@ -139,7 +141,11 @@ function ItemCategoryEdit() {
       const payload = mapItemCategoryToApi(submitValues, originalRecord)
       await itemCategoryApi.update(id, payload)
       showSuccess('Item Category updated successfully!')
-      navigate(listPath)
+      if (canList) {
+        navigate(listPath)
+      } else if (canView) {
+        navigate(`${listPath}/${id}/view`)
+      }
     } catch (err) {
       const msg = getApiErrorMessage(err, 'Unable to update item category.')
       showError(msg)
@@ -163,7 +169,7 @@ function ItemCategoryEdit() {
 
   if (loading) {
     return (
-      <FormPage title={'Edit Item Category'} listTo={listPath} hideCreate hideActions>
+      <FormPage title={'Edit Item Category'} listTo={canList ? listPath : undefined} hideCreate hideActions>
         <div className={'py-12 text-center text-xs text-gray-500'}>
           Loading category data...
         </div>
@@ -174,8 +180,8 @@ function ItemCategoryEdit() {
   return (
     <FormPage
       title={`Edit Item Category: ${values.CATEGORY_NAME || ''}`}
-      listTo={listPath}
-      actions={[{ label: 'Bulk Entry', to: `${listPath}/bulk-create`, variant: 'primary' }]}
+      listTo={canList ? listPath : undefined}
+      actions={canBulkEntry ? [{ label: 'Bulk Entry', to: `${listPath}/bulk-create`, variant: 'primary' }] : []}
       submitLabel={'Update'}
       hideCreate
       hideActions
@@ -192,7 +198,7 @@ function ItemCategoryEdit() {
         onChange={handleChange}
         onSubmit={handleSubmit}
         onReset={handleReset}
-        onCancel={() => navigate(listPath)}
+        onCancel={canList ? () => navigate(listPath) : undefined}
       />
     </FormPage>
   )

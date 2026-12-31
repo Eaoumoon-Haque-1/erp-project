@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getApiErrorMessage } from '../../../../api/errors'
 import useAuth from '../../../../auth/useAuth'
+import useMenuPermissions from '../../../../auth/useMenuPermissions'
 import FormPage from '../../../../components/shared/FormPage'
 import { showError, showSuccess } from '../../../../components/shared/actionAlerts'
 import { businessUnitsApi } from '../../../super-admin/business-unit/api/businessUnitApi'
@@ -21,6 +22,7 @@ const listPath = '/item/item-attribute'
 function ItemAttributeCreate() {
   const navigate = useNavigate()
   const { session } = useAuth()
+  const { canBulkEntry, canList } = useMenuPermissions(listPath)
   const sessionGroupId = String(session?.bgId ?? session?.businessGroupId ?? '').trim()
   const sessionBuId = String(session?.buId ?? session?.businessUnitId ?? '').trim()
   const sessionGroupName = session?.groupName || session?.businessGroupName || ''
@@ -118,7 +120,11 @@ function ItemAttributeCreate() {
       const payload = mapItemAttributeToApi(submitValues)
       await itemAttributeApi.create(payload)
       showSuccess('Item Attribute created successfully!')
-      navigate(listPath)
+      if (canList) {
+        navigate(listPath)
+      } else {
+        handleReset()
+      }
     } catch (err) {
       const msg = getApiErrorMessage(err, 'Unable to create item attribute.')
       showError(msg)
@@ -139,8 +145,8 @@ function ItemAttributeCreate() {
   return (
     <FormPage
       title={'New Item Attribute'}
-      listTo={listPath}
-      actions={[{ label: 'Bulk Entry', to: `${listPath}/bulk-create`, variant: 'primary' }]}
+      listTo={canList ? listPath : undefined}
+      actions={canBulkEntry ? [{ label: 'Bulk Entry', to: `${listPath}/bulk-create`, variant: 'primary' }] : []}
       submitLabel={'Save'}
       hideCreate
       hideActions
@@ -155,7 +161,7 @@ function ItemAttributeCreate() {
         onChange={handleChange}
         onSubmit={handleSubmit}
         onReset={handleReset}
-        onCancel={() => navigate(listPath)}
+        onCancel={canList ? () => navigate(listPath) : undefined}
       />
     </FormPage>
   )

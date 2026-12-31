@@ -1,6 +1,7 @@
 /** @file API-backed Office Calendar list page. */
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import useAuth from '../../../../auth/useAuth'
 import { getApiErrorMessage } from '../../../../api/errors'
 import ListPage from '../../../../components/shared/ListPage'
 import ListRowActions from '../../../../components/shared/ListRowActions'
@@ -37,6 +38,11 @@ const columns = [
 
 function OfficeCalendarList() {
   const navigate = useNavigate()
+  const { session } = useAuth()
+  const isAdmin = session?.isAdmin !== false
+  const sessionBgId = String(session?.bgId ?? session?.businessGroupId ?? '').trim()
+  const sessionBuId = String(session?.buId ?? session?.businessUnitId ?? '').trim()
+
   const [rows, setRows] = useState([])
   const [references, setReferences] = useState({
     businessUnitNames: new Map(),
@@ -46,12 +52,47 @@ function OfficeCalendarList() {
   const [message, setMessage] = useState('')
 
   useEffect(() => {
+    if (!isAdmin && (!sessionBgId || !sessionBuId)) {
+      setRows([])
+      setLoading(false)
+      return undefined
+    }
+
     let active = true
-    Promise.all([officeCalendarsApi.list(), loadOfficeCalendarReferences()])
+    setLoading(true)
+    Promise.all([
+      officeCalendarsApi.list(isAdmin ? { scoped: true } : { scoped: true, bgId: sessionBgId, buId: sessionBuId }),
+      loadOfficeCalendarReferences(),
+    ])
       .then(([records, loadedReferences]) => {
         if (!active) return
-        setReferences(loadedReferences)
-        setRows(records.map((record) => mapOfficeCalendarFromApi(
+        const allowedUnitIds = new Set(
+          (loadedReferences.businessUnits ?? [])
+            .filter(
+              (unit) =>
+                isAdmin
+                || (String(unit.bgId ?? '') === sessionBgId
+                  && String(unit.id ?? '') === sessionBuId),
+            )
+            .map((unit) => String(unit.id)),
+        )
+        const scopedUnitNames = new Map(
+          [...(loadedReferences.businessUnitNames ?? [])].filter(([id]) =>
+            allowedUnitIds.has(String(id)),
+          ),
+        )
+        setReferences({
+          ...loadedReferences,
+          businessUnitNames: scopedUnitNames,
+        })
+        const rawRecords = Array.isArray(records) ? records : []
+        const scopedRecords = isAdmin
+          ? rawRecords
+          : rawRecords.filter((record) =>
+              (!record.bgId || String(record.bgId) === sessionBgId)
+              && allowedUnitIds.has(String(record.buId ?? '')),
+            )
+        setRows(scopedRecords.map((record) => mapOfficeCalendarFromApi(
           record,
           loadedReferences.businessUnitNames,
           loadedReferences.eventTypeNames,
@@ -64,7 +105,7 @@ function OfficeCalendarList() {
         if (active) setLoading(false)
       })
     return () => { active = false }
-  }, [])
+  }, [isAdmin, sessionBgId, sessionBuId])
 
   const filters = useMemo(() => [
     {

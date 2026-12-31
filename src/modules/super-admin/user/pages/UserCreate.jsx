@@ -30,11 +30,6 @@ import {
   syncEmployeeHistoryRows,
 } from '../data/userEmployeeHistory'
 import {
-  filterUserTypesByBusinessUnit,
-  isUserTypeAvailableForBusinessUnit,
-  loadUserTypeBusinessUnitOptions,
-} from '../data/userTypeBusinessUnitOptions'
-import {
   USER_TABLE,
   createInitialUserValues,
   getConfirmPasswordError,
@@ -83,8 +78,6 @@ function UserCreate({ fixedBusinessContext = false, title = 'User Create' }) {
   const [autoMainBusinessUnitId, setAutoMainBusinessUnitId] = useState(
     sessionBusinessUnitId,
   )
-  const [userTypeOptions, setUserTypeOptions] = useState([])
-  const [userTypesLoading, setUserTypesLoading] = useState(true)
   const [message, setMessage] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const {
@@ -99,14 +92,12 @@ function UserCreate({ fixedBusinessContext = false, title = 'User Create' }) {
     let active = true
     const empParams = authBgId && authBuId ? { bgId: authBgId, buId: authBuId } : undefined
     Promise.all([
-      loadUserTypeBusinessUnitOptions().catch(() => []),
       employeesApi.list(empParams),
       userAssignmentsApi.getActiveEmployeeAssignments().catch(() => []),
       usersApi.list().catch(() => []),
     ])
-      .then(([userTypes, employees, assignments, allUsers]) => {
+      .then(([employees, assignments, allUsers]) => {
         if (!active) return
-        setUserTypeOptions(userTypes)
         setEmployeeOptions(
           mapEmployeeOptions(employees, { bgId: authBgId, buId: authBuId }),
         )
@@ -122,7 +113,6 @@ function UserCreate({ fixedBusinessContext = false, title = 'User Create' }) {
       })
       .finally(() => {
         if (active) {
-          setUserTypesLoading(false)
           setEmployeesLoading(false)
         }
       })
@@ -202,16 +192,18 @@ function UserCreate({ fixedBusinessContext = false, title = 'User Create' }) {
           ? nextValue
           : values.TO_DATE
 
+    if ((name === 'DATA_PERMISSION' || name === 'STATUS') && values.IS_ADMIN !== 'false') {
+      return
+    }
+
     setValues((current) => ({
       ...current,
       [name]: nextValue,
+      ...(name === 'IS_ADMIN' && nextValue === 'true'
+        ? { DATA_PERMISSION: 'All Data', STATUS: '1' }
+        : {}),
       ...(name === 'BG_ID' ? { BU_ID: '', ROLE_ID: '' } : {}),
       ...(name === 'BU_ID' ? { ROLE_ID: '' } : {}),
-      ...(name === 'BG_ID' || (name === 'BU_ID' && !isUserTypeAvailableForBusinessUnit(
-        userTypeOptions,
-        current.USER_TYPE_ID,
-        nextValue,
-      )) ? { USER_TYPE_ID: '' } : {}),
       ...(name === 'FROM_DATE' && !current.TO_DATE
         ? { TO_DATE: getUserValidityToDate(nextValue) }
         : {}),
@@ -271,6 +263,9 @@ function UserCreate({ fixedBusinessContext = false, title = 'User Create' }) {
     if (name === 'STATUS') {
       setEmployeeRows((current) => applyUserStatusToEmployeeRows(current, nextValue))
     }
+    if (name === 'IS_ADMIN' && nextValue === 'true') {
+      setEmployeeRows((current) => applyUserStatusToEmployeeRows(current, '1'))
+    }
     const nextPassword = name === 'PASSWORD' ? nextValue : values.PASSWORD
     const nextConfirmPassword = name === 'CONFIRM_PASSWORD' ? nextValue : values.CONFIRM_PASSWORD
     setErrors((current) => ({
@@ -292,12 +287,10 @@ function UserCreate({ fixedBusinessContext = false, title = 'User Create' }) {
         : {}),
       ...(name === 'BG_ID' ? { BU_ID: undefined, ROLE_ID: undefined } : {}),
       ...(name === 'BU_ID' ? { ROLE_ID: undefined } : {}),
-      ...((name === 'BG_ID' || name === 'BU_ID') ? { USER_TYPE_ID: undefined } : {}),
       ...((name === 'FROM_DATE' || name === 'TO_DATE') ? { FROM_DATE: undefined, TO_DATE: undefined } : {}),
     }))
   }
 
-  const visibleUserTypeOptions = filterUserTypesByBusinessUnit(userTypeOptions, values.BU_ID)
   const selectedEmployee =
     employeeRows.find((row) => row.IS_CURRENT === '1') ||
     (values.EMPLOYEE_ID
@@ -361,8 +354,9 @@ function UserCreate({ fixedBusinessContext = false, title = 'User Create' }) {
         validFromDate: 'FROM_DATE',
         validToDate: 'TO_DATE',
         roleId: 'ROLE_ID',
-        userTypeId: 'USER_TYPE_ID',
         androidId: 'ANDROID_ID',
+        dataPermission: 'DATA_PERMISSION',
+        isAdmin: 'IS_ADMIN',
         employeeId: 'EMPLOYEE_ID',
         deptId: 'ASSIGNMENTS',
         desigId: 'ASSIGNMENTS',
@@ -400,8 +394,6 @@ function UserCreate({ fixedBusinessContext = false, title = 'User Create' }) {
         businessUnitOptions={businessUnitOptions}
         roleOptions={roleOptions}
         rolesLoading={rolesLoading}
-        userTypeOptions={visibleUserTypeOptions}
-        userTypesLoading={userTypesLoading}
         employeeOptions={employeeOptions}
         employeesLoading={employeesLoading}
         employeeDisplayValue={selectedEmployee?.DISPLAY_NAME || selectedEmployee?.label || ''}

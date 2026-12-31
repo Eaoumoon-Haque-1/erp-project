@@ -1,6 +1,7 @@
 /** @file API-backed Office Calendar create page. */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import useAuth from '../../../../auth/useAuth'
 import { applyApiFormErrors, getApiErrorMessage } from '../../../../api/errors'
 import FormPage from '../../../../components/shared/FormPage'
 import { officeCalendarsApi } from '../api/officeCalendarApi'
@@ -21,8 +22,16 @@ import {
 const listPath = '/hris/attendance-settings/office-calendar'
 function OfficeCalendarCreate() {
   const navigate = useNavigate()
-  const businessUnitRef = useRef(null)
-  const [values, setValues] = useState(createInitialOfficeCalendarValues)
+  const { session } = useAuth()
+  const sessionBgId = String(session?.bgId ?? session?.businessGroupId ?? '').trim()
+  const sessionBuId = String(session?.buId ?? session?.businessUnitId ?? '').trim()
+  const yearRef = useRef(null)
+  const [values, setValues] = useState(() =>
+    createInitialOfficeCalendarValues({
+      BG_ID: sessionBgId,
+      BU_ID: sessionBuId ? [sessionBuId] : [],
+    }),
+  )
   const [rows, setRows] = useState([])
   const [errors, setErrors] = useState({})
   const [rowErrors, setRowErrors] = useState({})
@@ -32,8 +41,17 @@ function OfficeCalendarCreate() {
   const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
+    setValues((current) => ({
+      ...current,
+      BG_ID: sessionBgId || current.BG_ID,
+      BU_ID: sessionBuId ? [sessionBuId] : current.BU_ID,
+    }))
+  }, [sessionBgId, sessionBuId])
+
+  useEffect(() => {
     let active = true
-    loadOfficeCalendarReferences()
+    setReferencesLoading(true)
+    loadOfficeCalendarReferences({ bgId: sessionBgId, buId: sessionBuId })
       .then((references) => {
         if (!active) return
         setReferences(references)
@@ -46,7 +64,7 @@ function OfficeCalendarCreate() {
         if (active) setReferencesLoading(false)
       })
     return () => { active = false }
-  }, [])
+  }, [sessionBgId, sessionBuId])
 
   const eventTypeOptions = useMemo(
     () => getOfficeCalendarEventTypeOptions(references, values.BU_ID),
@@ -74,19 +92,6 @@ function OfficeCalendarCreate() {
     }))
   }
 
-  const handleBusinessUnitChange = (name, nextValue) => {
-    setValues((current) => ({ ...current, [name]: nextValue }))
-    const allowedEventIds = new Set(
-      getOfficeCalendarEventTypeOptions(references, nextValue).map((option) => option.value),
-    )
-    setRows((current) => current.map((row) => (
-      row.EVENT_TYPE_ID && !allowedEventIds.has(String(row.EVENT_TYPE_ID))
-        ? { ...row, EVENT_TYPE_ID: '' }
-        : row
-    )))
-    setErrors((current) => ({ ...current, [name]: undefined }))
-  }
-
   const handleRowChange = (date, field, value) => {
     setRows((current) => current.map((row) =>
       row.CALENDER_DATE === date ? { ...row, [field]: value } : row,
@@ -99,7 +104,14 @@ function OfficeCalendarCreate() {
 
   const handleSubmit = async (event) => {
     event.preventDefault()
-    const result = validateOfficeCalendar(values, rows)
+    const scopedValues = {
+      ...values,
+      BG_ID: sessionBgId || values.BG_ID,
+      BU_ID: sessionBuId ? [sessionBuId] : values.BU_ID,
+    }
+    const result = validateOfficeCalendar(scopedValues, rows, {
+      requireBusinessUnit: false,
+    })
     setValues(result.values)
     setRows(result.rows)
     setErrors(result.errors)
@@ -121,11 +133,16 @@ function OfficeCalendarCreate() {
   }
 
   const handleReset = () => {
-    setValues(createInitialOfficeCalendarValues())
+    setValues(
+      createInitialOfficeCalendarValues({
+        BG_ID: sessionBgId,
+        BU_ID: sessionBuId ? [sessionBuId] : [],
+      }),
+    )
     setRows([])
     setErrors({})
     setRowErrors({})
-    requestAnimationFrame(() => businessUnitRef.current?.focus())
+    requestAnimationFrame(() => yearRef.current?.focus())
   }
 
   return (
@@ -143,12 +160,12 @@ function OfficeCalendarCreate() {
         errors={errors}
         rowErrors={rowErrors}
         businessUnitOptions={businessUnitOptions}
+        showBusinessUnit={false}
         months={officeCalendarMonthOptions}
         eventTypes={eventTypeOptions}
         referencesLoading={referencesLoading}
-        businessUnitRef={businessUnitRef}
+        yearRef={yearRef}
         onChange={handleChange}
-        onBusinessUnitChange={handleBusinessUnitChange}
         onRowChange={handleRowChange}
       />
     </FormPage>

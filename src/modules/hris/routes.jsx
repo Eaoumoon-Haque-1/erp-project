@@ -69,10 +69,12 @@ import ShiftView from "./shift/pages/ShiftView";
 // import AssignEmplBuUserList from "./assign-empl-bu-user/pages/AssignEmplBuUserList";
 // import AssignEmplBuUserCreate from "./assign-empl-bu-user/pages/AssignEmplBuUserCreate";
 import WifiInformationList from "./wifi-information/pages/WifiInformationList";
+import WifiInformationBulkCreate from "./wifi-information/pages/WifiInformationBulkCreate";
 import WifiInformationCreate from "./wifi-information/pages/WifiInformationCreate";
 import WifiInformationEdit from "./wifi-information/pages/WifiInformationEdit";
 import WifiInformationView from "./wifi-information/pages/WifiInformationView";
 import GpsInformationList from "./gps-information/pages/GpsInformationList";
+import GpsInformationBulkCreate from "./gps-information/pages/GpsInformationBulkCreate";
 import GpsInformationCreate from "./gps-information/pages/GpsInformationCreate";
 import GpsInformationEdit from "./gps-information/pages/GpsInformationEdit";
 import GpsInformationView from "./gps-information/pages/GpsInformationView";
@@ -319,6 +321,10 @@ export const hrisRoutes = [
     element: <WifiInformationCreate />,
   },
   {
+    path: "hris/attendance-settings/wifi-information/bulk-create",
+    element: <WifiInformationBulkCreate />,
+  },
+  {
     path: "hris/attendance-settings/wifi-information/:wifiInformationId/edit",
     element: <WifiInformationEdit />,
   },
@@ -333,6 +339,10 @@ export const hrisRoutes = [
   {
     path: "hris/attendance-settings/gps-information/create",
     element: <GpsInformationCreate />,
+  },
+  {
+    path: "hris/attendance-settings/gps-information/bulk-create",
+    element: <GpsInformationBulkCreate />,
   },
   {
     path: "hris/attendance-settings/gps-information/:gpsInformationId/edit",

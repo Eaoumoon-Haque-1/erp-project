@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { getApiErrorMessage } from '../../../../api/errors'
+import useMenuPermissions from '../../../../auth/useMenuPermissions'
 import FormPage from '../../../../components/shared/FormPage'
 import { showError } from '../../../../components/shared/actionAlerts'
 import { employeesApi } from '../../../hris/employee-information/api/employeeApi'
@@ -18,6 +19,7 @@ const listPath = '/item/item-attribute'
 function ItemAttributeView() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const { canBulkEntry, canEdit, canList } = useMenuPermissions(listPath)
 
   const [values, setValues] = useState(initialItemAttributeValues)
   const [auditLog, setAuditLog] = useState(null)
@@ -74,7 +76,7 @@ function ItemAttributeView() {
 
   if (loading) {
     return (
-      <FormPage title={'View Item Attribute'} listTo={listPath} hideCreate hideActions>
+      <FormPage title={'View Item Attribute'} listTo={canList ? listPath : undefined} hideCreate hideActions>
         <div className={'py-12 text-center text-xs text-gray-500'}>
           Loading attribute data...
         </div>
@@ -85,8 +87,8 @@ function ItemAttributeView() {
   return (
     <FormPage
       title={`Item Attribute: ${values.ATTRIBUTE_NAME || ''}`}
-      listTo={listPath}
-      actions={[{ label: 'Bulk Entry', to: `${listPath}/bulk-create`, variant: 'primary' }]}
+      listTo={canList ? listPath : undefined}
+      actions={canBulkEntry ? [{ label: 'Bulk Entry', to: `${listPath}/bulk-create`, variant: 'primary' }] : []}
       hideCreate
       hideActions
     >
@@ -94,8 +96,8 @@ function ItemAttributeView() {
         values={values}
         auditLog={auditLog}
         readOnly={true}
-        onEdit={() => navigate(`${listPath}/${id}/edit`)}
-        onCancel={() => navigate(listPath)}
+        onEdit={canEdit ? () => navigate(`${listPath}/${id}/edit`) : undefined}
+        onCancel={canList ? () => navigate(listPath) : undefined}
       />
     </FormPage>
   )

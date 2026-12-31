@@ -1,19 +1,21 @@
-﻿/**
- * @file Create-page controller for Create Menu.
- * Sections: controlled state/refs, change handlers, validation submit/reset, and form-page composition.
- * Future create API calls belong here; keep field markup in the matching form component.
+/**
+ * @file Create Menu Create page with repeatable Menu Permission block (mirrors HrLookupTypeCreate).
  */
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { permissionsApi } from '../../menu-permission/api/menuPermissionApi'
+import { getApiErrorMessage } from '../../../../api/errors'
+import FormPage from '../../../../components/shared/FormPage'
+import { showError, showSuccess } from '../../../../components/shared/actionAlerts'
+import { getNextSortOrder } from '../../../../utils/sortOrder'
 import { modulesApi } from '../../module/api/moduleApi'
 import { menusApi } from '../api/menuApi'
-import { applyApiFormErrors, getApiErrorMessage } from '../../../../api/errors'
-import FormPage from '../../../../components/shared/FormPage'
-import { getNextSortOrder } from '../../../../utils/sortOrder'
 import CreateMenuForm from '../components/CreateMenuForm'
 import { mapMenuToApi } from '../data/menuApiMapper'
-import { MENU_TABLE, initialMenuValues, validateMenu } from '../validation/createMenuValidation'
+import {
+  createInitialMenuPermissionRow,
+  initialMenuValues,
+  validateMenu,
+} from '../validation/createMenuValidation'
 
 const listPath = '/super-admin/menu-creation/create-menu'
 
@@ -21,150 +23,197 @@ function CreateMenuCreate() {
   const navigate = useNavigate()
   const menuNameRef = useRef(null)
   const [values, setValues] = useState(initialMenuValues)
+  const [permissionRows, setPermissionRows] = useState(() => [
+    createInitialMenuPermissionRow({}, 1),
+  ])
   const [errors, setErrors] = useState({})
   const [moduleOptions, setModuleOptions] = useState([])
   const [parentMenuOptions, setParentMenuOptions] = useState([])
-  const [permissionOptions, setPermissionOptions] = useState([])
-  const [existingMenus, setExistingMenus] = useState([])
-  const [message, setMessage] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [autoSortOrder, setAutoSortOrder] = useState('1')
 
   useEffect(() => {
     let active = true
-    Promise.all([modulesApi.list(), menusApi.list()])
-      .then(([modules, menus]) => {
-        if (active) {
-          setExistingMenus(menus)
-          setValues((current) => ({
-            ...current,
-            SORT_ORDER: getNextSortOrder(menus),
-          }))
-          setModuleOptions(
-            modules
-              .filter((module) => Number(module.status ?? 1) === 1)
-              .map((module) => ({
-                value: String(module.id),
-                label: module.moduleName,
-              })),
-          )
+    Promise.all([
+      modulesApi.list(),
+      menusApi.getNextCode().catch(() => null),
+      menusApi.list().catch(() => []),
+    ])
+      .then(([modules, nextCodeRes, menus]) => {
+        if (!active) return
+        setModuleOptions(
+          (Array.isArray(modules) ? modules : [])
+            .filter((module) => Number(module.status ?? 1) === 1)
+            .map((module) => ({
+              value: String(module.id),
+              label: module.moduleName,
+            })),
+        )
+
+        let computedSortOrder = '1'
+        if (nextCodeRes?.nextSortOrder != null) {
+          computedSortOrder = String(Number(nextCodeRes.nextSortOrder))
+        } else if (Array.isArray(menus) && menus.length > 0) {
+          computedSortOrder = getNextSortOrder(menus)
         }
+        setAutoSortOrder(computedSortOrder)
+        setValues((prev) => ({
+          ...prev,
+          SORT_ORDER: computedSortOrder,
+        }))
       })
-      .catch((error) => {
-        if (active) setMessage(getApiErrorMessage(error, 'Unable to load Modules.'))
+      .catch((err) => {
+        if (active) showError(getApiErrorMessage(err, 'Unable to load menu options.'))
       })
     return () => {
       active = false
     }
   }, [])
 
-  const loadModuleDependencies = async (moduleId) => {
+  const loadModuleDependencies = useCallback(async (moduleId) => {
     if (!moduleId) {
       setParentMenuOptions([])
-      setPermissionOptions([])
       return
     }
     try {
-      const [menus, permissions] = await Promise.all([
+      const [menus, nextCodeRes] = await Promise.all([
         menusApi.listByModule(moduleId),
-        permissionsApi.listByModule(moduleId),
+        menusApi.getNextCode(moduleId).catch(() => null),
       ])
       setParentMenuOptions(
-        menus
-          .filter((menu) => Number(menu.isParent) === 1 && Number(menu.status ?? 1) === 1)
-          .map((menu) => ({
-            value: String(menu.id),
-            label: menu.menuName,
-          })),
+        (Array.isArray(menus) ? menus : [])
+          .filter((menu) => (
+            (Number(menu.isParent) === 1 || Number(menu.isTopMenu) === 1)
+            && Number(menu.status ?? 1) === 1
+          ))
+          .map((menu) => ({ value: String(menu.id), label: menu.menuName })),
       )
-      setPermissionOptions(
-        permissions
-          .filter((permission) => Number(permission.status ?? 1) === 1)
-          .map((permission) => ({
-            value: String(permission.id),
-            label: permission.permissionName,
-          })),
-      )
-    } catch (error) {
-      setMessage(
-        getApiErrorMessage(error, 'Unable to load Menu dependencies.'),
-      )
+      if (nextCodeRes?.nextSortOrder != null) {
+        const nextStr = String(Number(nextCodeRes.nextSortOrder))
+        setAutoSortOrder(nextStr)
+        setValues((prev) => ({ ...prev, SORT_ORDER: nextStr }))
+      }
+    } catch (err) {
+      showError(getApiErrorMessage(err, 'Unable to load module dependencies.'))
     }
-  }
+  }, [])
 
-  const handleChange = (event) => {
-    const { name, type, value, checked } = event.target
-    const nextValue = type === 'checkbox' ? (checked ? '1' : '0') : value
-    setValues((current) => ({
-      ...current,
-      [name]: nextValue,
-      ...(name === 'MODULE_ID'
-        ? { PARENT_MENU_ID: '', PERMISSION_ID: [] }
+  const handleChange = (field, value) => {
+    setValues((prev) => ({
+      ...prev,
+      [field]: value,
+      ...(field === 'MODULE_ID'
+        ? { PARENT_MENU_ID: '' }
         : {}),
-      ...(name === 'IS_TOP_MENU' && nextValue === '1'
+      ...(field === 'IS_TOP_MENU' && value === '1'
         ? {
-            IS_PARENT: '0',
+            IS_PARENT: '1',
             PARENT_MENU_ID: '',
-            MODULE_ID: '',
-            PERMISSION_ID: [],
             ROUTE_NAME: '#',
           }
         : {}),
-      ...(name === 'IS_TOP_MENU' && nextValue === '0'
-        ? { ROUTE_NAME: '' }
+      ...(field === 'IS_TOP_MENU' && value === '0'
+        ? { IS_PARENT: '0', ROUTE_NAME: '' }
         : {}),
     }))
-    setErrors((current) => ({
+
+    setErrors((prev) => {
+      const copy = { ...prev }
+      delete copy[field]
+      if (field === 'MODULE_ID') {
+        delete copy.PARENT_MENU_ID
+      }
+      if (field === 'IS_TOP_MENU') {
+        delete copy.IS_PARENT
+        delete copy.PARENT_MENU_ID
+        delete copy.ROUTE_NAME
+        delete copy.PERMISSIONS
+        delete copy.subRows
+      }
+      return copy
+    })
+
+    if (field === 'MODULE_ID') {
+      loadModuleDependencies(value)
+    } else if (field === 'IS_TOP_MENU' && value === '0' && values.MODULE_ID) {
+      loadModuleDependencies(values.MODULE_ID)
+    }
+  }
+
+  const handleRowChange = (rowId, field, value) => {
+    setPermissionRows((current) =>
+      current.map((row) => (row._ROW_ID === rowId ? { ...row, [field]: value } : row)),
+    )
+    setErrors((current) => {
+      if (!current.subRows?.[rowId]?.[field]) return current
+      const rowErrors = { ...current.subRows[rowId] }
+      delete rowErrors[field]
+      const nextSubRows = { ...current.subRows, [rowId]: rowErrors }
+      if (Object.keys(rowErrors).length === 0) {
+        delete nextSubRows[rowId]
+      }
+      return { ...current, subRows: nextSubRows }
+    })
+  }
+
+  const handleAddRow = () => {
+    setPermissionRows((current) => [
       ...current,
-      [name]: undefined,
-      ...(name === 'MODULE_ID'
-        ? { PARENT_MENU_ID: undefined, PERMISSION_ID: undefined }
-        : {}),
-      ...(name === 'IS_TOP_MENU'
-        ? {
-            IS_PARENT: undefined,
-            PARENT_MENU_ID: undefined,
-            MODULE_ID: undefined,
-            PERMISSION_ID: undefined,
-            ROUTE_NAME: undefined,
-          }
-        : {}),
-    }))
-    if (name === 'MODULE_ID') loadModuleDependencies(nextValue)
+      createInitialMenuPermissionRow({}, current.length + 1),
+    ])
+    setErrors((current) => {
+      if (!current.PERMISSIONS) return current
+      const copy = { ...current }
+      delete copy.PERMISSIONS
+      return copy
+    })
   }
 
-  const handlePermissionChange = (name, value) => {
-    setValues((current) => ({ ...current, [name]: value }))
-    setErrors((current) => ({ ...current, [name]: undefined }))
+  const handleRemoveRow = (row) => {
+    setPermissionRows((current) =>
+      current
+        .filter((item) => item._ROW_ID !== row._ROW_ID)
+        .map((item, idx) => ({ ...item, SORT_ORDER: String(idx + 1) })),
+    )
+    setErrors((current) => {
+      if (!current.subRows?.[row._ROW_ID]) return current
+      const nextSubRows = { ...current.subRows }
+      delete nextSubRows[row._ROW_ID]
+      return { ...current, subRows: nextSubRows }
+    })
   }
 
-  const handleSubmit = async (event) => {
-    event.preventDefault()
-    const existingMenuNames = existingMenus
-      .filter((menu) => String(menu.moduleId ?? '') === String(values.MODULE_ID ?? ''))
-      .map((menu) => menu.menuName)
-    const result = validateMenu(values, existingMenuNames)
-    setValues(result.values)
-    setErrors(result.errors)
+  const handleReorderRows = (fromIndex, toIndex) => {
+    setPermissionRows((current) => {
+      const updated = [...current]
+      const [moved] = updated.splice(fromIndex, 1)
+      updated.splice(toIndex, 0, moved)
+      return updated.map((row, idx) => ({
+        ...row,
+        SORT_ORDER: String(idx + 1),
+      }))
+    })
+  }
 
-    if (!result.isValid) {
-      requestAnimationFrame(() => document.querySelector('[aria-invalid=true]')?.focus())
+  const handleSubmit = async (e) => {
+    e?.preventDefault?.()
+    const validation = validateMenu(values, [], permissionRows)
+    setValues(validation.values)
+    setPermissionRows(validation.rows ?? permissionRows)
+    if (!validation.isValid) {
+      setErrors(validation.errors)
+      requestAnimationFrame(() => document.querySelector('[aria-invalid="true"]')?.focus())
       return
     }
+    setErrors({})
 
     setSubmitting(true)
-    setMessage('')
     try {
-      await menusApi.create(mapMenuToApi(result.values))
+      await menusApi.create(mapMenuToApi(validation.values, validation.rows))
+      showSuccess('Menu created successfully.')
       navigate(listPath)
-    } catch (error) {
-      setMessage(applyApiFormErrors(error, setErrors, 'Unable to create Menu.', {
-        menuName: 'MENU_NAME',
-        moduleId: 'MODULE_ID',
-        parentMenuId: 'PARENT_MENU_ID',
-        permissionId: 'PERMISSION_ID',
-        routeName: 'ROUTE_NAME',
-        sortOrder: 'SORT_ORDER',
-      }))
+    } catch (err) {
+      showError(getApiErrorMessage(err, 'Unable to create menu.'))
     } finally {
       setSubmitting(false)
     }
@@ -173,15 +222,43 @@ function CreateMenuCreate() {
   const handleReset = () => {
     setValues({
       ...initialMenuValues,
-      SORT_ORDER: getNextSortOrder(existingMenus),
+      SORT_ORDER: autoSortOrder,
     })
+    setPermissionRows([createInitialMenuPermissionRow({}, 1)])
+    setParentMenuOptions([])
     setErrors({})
     requestAnimationFrame(() => menuNameRef.current?.focus())
   }
 
   return (
-    <FormPage title={'Create Menu'} listTo={listPath} tableName={MENU_TABLE} onSubmit={handleSubmit} onReset={handleReset} message={message} submitting={submitting}>
-      <CreateMenuForm values={values} errors={errors} menuNameRef={menuNameRef} moduleOptions={moduleOptions} parentMenuOptions={parentMenuOptions} permissionOptions={permissionOptions} onChange={handleChange} onPermissionChange={handlePermissionChange} />
+    <FormPage
+      title={'Create Menu'}
+      subtitle={'Define a new menu, route, permissions, and sort order'}
+      backTo={listPath}
+      backLabel={'Back to List'}
+      actions={[{ label: 'Bulk Entry', to: `${listPath}/bulk-create`, variant: 'primary' }]}
+      hideCreate={true}
+      hideActions={true}
+    >
+      <CreateMenuForm
+        values={values}
+        errors={errors}
+        permissionRows={permissionRows}
+        moduleOptions={moduleOptions}
+        parentMenuOptions={parentMenuOptions}
+        submitting={submitting}
+        readOnly={false}
+        isEdit={false}
+        menuNameRef={menuNameRef}
+        onChange={handleChange}
+        onRowChange={handleRowChange}
+        onAddRow={handleAddRow}
+        onRemoveRow={handleRemoveRow}
+        onReorderRows={handleReorderRows}
+        onSubmit={handleSubmit}
+        onReset={handleReset}
+        onCancel={() => navigate(listPath)}
+      />
     </FormPage>
   )
 }

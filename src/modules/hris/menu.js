@@ -11,13 +11,15 @@ export const hrisMenu = [
     key: "hris",
     children: [
       {
-        label: "HRIS Global Settings",
+        label: "Global Settings",
         key: "hr-global-settings",
-        path: "/hris/employee-settings/hr-global-settings",
+        path: "/hris/employee-settings/hr-global-settings/setup-data",
+        aliases: ["/hris/employee-settings/hr-global-settings"],
       },
       {
         label: "Employee Settings",
         key: "employee-settings",
+        hidden: true,
         children: [
           {
             label: "Department",
@@ -60,6 +62,7 @@ export const hrisMenu = [
       {
         label: "HR Lookup Settings",
         key: "hr-lookup-settings",
+        hidden: true,
         children: [
           {
             label: "HR Lookup Type",
@@ -76,6 +79,7 @@ export const hrisMenu = [
             label: "Leave Type",
             key: "leave-type",
             path: "/hris/leave-settings/leave-type",
+            hidden: true,
           },
           {
             label: "Leave Allocation",

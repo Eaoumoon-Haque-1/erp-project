@@ -3,10 +3,17 @@ import { businessUnitsApi } from '../../../super-admin/business-unit/api/busines
 import { hrLookupTypesApi } from '../../hr-lookup-type/api/hrLookupTypeApi'
 import { hrLookupValuesApi } from '../../hr-lookup-value/api/hrLookupValueApi'
 
+const EVENT_TYPE_CODE = 'AET'
+
 const normalized = (value) => String(value ?? '').toLowerCase().replace(/[^a-z0-9]/g, '')
 
+function isEventLookupTypeCode(type) {
+  return String(type?.typeCode ?? type?.code ?? '').trim().toUpperCase() === EVENT_TYPE_CODE
+}
+
 function isCalendarEventType(type) {
-  const names = [normalized(type.typeName), normalized(type.typeCode ?? type.code)]
+  if (isEventLookupTypeCode(type)) return true
+  const names = [normalized(type?.typeName), normalized(type?.typeCode ?? type?.code)]
   return names.some((name) => (
     name === 'eventtype'
     || name.includes('calendarevent')
@@ -15,10 +22,17 @@ function isCalendarEventType(type) {
   ))
 }
 
+function sortLookupValues(values = []) {
+  return [...values].sort((a, b) => (
+    Number(a.sortOrder ?? 0) - Number(b.sortOrder ?? 0)
+    || Number(a.id ?? 0) - Number(b.id ?? 0)
+  ))
+}
+
 /**
- * Return active calendar-event values belonging to the Business Group(s) of
- * the selected Business Units. Existing values can be included while editing
- * even when they have since been made inactive.
+ * Return active Event Type values (from hr_lookup_type type_code = 'AET' -> hr_lookup_value)
+ * matching the selected Business Unit(s) or Business Group(s), falling back to session scope
+ * so the dropdown is populated before a Business Unit is chosen on the create form.
  */
 export function getOfficeCalendarEventTypeOptions(
   references,
@@ -27,38 +41,109 @@ export function getOfficeCalendarEventTypeOptions(
 ) {
   if (!references) return []
 
-  const selectedUnitIds = new Set(selectedBusinessUnitIds.map(String))
-  const selectedGroupIds = new Set(
-    references.businessUnits
-      .filter((unit) => selectedUnitIds.has(String(unit.id)))
-      .map((unit) => String(unit.bgId ?? ''))
+  const unitList = Array.isArray(selectedBusinessUnitIds)
+    ? selectedBusinessUnitIds
+    : selectedBusinessUnitIds
+      ? [selectedBusinessUnitIds]
+      : []
+  const selectedUnitIds = new Set(unitList.map(String).filter(Boolean))
+  const includedIds = new Set(
+    (Array.isArray(includeValueIds) ? includeValueIds : [includeValueIds])
+      .map(String)
       .filter(Boolean),
   )
-  const includedIds = new Set(includeValueIds.map(String))
 
-  return references.eventTypes
-    .filter((value) => selectedGroupIds.has(String(value.bgId ?? '')))
-    .filter((value) => String(value.status ?? 1) === '1' || includedIds.has(String(value.id)))
-    .map((value) => ({
-      value: String(value.id),
-      label: value.value,
-    }))
+  const candidates = references.eventTypes.filter(
+    (value) => String(value.status ?? 1) === '1' || includedIds.has(String(value.id)),
+  )
+
+  let scoped = []
+  if (selectedUnitIds.size > 0) {
+    const buExact = candidates.filter((value) => selectedUnitIds.has(String(value.buId ?? '')))
+    if (buExact.length > 0) {
+      scoped = buExact
+    } else {
+      const selectedGroupIds = new Set(
+        references.businessUnits
+          .filter((unit) => selectedUnitIds.has(String(unit.id)))
+          .map((unit) => String(unit.bgId ?? ''))
+          .filter(Boolean),
+      )
+      scoped = candidates.filter((value) => selectedGroupIds.has(String(value.bgId ?? '')))
+    }
+  } else {
+    const byDefaultBu = references.defaultBuId
+      ? candidates.filter((value) => String(value.buId ?? '') === String(references.defaultBuId))
+      : []
+    const byDefaultBg = references.defaultBgId
+      ? candidates.filter((value) => String(value.bgId ?? '') === String(references.defaultBgId))
+      : []
+    scoped = byDefaultBu.length > 0
+      ? byDefaultBu
+      : byDefaultBg.length > 0
+        ? byDefaultBg
+        : candidates
+  }
+
+  const deduped = new Map()
+  for (const value of sortLookupValues(scoped)) {
+    const key = String(value.id)
+    if (!deduped.has(key)) {
+      deduped.set(key, {
+        value: key,
+        label: value.value,
+      })
+    }
+  }
+  return Array.from(deduped.values())
 }
 
-export async function loadOfficeCalendarReferences() {
-  const [businessUnits, lookupTypes] = await Promise.all([
+export async function loadOfficeCalendarReferences(options = {}) {
+  const hasBgScope = Object.prototype.hasOwnProperty.call(options, 'bgId')
+  const cleanBgId = String(options.bgId ?? '').trim()
+  const cleanBuId = String(options.buId ?? '').trim()
+
+  const [rawBusinessUnits, rawLookupTypes] = await Promise.all([
     businessUnitsApi.list(),
     hrLookupTypesApi.list(),
   ])
-  const eventLookupTypes = lookupTypes.filter(isCalendarEventType)
-  const eventTypes = await hrLookupValuesApi.getByTypesForBusinessGroups(
-    eventLookupTypes,
-    businessUnits.map((unit) => unit.bgId),
-    { activeOnly: false },
+
+  const businessUnits = (Array.isArray(rawBusinessUnits) ? rawBusinessUnits : []).filter((unit) => {
+    if (!hasBgScope) return true
+    if (!cleanBgId) return false
+    return String(unit.bgId ?? '') === cleanBgId
+  })
+
+  const lookupTypes = (Array.isArray(rawLookupTypes) ? rawLookupTypes : []).filter(
+    (type) => String(type.status ?? 1) === '1',
   )
-  eventTypes.sort((a, b) => Number(a.sortOrder ?? 0) - Number(b.sortOrder ?? 0))
+
+  const aetTypes = lookupTypes.filter(isEventLookupTypeCode)
+  const allMatchingTypes = aetTypes.length > 0 ? aetTypes : lookupTypes.filter(isCalendarEventType)
+  const scopedTypes = hasBgScope && cleanBgId
+    ? allMatchingTypes.filter((type) => String(type.bgId ?? '') === cleanBgId)
+    : allMatchingTypes
+  const eventLookupTypes = scopedTypes.length > 0 ? scopedTypes : allMatchingTypes
+
+  const valueBatches = await Promise.all(
+    eventLookupTypes.map((type) =>
+      hrLookupValuesApi
+        .list({ typeNameId: type.id })
+        .catch(() => (Array.isArray(type.lookupValues) ? type.lookupValues : [])),
+    ),
+  )
+
+  const eventTypesMap = new Map()
+  valueBatches.flat().forEach((val) => {
+    if (val?.id != null) {
+      eventTypesMap.set(String(val.id), val)
+    }
+  })
+  const eventTypes = sortLookupValues(Array.from(eventTypesMap.values()))
 
   return {
+    defaultBgId: cleanBgId,
+    defaultBuId: cleanBuId,
     businessUnits,
     eventTypes,
     businessUnitOptions: businessUnits

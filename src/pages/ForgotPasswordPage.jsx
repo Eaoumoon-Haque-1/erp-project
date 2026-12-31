@@ -256,7 +256,7 @@ function ForgotPasswordPage() {
         )}
 
         {step === 3 && (
-          <form onSubmit={handleResetPassword} noValidate>
+          <form onSubmit={handleResetPassword} autoComplete={'off'} noValidate>
             {done ? (
               <>
                 <p className={'auth-info'} role={'status'}>{info}</p>
@@ -266,8 +266,8 @@ function ForgotPasswordPage() {
               </>
             ) : (
               <>
-                <PasswordInput id={'newPassword'} name={'newPassword'} label={'New Password'} value={passwords.newPassword} error={errors.newPassword} autoComplete={'new-password'} inputRef={firstInputRef} className={'auth-field'} onChange={handlePasswordChange} />
-                <PasswordInput id={'confirmPassword'} name={'confirmPassword'} label={'Confirm Password'} value={passwords.confirmPassword} error={errors.confirmPassword} autoComplete={'new-password'} className={'auth-field'} onChange={handlePasswordChange} />
+                <PasswordInput id={'newPassword'} name={'newPassword'} label={'New Password'} value={passwords.newPassword} error={errors.newPassword} inputRef={firstInputRef} className={'auth-field'} onChange={handlePasswordChange} />
+                <PasswordInput id={'confirmPassword'} name={'confirmPassword'} label={'Confirm Password'} value={passwords.confirmPassword} error={errors.confirmPassword} className={'auth-field'} onChange={handlePasswordChange} />
                 <PasswordPolicy password={passwords.newPassword} confirmPassword={passwords.confirmPassword} />
                 {message && <p className={'auth-error'} role={'alert'}>{message}</p>}
                 <button type={'submit'} className={'primary-button auth-submit'} disabled={submitting}>

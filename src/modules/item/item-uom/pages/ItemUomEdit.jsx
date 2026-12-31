@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { applyApiFormErrors, getApiErrorMessage } from '../../../../api/errors'
 import useAuth from '../../../../auth/useAuth'
+import useMenuPermissions from '../../../../auth/useMenuPermissions'
 import FormPage from '../../../../components/shared/FormPage'
 import { employeesApi } from '../../../hris/employee-information/api/employeeApi'
 import { usersApi } from '../../../super-admin/user/api/userApi'
@@ -22,6 +23,7 @@ function ItemUomEdit() {
   const { id } = useParams()
   const navigate = useNavigate()
   const { session } = useAuth()
+  const { canCreate, canView, canList } = useMenuPermissions(listPath)
   const sessionGroupId = String(session?.bgId ?? '')
   const sessionBusinessUnitId = String(session?.buId ?? '')
   const unitNameRef = useRef(null)
@@ -123,7 +125,11 @@ function ItemUomEdit() {
           buId: sessionBusinessUnitId || values.BU_ID,
         }),
       )
-      navigate(listPath)
+      if (canList) {
+        navigate(listPath)
+      } else if (canView) {
+        navigate(`${listPath}/${id}/view`)
+      }
     } catch (error) {
       setMessage(applyApiFormErrors(error, setErrors, 'Unable to update Unit of Measure.', fieldMap))
     } finally {
@@ -141,11 +147,12 @@ function ItemUomEdit() {
   return (
     <FormPage
       title={'Unit of Measure (UOM) Edit'}
-      listTo={listPath}
-      backTo={listPath}
+      listTo={canList ? listPath : undefined}
+      backTo={canList ? listPath : undefined}
       backLabel={'Back to List'}
-      createTo={`${listPath}/create`}
+      createTo={canCreate ? `${listPath}/create` : undefined}
       createLabel={'Create New'}
+      hideCreate={!canCreate}
       tableName={ITEM_UOM_TABLE}
       submitLabel={'Update'}
       hideActions
